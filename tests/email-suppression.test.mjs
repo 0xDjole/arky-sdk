@@ -34,18 +34,20 @@ test("suppressions are blocked and released by explicit commands with the app's 
   await restrictions.blockEmail(activation);
   await restrictions.recordUnsubscribe({ ...activation, expected_updated_at: 1_800_000_000_123 });
   await restrictions.blockPhone(phoneActivation);
+  await restrictions.recordPhoneUnsubscribe(phoneActivation);
   const release = { space_id: spaceId, id, expected_updated_at: 1_800_000_000_123, note: "Recipient requested this change" };
-  await restrictions.unblockEmail(release);
+  await restrictions.releaseEmail(release);
   const override = "a3e9b60e-39cf-4508-8d2a-0b1d63c5f6cd";
   await restrictions.recordResubscribe({ ...release, space_id: override });
   await restrictions.releasePhone(release);
-  assert.equal(calls.length, 7);
-  assert.deepEqual(calls.map((call) => call.method), Array(7).fill("POST"));
+  assert.equal(calls.length, 8);
+  assert.deepEqual(calls.map((call) => call.method), Array(8).fill("POST"));
   assert.deepEqual(calls.map((call) => call.url.pathname), [
     `/v1/spaces/${spaceId}/message-suppressions/block-email`,
     `/v1/spaces/${spaceId}/message-suppressions/block-email`,
     `/v1/spaces/${spaceId}/message-suppressions/record-unsubscribe`,
     `/v1/spaces/${spaceId}/message-suppressions/block-phone`,
+    `/v1/spaces/${spaceId}/message-suppressions/record-phone-unsubscribe`,
     `/v1/spaces/${spaceId}/message-suppressions/${id}/unblock-email`,
     `/v1/spaces/${override}/message-suppressions/${id}/record-resubscribe`,
     `/v1/spaces/${spaceId}/message-suppressions/${id}/release-phone`,
@@ -56,8 +58,9 @@ test("suppressions are blocked and released by explicit commands with the app's 
   assert.deepEqual(calls[1].body, activationBody);
   assert.deepEqual(calls[2].body, { ...activationBody, expected_updated_at: 1_800_000_000_123 });
   assert.deepEqual(calls[3].body, phoneBody);
-  assert.deepEqual(calls[4].body, { note: release.note, expected_updated_at: release.expected_updated_at });
-  assert.deepEqual(calls[6].body, { note: release.note, expected_updated_at: release.expected_updated_at });
+  assert.deepEqual(calls[4].body, phoneBody);
+  assert.deepEqual(calls[5].body, { note: release.note, expected_updated_at: release.expected_updated_at });
+  assert.deepEqual(calls[7].body, { note: release.note, expected_updated_at: release.expected_updated_at });
   assert.equal(calls[0].headers.get("X-Trace-Id"), "restriction-test");
   for (const call of calls) {
     for (const field of ["type", "status", "changed_by", "space_id", "identity_id", "request_id", "expected_version"]) {
@@ -68,9 +71,10 @@ test("suppressions are blocked and released by explicit commands with the app's 
     await assert.rejects(async () => restrictions.blockEmail({ ...activation, id: invented }), TypeError);
     await assert.rejects(async () => restrictions.recordUnsubscribe({ ...activation, id: invented }), TypeError);
     await assert.rejects(async () => restrictions.blockPhone({ ...phoneActivation, id: invented }), TypeError);
+    await assert.rejects(async () => restrictions.recordPhoneUnsubscribe({ ...phoneActivation, id: invented }), TypeError);
   }
   await assert.rejects(async () => restrictions.blockEmail({ ...activation, space_id: undefined }), TypeError);
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 8);
   for (const method of ["delete", "update", "releaseAll", "sendAnyway", "unsubscribe", "block", "unblock"]) {
     assert.equal(method in restrictions, false, method);
   }
@@ -131,7 +135,7 @@ test("an email unblock that can't reach every email login keeps the Server's ref
       calls.push({ url: new URL(url), method: init.method, body: JSON.parse(init.body) });
       return new Response(JSON.stringify({ message: "Refused", error: code, status_code: 409, validation_errors: [] }), { status: 409, headers: { "content-type": "application/json" } });
     });
-    await assert.rejects(client().unblockEmail({ space_id: spaceId, id, expected_updated_at: 1_800_000_000_123, note: "Bounce fixed" }), (error) => {
+    await assert.rejects(client().releaseEmail({ space_id: spaceId, id, expected_updated_at: 1_800_000_000_123, note: "Bounce fixed" }), (error) => {
       assert.equal(error.code, code);
       assert.equal(error.statusCode, 409);
       return true;

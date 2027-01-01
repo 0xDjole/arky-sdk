@@ -30,30 +30,28 @@ export interface InvoiceSeller {
   footer: OptionalText;
 }
 
-export interface InvoiceTaxRegistration {
-  country: string;
-  region: OptionalText;
-  identifier: string;
-}
+export type InvoiceTaxRegistration =
+  | { type: "tax_id"; country: string; region: OptionalText; identifier: string }
+  | { type: "vat_id"; country: string; identifier: string };
 
-export type InvoiceBuyerTax =
+export type InvoicePartyTax =
   | { type: "standard"; registrations: InvoiceTaxRegistration[] }
-  | { type: "reverse_charge"; registration: InvoiceTaxRegistration }
-  | { type: "exempt"; reason: string; registrations: InvoiceTaxRegistration[] };
+  | { type: "reverse_charge"; registrations: InvoiceTaxRegistration[] }
+  | { type: "party_exempt"; reason: string; registrations: InvoiceTaxRegistration[] };
 
 export type InvoicePurchaseOrder =
   | { type: "none" }
   | { type: "number"; number: string };
 
-export type InvoiceBuyer =
+export type InvoiceParty =
   | { type: "identity"; name: string; address: OptionalAddress }
-  | { type: "company"; name: string; address: PostalAddress; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }
+  | { type: "company"; name: string; address: PostalAddress; tax: InvoicePartyTax; purchase_order: InvoicePurchaseOrder }
   | {
       type: "company_location";
       company_name: string;
       location_name: string;
       address: PostalAddress;
-      tax: InvoiceBuyerTax;
+      tax: InvoicePartyTax;
       purchase_order: InvoicePurchaseOrder;
     };
 
@@ -94,7 +92,7 @@ export type InvoiceLineTax =
   | { type: "zero_rated"; reason: string }
   | { type: "exempt"; reason: string }
   | { type: "reverse_charge" }
-  | { type: "buyer_exempt" };
+  | { type: "party_exempt" };
 
 export interface OrderInvoiceLine {
   target: DocumentLineTarget;
@@ -114,7 +112,7 @@ export type InvoiceTotalGroup =
   | { type: "zero_rated"; reason: string; base: number }
   | { type: "exempt"; reason: string; base: number }
   | { type: "reverse_charge"; base: number }
-  | { type: "buyer_exempt"; base: number };
+  | { type: "party_exempt"; base: number };
 
 export interface InvoiceTotals {
   net: number;
@@ -129,7 +127,7 @@ export interface OrderInvoiceDocument {
   order_number: string;
   language: string;
   seller: InvoiceSeller;
-  buyer: InvoiceBuyer;
+  party: InvoiceParty;
   place: InvoicePlace;
   supplied: InvoiceSupply;
   currency: Currency;
@@ -188,15 +186,16 @@ export interface IssuedInvoice {
 export type OrderInvoiceType =
   | { type: "unissued"; reason: UnissuedInvoiceReason }
   | { type: "issued"; invoice: IssuedInvoice }
-  | { type: "reversed"; invoice: IssuedInvoice; reversed_at: EpochMilliseconds }
+  | { type: "reversed"; invoice: IssuedInvoice }
   | { type: "credit_note"; document: OrderInvoiceDocument; corrects: CorrectedInvoice; order_credit_id: string }
   | { type: "reversal"; document: OrderInvoiceDocument; corrects: CorrectedInvoice; reason: string }
-  | { type: "outside_invoice"; number: string; document: OutsideDocument }
+  | { type: "outside_invoice"; number: string; issued_on: CalendarDate; document: OutsideDocument }
   | {
       type: "outside_credit_note";
       order_invoice_id: string;
       order_credit_id: string;
       number: string;
+      issued_on: CalendarDate;
       document: OutsideDocument;
     };
 
@@ -221,16 +220,16 @@ export interface OrderInvoice {
   updated_at: EpochMilliseconds;
 }
 
-export type InvoiceBuyerInput =
+export type InvoicePartyInput =
   | { type: "order" }
   | { type: "identity"; name: string; address: OptionalAddressInput }
-  | { type: "company"; name: string; address: PostalAddressInput; tax: InvoiceBuyerTax; purchase_order: InvoicePurchaseOrder }
+  | { type: "company"; name: string; address: PostalAddressInput; tax: InvoicePartyTax; purchase_order: InvoicePurchaseOrder }
   | {
       type: "company_location";
       company_name: string;
       location_name: string;
       address: PostalAddressInput;
-      tax: InvoiceBuyerTax;
+      tax: InvoicePartyTax;
       purchase_order: InvoicePurchaseOrder;
     };
 
@@ -313,7 +312,7 @@ export interface GetOrderInvoiceParams {
 export interface IssueOrderInvoiceParams {
   space_id: string;
   order_id: string;
-  buyer: InvoiceBuyerInput;
+  party: InvoicePartyInput;
   memo: OptionalText;
 }
 
@@ -324,7 +323,7 @@ export interface ReissueOrderInvoiceParams {
   reversal_id: string;
   new_invoice_id: string;
   reason: string;
-  buyer: InvoiceBuyerInput;
+  party: InvoicePartyInput;
   memo: OptionalText;
   void_order_credit_ids: string[];
 }
@@ -340,6 +339,7 @@ export interface AttachOutsideInvoiceParams {
   order_id: string;
   expected_updated_at?: EpochMilliseconds;
   number: string;
+  issued_on: CalendarDate;
   document: OutsideDocument;
 }
 
@@ -355,6 +355,7 @@ export interface CreateOutsideCreditNoteParams {
   id: string;
   order_credit_id: string;
   number: string;
+  issued_on: CalendarDate;
   document: OutsideDocument;
 }
 
@@ -366,28 +367,28 @@ export interface DeleteOutsideCreditNoteParams {
 
 export type NumberingStatus = "open" | "held_after_restore";
 
-export interface InvoiceNumbers {
+export interface InvoiceCounter {
   space_id: string;
-  target: InvoiceNumberingTarget;
+  target: InvoiceCounterTarget;
   last_number: number;
   status: NumberingStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface FindInvoiceNumbersParams {
+export interface FindInvoiceCountersParams {
   space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export type InvoiceNumberingTarget =
+export type InvoiceCounterTarget =
   | { type: "space_invoice"; year: number }
   | { type: "fiscal_device_receipt"; fiscal_device_id: string; year: number };
 
-export interface ConfirmInvoiceNumbersParams {
+export interface ConfirmInvoiceCountersParams {
   space_id: string;
-  target: InvoiceNumberingTarget;
+  target: InvoiceCounterTarget;
   expected_updated_at: EpochMilliseconds;
   next_number: number;
 }

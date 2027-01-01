@@ -49,31 +49,31 @@ test("platform space discovery uses platform.findSpaces with sorting and opaque 
   assert.deepEqual(calls[1].body, { ...spaces, cursor });
 });
 
-test("membership rules use an exact space read while me.findMemberships preserves opaque pages", async (context) => {
+test("grant rules use an exact space read while me.findGrants preserves opaque pages", async (context) => {
   const calls = [];
-  const cursor = "memberships:/+==";
-  const membership = { id: "member", space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, status: { type: "active" }, domains: [] }, access_ids: [accessId],
+  const cursor = "grants:/+==";
+  const grant = { id: "space_grant", space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, status: { type: "active" }, domains: [] }, access_ids: [accessId],
     access: accessOf({ type: "fulfillment_at_locations", action: "write", location_ids: [locationA] }), status: { type: "active", identity_id: identityId },
     created_at: 1, updated_at: 1 };
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const parsed = new URL(url);
     calls.push({ url: parsed, method: init.method ?? "GET", headers: new Headers(init.headers), body: init.body ? JSON.parse(String(init.body)) : null });
-    const body = parsed.pathname.endsWith("/identity-access/me") ? membership : { items: [], cursor: parsed.pathname.endsWith("/me/memberships/query") && !JSON.parse(String(init.body)).cursor ? cursor : null };
+    const body = parsed.pathname.endsWith("/space-grants/me") ? grant : { items: [], cursor: parsed.pathname.endsWith("/me/grants/query") && !JSON.parse(String(init.body)).cursor ? cursor : null };
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   });
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual(await admin.space.identityAccess.getOwn({ space_id: spaceId }, { headers: { "X-Trace-Id": "permission" } }), membership);
+  assert.deepEqual(await admin.space.grants.getOwn({ space_id: spaceId }, { headers: { "X-Trace-Id": "permission" } }), grant);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url.pathname, `/v1/spaces/${spaceId}/identity-access/me`);
+  assert.equal(calls[0].url.pathname, `/v1/spaces/${spaceId}/space-grants/me`);
   assert.equal(calls[0].headers.get("X-Trace-Id"), "permission");
-  assert.deepEqual(await admin.me.findMemberships({ index: "my-memberships", limit: 20 }), { items: [], cursor });
+  assert.deepEqual(await admin.me.findSpaceGrants({ index: "own_grant_search", limit: 20 }), { items: [], cursor });
   assert.equal(calls.length, 2);
-  assert.deepEqual(await admin.me.findMemberships({ index: "my-memberships", limit: 20, cursor }), { items: [], cursor: null });
-  assert.deepEqual(calls[2].body, { index: "my-memberships", limit: 20, cursor });
-  assert.equal(calls[2].url.pathname, "/v1/identities/me/memberships/query");
+  assert.deepEqual(await admin.me.findSpaceGrants({ index: "own_grant_search", limit: 20, cursor }), { items: [], cursor: null });
+  assert.deepEqual(calls[2].body, { index: "own_grant_search", limit: 20, cursor });
+  assert.equal(calls[2].url.pathname, "/v1/identities/me/grants/query");
   assert.equal(calls[2].method, "POST");
   for (const space_id of [undefined, "slug", spaceId.toUpperCase()]) {
-    await assert.rejects(async () => admin.space.identityAccess.getOwn({ space_id }), { name: "TypeError", message: "A Space target must be an explicit canonical UUID-v4" });
+    await assert.rejects(async () => admin.space.grants.getOwn({ space_id }), { name: "TypeError", message: "A Space target must be an explicit canonical UUID-v4" });
   }
   assert.equal(calls.length, 3);
 });
@@ -128,38 +128,39 @@ test("space access definitions are created under an app-picked id and use exact 
   assert.equal(calls.length, 6);
 });
 
-test("members are invited under a caller-picked id by email and updated by membership id", async (context) => {
+test("space grants are invited under a caller-picked id by email and updated by grant id", async (context) => {
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ url: new URL(url), method: init.method ?? "GET", body: init.body ? JSON.parse(String(init.body)) : null });
-    return new Response(JSON.stringify(String(url).endsWith("/access") ? { id: "member", access_ids: [accessId] } : true), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify(String(url).endsWith("/access") ? { id: "space_grant", access_ids: [accessId] } : true), { status: 200, headers: { "content-type": "application/json" } });
   });
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const invite = { type: "email", email: "packer@example.test", language: "bs" };
-  await admin.space.identityAccess.invite({ space_id: spaceId, id: identityId, invite, access_ids: [accessId] });
-  await admin.space.identityAccess.updateAccess({ space_id: spaceId, id: identityId, expected_updated_at: 5, access_ids: [accessId] });
+  await admin.space.grants.invite({ space_id: spaceId, id: identityId, invite, access_ids: [accessId] });
+  await admin.space.grants.updateAccess({ space_id: spaceId, id: identityId, expected_updated_at: 5, access_ids: [accessId] });
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
-    ["POST", `/v1/spaces/${spaceId}/identity-access`, { id: identityId, invite, access_ids: [accessId] }],
-    ["PUT", `/v1/spaces/${spaceId}/identity-access/${identityId}/access`, { expected_updated_at: 5, access_ids: [accessId] }],
+    ["POST", `/v1/spaces/${spaceId}/space-grants`, { id: identityId, invite, access_ids: [accessId] }],
+    ["PUT", `/v1/spaces/${spaceId}/space-grants/${identityId}/access`, { expected_updated_at: 5, access_ids: [accessId] }],
   ]);
-  await assert.rejects(async () => admin.space.identityAccess.updateAccess({ space_id: spaceId, id: "slug", expected_updated_at: 5, access_ids: [] }), { name: "TypeError", message: "The identity access id must be a canonical UUID v4 picked by the app" });
+  await assert.rejects(async () => admin.space.grants.updateAccess({ space_id: spaceId, id: "slug", expected_updated_at: 5, access_ids: [] }), { name: "TypeError", message: "The space grant id must be a canonical UUID v4 picked by the app" });
   assert.equal(calls.length, 2);
 });
 
-test("one team member is read by id, with the person behind the seat", async (context) => {
-  const member = { user: { id: identityId, email: "packer@example.test", number: null }, identity_access: { id: accessId, space_id: spaceId, access_ids: [accessId], status: { type: "active", identity_id: identityId }, created_at: 1, updated_at: 2 } };
-  const calls = recordFetch(context, () => member);
+test("one space grant is read by id, with the identity behind it", async (context) => {
+  const listed = { identity: { id: identityId, email: "packer@example.test", number: null }, grant: { id: accessId, space_id: spaceId, access_ids: [accessId], status: { type: "active", identity_id: identityId }, created_at: 1, updated_at: 2 } };
+  const calls = recordFetch(context, () => listed);
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.deepEqual(await admin.space.identityAccess.get({ space_id: spaceId, id: accessId }), member);
-  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [["GET", `/v1/spaces/${spaceId}/identity-access/${accessId}`, {}, null]]);
-  await assert.rejects(async () => admin.space.identityAccess.get({ space_id: spaceId, id: "slug" }), { name: "TypeError", message: "The identity access id must be a canonical UUID v4 picked by the app" });
+  assert.deepEqual(await admin.space.grants.get({ space_id: spaceId, id: accessId }), listed);
+  assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [["GET", `/v1/spaces/${spaceId}/space-grants/${accessId}`, {}, null]]);
+  await assert.rejects(async () => admin.space.grants.get({ space_id: spaceId, id: "slug" }), { name: "TypeError", message: "The space grant id must be a canonical UUID v4 picked by the app" });
   assert.equal(calls.length, 1);
 });
 
-test("a member's branches come from the rules of its accesses, so no call sets a member's locations", () => {
+test("a space grant's locations come from the rules of its accesses, so no call sets a grant's locations", () => {
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.equal("updateLocations" in admin.space.identityAccess, false);
-  assert.equal("member" in admin.space, false);
+  assert.equal("updateLocations" in admin.space.grants, false);
+  assert.equal("identityAccess" in admin.space, false);
+  assert.equal("members" in admin.space, false);
 });
 
 test("a Standard space reads the accesses its Network space shares with it, a page at a time", async (context) => {
@@ -182,27 +183,28 @@ test("agentIdentityAccess is removed because agent access grants live on inbox s
   assert.equal("agentIdentityAccess" in admin, false);
 });
 
-test("a space has no owner transfer, and members are paused and resumed by status", async (context) => {
-  const membership = { id: "member", space_id: spaceId, access_ids: [accessId], status: { type: "disabled", identity_id: identityId }, created_at: 1, updated_at: 6 };
+test("a space transfers ownership and grants are paused and resumed by status", async (context) => {
+  const grant = { id: "space_grant", space_id: spaceId, access_ids: [accessId], status: { type: "disabled", identity_id: identityId }, created_at: 1, updated_at: 6 };
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const parsed = new URL(url);
     calls.push({ url: parsed, method: init.method ?? "GET", body: init.body ? JSON.parse(String(init.body)) : null });
-    return new Response(JSON.stringify(membership), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify(grant), { status: 200, headers: { "content-type": "application/json" } });
   });
   const admin = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.equal("transferOwnership" in admin.space.identityAccess, false);
-  assert.equal("transferOwnership" in admin.space, false);
-  assert.deepEqual(await admin.space.identityAccess.changeStatus({ space_id: spaceId, id: identityId, expected_updated_at: 5, status: { type: "disabled" } }), membership);
-  await admin.space.identityAccess.changeStatus({ space_id: spaceId, id: identityId, expected_updated_at: 6, status: { type: "active" } });
+  assert.equal("transferOwnership" in admin.space.grants, false);
+  assert.equal("transferOwnership" in admin.space, true);
+  assert.deepEqual(await admin.space.grants.changeStatus({ space_id: spaceId, id: identityId, expected_updated_at: 5, status: { type: "disabled" } }), grant);
+  await admin.space.grants.changeStatus({ space_id: spaceId, id: identityId, expected_updated_at: 6, status: { type: "active" } });
+  await admin.space.transferOwnership({ space_id: spaceId, target_identity_id: identityId, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
-    ["PUT", `/v1/spaces/${spaceId}/identity-access/${identityId}/status`, { expected_updated_at: 5, status: { type: "disabled" } }],
-    ["PUT", `/v1/spaces/${spaceId}/identity-access/${identityId}/status`, { expected_updated_at: 6, status: { type: "active" } }],
+    ["PUT", `/v1/spaces/${spaceId}/space-grants/${identityId}/status`, { expected_updated_at: 5, status: { type: "disabled" } }],
+    ["PUT", `/v1/spaces/${spaceId}/space-grants/${identityId}/status`, { expected_updated_at: 6, status: { type: "active" } }],
+    ["POST", `/v1/spaces/${spaceId}/ownership`, { target_identity_id: identityId, expected_updated_at: 7 }],
   ]);
-  await assert.rejects(async () => admin.space.identityAccess.changeStatus({ space_id: spaceId, id: identityId.toUpperCase(), expected_updated_at: 6, status: { type: "active" } }), { name: "TypeError", message: "The identity access id must be a canonical UUID v4 picked by the app" });
-  await assert.rejects(async () => admin.space.identityAccess.delete({ space_id: spaceId, id: "slug" }), TypeError);
-  assert.equal(calls.length, 2);
-  assert.equal("transferOwnership" in createArky({ ...fixedIdFactories, apiUrl: baseUrl }), false);
+  await assert.rejects(async () => admin.space.grants.changeStatus({ space_id: spaceId, id: identityId.toUpperCase(), expected_updated_at: 6, status: { type: "active" } }), { name: "TypeError", message: "The space grant id must be a canonical UUID v4 picked by the app" });
+  await assert.rejects(async () => admin.space.grants.delete({ space_id: spaceId, id: "slug" }), TypeError);
+  assert.equal(calls.length, 3);
   assert.equal("buildHook" in admin.space, false);
 });
 
@@ -403,20 +405,20 @@ test("space access helpers follow the Server's space-wide and area checks", () =
   assert.equal(spaceAccessPermits(reception, "ai_tools"), true);
   assert.equal(spaceAccessHolds(nurse, "ai_tools"), false);
 
-  const formReader = accessOf({ type: "collections", action: "read", fields: { type: "ids", field_ids: [fieldId] } });
+  const formReader = accessOf({ type: "collections", action: "read" });
   assert.equal(spaceAccessHolds(formReader, "collections"), true);
-  assert.equal(spaceAccessReads(formReader, "collections"), false, "a rule that names fields reaches only those fields");
-  const formFiller = accessOf({ type: "collections", action: "fill", fields: { type: "all" } });
+  assert.equal(spaceAccessReads(formReader, "collections"), true);
+  const formFiller = accessOf({ type: "collections", action: "fill" });
   assert.equal(spaceAccessHolds(formFiller, "collections"), true);
-  assert.equal(spaceAccessReads(formFiller, "collections"), false, "filling empty fields gives no reading");
-  assert.equal(spaceAccessPermits(formFiller, "collections"), false, "filling empty fields is no write");
-  const editor = accessOf({ type: "collections", action: "write", fields: { type: "all" } });
+  assert.equal(spaceAccessReads(formFiller, "collections"), false, "fill gives no reading");
+  assert.equal(spaceAccessPermits(formFiller, "collections"), false, "fill is no write");
+  const editor = accessOf({ type: "collections", action: "write" });
   assert.equal(spaceAccessReads(editor, "collections"), true);
   assert.equal(spaceAccessPermits(editor, "collections"), true);
 
   const everyService = accessOf(
     { type: "book_services", conditions: [], forms: [{ type: "required_once", collection_id: resourceId, link_field_id: linkFieldId }] },
-    { type: "change_own_selected_bookings", booking_service_ids: [resourceId], closes_before_start: 3_600_000 },
+    { type: "change_own_bookings_by_service", booking_service_ids: [resourceId], closes_before_start: 3_600_000 },
     { type: "apply_promotions", promotion_ids: [resourceId], conditions: [] },
     { type: "catalog", level: { type: "see_prices", price_list_ids: [] }, targets: { type: "all" }, channels: { type: "all" } },
   );
@@ -440,7 +442,7 @@ test("space access helpers follow the Server's space-wide and area checks", () =
 
   const admin = accessOf({ type: "admin" });
   assert.equal(spaceAccessIsAdmin(admin), true);
-  for (const networkOnly of ["usage_billing", "standard_spaces", "standard_space_access_grants"]) {
+  for (const networkOnly of ["standard_space_usage", "standard_spaces", "standard_space_access_grants"]) {
     assert.equal(spaceAccessHolds(admin, networkOnly, "standard"), false, `${networkOnly} not held by admin on standard space`);
     assert.equal(spaceAccessReads(admin, networkOnly, "standard"), false);
     assert.equal(spaceAccessPermits(admin, networkOnly, "standard_test"), false);
@@ -489,9 +491,9 @@ test("space access helpers follow the Server's space-wide and area checks", () =
     "change_own_bookings",
     "apply_promotions",
     "create_dependent_identity",
-    "network_spaces",
+    "networks",
     "create_own_standard_space",
-    "standard_space_default_access",
+    "standard_space_everyone_access",
     "parent_identities",
     "identity_recovery",
     "parent_access_grants",
@@ -550,8 +552,8 @@ test("space access helpers follow the Server's space-wide and area checks", () =
 
 test("own workspace discovery retains each Space key and access without public presentation reads", async (context) => {
   const calls = [];
-  const memberships = ["first-space", "second-space"].map((space_key, index) => ({
-    id: `membership-${index}`, space_id: index === 0 ? spaceId : identityId, space_key,
+  const grants = ["first-space", "second-space"].map((space_key, index) => ({
+    id: `grant-${index}`, space_id: index === 0 ? spaceId : identityId, space_key,
     access_ids: [accessId], access: {
       owner: false,
       accesses: [accessEntry(accessId, [{ type: "orders", action: index === 0 ? "write" : "read" }])],
@@ -560,48 +562,48 @@ test("own workspace discovery retains each Space key and access without public p
   }));
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     calls.push({ path: new URL(url).pathname, method: init.method ?? "GET" });
-    return Response.json({ items: memberships, cursor: null });
+    return Response.json({ items: grants, cursor: null });
   });
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  const page = await arky.me.findMemberships({ index: "my-memberships", limit: 20 });
+  const page = await arky.me.findSpaceGrants({ index: "own_grant_search", limit: 20 });
   assert.deepEqual(page.items.map(({ space_key }) => space_key), ["first-space", "second-space"]);
   assert.deepEqual(page.items.map(({ access }) => access.accesses[0].rules[0].type), [{ type: "orders", action: "write" }, { type: "orders", action: "read" }]);
-  assert.deepEqual(calls, [{ path: "/v1/identities/me/memberships/query", method: "POST" }]);
+  assert.deepEqual(calls, [{ path: "/v1/identities/me/grants/query", method: "POST" }]);
 });
 
 test("a nonexpiring email invite is explicitly resent and accepted with its current version", async (context) => {
   const status = { type: "invited_email", email: "packer@example.test", language: "en" };
   const invited = { id: identityId, space_id: spaceId, space_key: "contract-space", space_type: { type: "standard", network_space_id: parentSpaceId, identity_id: identityId, status: { type: "active" }, domains: [] }, access_ids: [accessId], access: { owner: false, accesses: [] }, status, created_at: 1, updated_at: 2 };
   const accepted = { id: identityId, space_id: spaceId, access_ids: [accessId], status: { type: "active", identity_id: identityId }, created_at: 1, updated_at: 3 };
-  const membership = { id: identityId, space_id: spaceId, access_ids: [accessId], status, created_at: 1, updated_at: 2 };
+  const grant = { id: identityId, space_id: spaceId, access_ids: [accessId], status, created_at: 1, updated_at: 2 };
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const parsed = new URL(url);
     const call = { url: parsed, method: init.method ?? "GET", body: init.body ? JSON.parse(String(init.body)) : null };
     calls.push(call);
-    const body = parsed.pathname === `/v1/spaces/${spaceId}/identity-access` ? membership : parsed.pathname.endsWith("/invitation") ? true : parsed.pathname.endsWith("/accept") ? accepted : invited;
+    const body = parsed.pathname === `/v1/spaces/${spaceId}/space-grants` ? grant : parsed.pathname.endsWith("/invitation") ? true : parsed.pathname.endsWith("/accept") ? accepted : invited;
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   });
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const invite = { space_id: spaceId, id: identityId, invite: { type: "email", email: "packer@example.test", language: "en" }, access_ids: [accessId] };
-  assert.deepEqual(await arky.space.identityAccess.invite(invite), membership, "the invite answers the membership it made");
-  assert.equal(await arky.space.identityAccess.resendInvite({ space_id: spaceId, id: identityId, expected_updated_at: 2 }), true);
-  const own = await arky.space.identityAccess.getOwn({ space_id: spaceId });
+  assert.deepEqual(await arky.space.grants.invite(invite), grant, "the invite answers the grant it made");
+  assert.equal(await arky.space.grants.resendInvite({ space_id: spaceId, id: identityId, expected_updated_at: 2 }), true);
+  const own = await arky.space.grants.getOwn({ space_id: spaceId });
   assert.deepEqual(own.status, status);
-  assert.deepEqual(await arky.space.identityAccess.acceptInvite({ space_id: spaceId, id: own.id, expected_updated_at: own.updated_at }), accepted);
+  assert.deepEqual(await arky.space.grants.acceptInvite({ space_id: spaceId, id: own.id, expected_updated_at: own.updated_at }), accepted);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname, body]), [
-    ["POST", `/v1/spaces/${spaceId}/identity-access`, { id: identityId, invite: invite.invite, access_ids: [accessId] }],
-    ["POST", `/v1/spaces/${spaceId}/identity-access/${identityId}/invitation`, { expected_updated_at: 2 }],
-    ["GET", `/v1/spaces/${spaceId}/identity-access/me`, null],
-    ["POST", `/v1/spaces/${spaceId}/identity-access/${identityId}/accept`, { expected_updated_at: 2 }],
+    ["POST", `/v1/spaces/${spaceId}/space-grants`, { id: identityId, invite: invite.invite, access_ids: [accessId] }],
+    ["POST", `/v1/spaces/${spaceId}/space-grants/${identityId}/invitation`, { expected_updated_at: 2 }],
+    ["GET", `/v1/spaces/${spaceId}/space-grants/me`, null],
+    ["POST", `/v1/spaces/${spaceId}/space-grants/${identityId}/accept`, { expected_updated_at: 2 }],
   ]);
   for (const space_id of [undefined, "slug", spaceId.toUpperCase()]) {
-    await assert.rejects(async () => arky.space.identityAccess.acceptInvite({ space_id, id: identityId, expected_updated_at: 2 }), { name: "TypeError", message: "A Space target must be an explicit canonical UUID-v4" });
+    await assert.rejects(async () => arky.space.grants.acceptInvite({ space_id, id: identityId, expected_updated_at: 2 }), { name: "TypeError", message: "A Space target must be an explicit canonical UUID-v4" });
   }
   assert.equal(calls.length, 4);
 });
 
-test("a membership delete sends the exact read version in the query with no body and preserves request options", async (context) => {
+test("a space grant delete sends the exact read version in the query with no body and preserves request options", async (context) => {
   const calls = [];
   const successes = [];
   const controller = new AbortController();
@@ -614,42 +616,43 @@ test("a membership delete sends the exact read version in the query with no body
       signal: init.signal,
     });
     return Response.json(true, {
-      headers: { "x-request-id": `membership-removal-${calls.length}` },
+      headers: { "x-request-id": `grant-removal-${calls.length}` },
     });
   });
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   const options = {
-    headers: { "X-Trace-Id": "membership-removal" },
+    headers: { "X-Trace-Id": "grant-removal" },
     signal: controller.signal,
     params: { expected_updated_at: 99 },
     onSuccess: (result) => { successes.push(result); },
     onError: () => { assert.fail("A successful delete must not invoke onError"); },
   };
-  assert.equal(await arky.space.identityAccess.delete({ space_id: spaceId, id: accessId, expected_updated_at: 7 }, options), true);
-  assert.equal(await arky.space.identityAccess.delete({ space_id: spaceId, id: accessId, expected_updated_at: 8 }, options), true);
+  assert.equal(await arky.space.grants.delete({ space_id: spaceId, id: accessId, expected_updated_at: 7 }, options), true);
+  assert.equal(await arky.space.grants.delete({ space_id: spaceId, id: accessId, expected_updated_at: 8 }, options), true);
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname + url.search, body]), [
-    ["DELETE", `/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=7`, null],
-    ["DELETE", `/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=8`, null],
+    ["DELETE", `/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=7`, null],
+    ["DELETE", `/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=8`, null],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("Content-Type"), "application/json");
-    assert.equal(call.headers.get("X-Trace-Id"), "membership-removal");
+    assert.equal(call.headers.get("X-Trace-Id"), "grant-removal");
     assert.equal(call.headers.get("Authorization"), "Bearer arky_api_ttttttttttttttttttttttttttttttttttttttttttA");
-    assert.equal(call.signal, controller.signal);
+    assert.ok(call.signal instanceof AbortSignal);
+    assert.equal(call.signal.aborted, false);
   }
   assert.deepEqual(successes.map(({ data, method, url, status }) => [data, method, url, status]), [
-    [true, "DELETE", `${baseUrl}/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=7`, 200],
-    [true, "DELETE", `${baseUrl}/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=8`, 200],
+    [true, "DELETE", `${baseUrl}/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=7`, 200],
+    [true, "DELETE", `${baseUrl}/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=8`, 200],
   ]);
   assert.equal(successes.some((success) => "request_id" in success), false);
   assert.deepEqual(options.params, { expected_updated_at: 99 });
 });
 
-test("a membership delete preserves native authority, version and not-found refusals", async (context) => {
+test("a space grant delete preserves native authority, version and not-found refusals", async (context) => {
   const responses = [
     { status: 403, error: "GENERAL.FORBIDDEN", message: "Forbidden" },
-    { status: 409, error: "GENERAL.CONFLICT", message: "The membership changed" },
-    { status: 404, error: "SPACE.NOT_FOUND", message: `Space membership ${accessId} was not found` },
+    { status: 409, error: "GENERAL.CONFLICT", message: "The space grant changed" },
+    { status: 404, error: "SPACE.NOT_FOUND", message: `Space grant ${accessId} was not found` },
   ];
   const calls = [];
   const failures = [];
@@ -669,7 +672,7 @@ test("a membership delete preserves native authority, version and not-found refu
   });
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   for (const response of responses) {
-    await assert.rejects(arky.space.identityAccess.delete({ space_id: spaceId, id: accessId, expected_updated_at: 7 }, {
+    await assert.rejects(arky.space.grants.delete({ space_id: spaceId, id: accessId, expected_updated_at: 7 }, {
       onSuccess: () => { assert.fail("A refused delete must not invoke onSuccess"); },
       onError: (failure) => { failures.push(failure); },
     }), (error) => {
@@ -678,17 +681,17 @@ test("a membership delete preserves native authority, version and not-found refu
       assert.equal(error.statusCode, response.status);
       assert.equal(error.message, response.message);
       assert.equal(error.method, "DELETE");
-      assert.equal(error.url, `${baseUrl}/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=7`);
+      assert.equal(error.url, `${baseUrl}/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=7`);
       return true;
     });
   }
   assert.deepEqual(calls.map(({ url, method, body }) => [method, url.pathname + url.search, body]), responses.map(() => [
-    "DELETE", `/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=7`, null,
+    "DELETE", `/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=7`, null,
   ]));
   assert.deepEqual(failures.map(({ method, url, status, response }) => [method, url, status, response.error]), [
-    ["DELETE", `${baseUrl}/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=7`, 403, "GENERAL.FORBIDDEN"],
-    ["DELETE", `${baseUrl}/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=7`, 409, "GENERAL.CONFLICT"],
-    ["DELETE", `${baseUrl}/v1/spaces/${spaceId}/identity-access/${accessId}?expected_updated_at=7`, 404, "SPACE.NOT_FOUND"],
+    ["DELETE", `${baseUrl}/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=7`, 403, "GENERAL.FORBIDDEN"],
+    ["DELETE", `${baseUrl}/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=7`, 409, "GENERAL.CONFLICT"],
+    ["DELETE", `${baseUrl}/v1/spaces/${spaceId}/space-grants/${accessId}?expected_updated_at=7`, 404, "SPACE.NOT_FOUND"],
   ]);
 });
 
@@ -709,7 +712,7 @@ test("a space access delete that finds no access, deleted or another space's, re
   ]);
 });
 
-test("the space's member list queries identity-access by access, status and account, and the space read may name its owner's email", async (context) => {
+test("the space's grant list queries space-grants by access, status and account, and the space read may name its owner's email", async (context) => {
   const accessId = "1b3d5f7a-9c2e-4a4b-8d6f-0e2a4c6e8b1d";
   const calls = [];
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
@@ -720,11 +723,11 @@ test("the space's member list queries identity-access by access, status and acco
     return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
   });
   const arky = createArky({ apiUrl: baseUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
-  assert.equal("find" in arky.space.identityAccess, false);
-  await arky.accessGrant.find({ space_id: spaceId, index: "identity-access", access_id: accessId, status: "invited", identity_id: identityId, limit: 20 });
+  assert.equal("find" in arky.accessGrant, false);
+  await arky.space.grants.find({ space_id: spaceId, index: "space_grant_search", access_id: accessId, status: "invited", identity_id: identityId, limit: 20 });
   assert.equal((await arky.space.get({ id: spaceId })).owner_email, "owner@example.test");
   assert.deepEqual(calls, [
-    ["POST", `/v1/spaces/${spaceId}/access-grants/query`, { index: "identity-access", access_id: accessId, status: "invited", identity_id: identityId, limit: 20 }],
+    ["POST", `/v1/spaces/${spaceId}/space-grants/query`, { index: "space_grant_search", access_id: accessId, status: "invited", identity_id: identityId, limit: 20 }],
     ["GET", `/v1/spaces/${spaceId}`, null],
   ]);
 });

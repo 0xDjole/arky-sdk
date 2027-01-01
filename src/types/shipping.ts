@@ -32,11 +32,9 @@ export type ShippingWeightTier =
   | { type: "up_to"; grams: number; amount: number }
   | { type: "above"; amount: number };
 
-export type ShippingFreeAbove = { type: "never" } | { type: "subtotal"; amount: number };
-
 export type ShippingRatePricing =
-  | { type: "flat"; amount: number; free_above: ShippingFreeAbove }
-  | { type: "weight_tiered"; tiers: ShippingWeightTier[]; free_above: ShippingFreeAbove };
+  | { type: "flat"; amount: number }
+  | { type: "weight_tiered"; tiers: ShippingWeightTier[] };
 
 export type DeliveryEstimate = { type: "none" } | { type: "business_days"; min: BusinessDays; max: BusinessDays };
 
@@ -63,7 +61,6 @@ export interface ShippingRate {
   fulfillment: ShippingFulfillment;
   delivery_estimate: DeliveryEstimate;
   schedule: Schedule;
-  priority: number;
   position: number;
   status: ShippingRateStatus;
   created_at: EpochMilliseconds;

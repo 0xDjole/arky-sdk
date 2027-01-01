@@ -1,4 +1,4 @@
-import type { ApiConfig, ClientWriteContext } from "../services/clientTypes";
+import type { ApiConfig, StorefrontWriteContext } from "../services/clientTypes";
 import { sessionChanged } from "../services/requestAuthority";
 import { runDurableCreate } from "../services/durableCreate";
 import { ArkyApiError, ArkyNetworkError } from "../types/apiError";
@@ -13,12 +13,12 @@ import type {
   CallListItem,
   CallRecordingLink,
   ChangeInboxConversationChatVisibilityParams,
-  ClientAgentProposalParams,
-  ClientInboxConversation,
-  ClientInboxConversationMessage,
-  ClientInboxConversationReply,
-  ClientFindInboxConversationsParams,
-  ClientGetInboxConversationParams,
+  StorefrontAgentProposalParams,
+  StorefrontInboxConversation,
+  StorefrontInboxConversationMessage,
+  StorefrontInboxConversationReply,
+  StorefrontFindInboxConversationsParams,
+  StorefrontGetInboxConversationParams,
   InboxConversation,
   InboxConversationInvite,
   InboxConversationMediaLink,
@@ -44,7 +44,7 @@ import type {
   HandBackInboxConversationParams,
   Inbox,
   InboxSummary,
-  MarkClientInboxConversationReadParams,
+  MarkStorefrontInboxConversationReadParams,
   MarkInboxConversationReadParams,
   RedeemInboxConversationInviteParams,
   RedeemInboxConversationInviteReply,
@@ -121,7 +121,7 @@ async function streamConversationMessage(
   body: Record<string, unknown>,
   onEvent: ((event: AgentStreamEvent) => void) | undefined,
   options: RequestOptions | undefined,
-  writeContext: ClientWriteContext | undefined,
+  writeContext: StorefrontWriteContext | undefined,
 ): Promise<AgentStreamDoneData> {
   const fullUrl = `${baseUrl}${path}`;
   const lifetime = writeContext?.authority?.();
@@ -190,7 +190,7 @@ async function streamConversationMessage(
   return finalReply;
 }
 
-export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWriteContext) {
+export function createSupportApi(apiConfig: ApiConfig, writeContext?: StorefrontWriteContext) {
   const { httpClient } = apiConfig;
   const basePath = (spaceId: string) => spacePath(spaceId, "inbox-conversations");
   const conversationPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, "inbox-conversations", id);
@@ -198,16 +198,16 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
     `${conversationPath(spaceId, conversationId)}/messages/${segment(messageId)}/proposals/${segment(proposalId)}`;
 
   function getConversation(
-    params: ClientGetInboxConversationParams,
+    params: StorefrontGetInboxConversationParams,
     options?: RequestOptions,
-  ): Promise<ClientInboxConversation>;
+  ): Promise<StorefrontInboxConversation>;
   function getConversation(params: GetInboxConversationParams, options?: RequestOptions): Promise<InboxConversation>;
   function getConversation(
-    params: GetInboxConversationParams | ClientGetInboxConversationParams,
+    params: GetInboxConversationParams | StorefrontGetInboxConversationParams,
     options?: RequestOptions,
-  ): Promise<InboxConversation | ClientInboxConversation> {
+  ): Promise<InboxConversation | StorefrontInboxConversation> {
     const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
-    return apiConfig.httpClient.get<InboxConversation | ClientInboxConversation>(
+    return apiConfig.httpClient.get<InboxConversation | StorefrontInboxConversation>(
       conversationPath(params.space_id, conversationId),
       options,
     );
@@ -216,17 +216,17 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
   function markConversationRead(
     params: { space_id: string; id: string; sequence: number },
     options?: RequestOptions,
-  ): Promise<ClientInboxConversation>;
+  ): Promise<StorefrontInboxConversation>;
   function markConversationRead(
     params: MarkInboxConversationReadParams,
     options?: RequestOptions,
   ): Promise<InboxConversation>;
   function markConversationRead(
-    params: MarkInboxConversationReadParams | MarkClientInboxConversationReadParams | { space_id: string; id: string; sequence: number },
+    params: MarkInboxConversationReadParams | MarkStorefrontInboxConversationReadParams | { space_id: string; id: string; sequence: number },
     options?: RequestOptions,
-  ): Promise<InboxConversation | ClientInboxConversation> {
+  ): Promise<InboxConversation | StorefrontInboxConversation> {
     const conversationId = "conversation_id" in params ? params.conversation_id : params.id;
-    return apiConfig.httpClient.post<InboxConversation | ClientInboxConversation>(
+    return apiConfig.httpClient.post<InboxConversation | StorefrontInboxConversation>(
       `${conversationPath(params.space_id, conversationId)}/read`,
       { sequence: params.sequence },
       options,
@@ -290,23 +290,23 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      findClient(params: ClientFindInboxConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientInboxConversation>> {
+      findOwn(params: StorefrontFindInboxConversationsParams, options?: RequestOptions): Promise<PaginatedResponse<StorefrontInboxConversation>> {
         checkFlatQuery(params);
         const { space_id, ...body } = params;
-        return httpClient.post<PaginatedResponse<ClientInboxConversation>>(
+        return httpClient.post<PaginatedResponse<StorefrontInboxConversation>>(
           spacePath(space_id, "inbox-conversations/query"),
           body,
           options,
         );
       },
 
-      async start(params: StartInboxConversationParams, options?: RequestOptions): Promise<ClientInboxConversationReply> {
+      async start(params: StartInboxConversationParams, options?: RequestOptions): Promise<StorefrontInboxConversationReply> {
         if (typeof params.inbox_key !== "string" || !isValidKey(params.inbox_key)) {
           throw new TypeError("A chat starts at an inbox: pass its inbox_key, an exact key");
         }
         const subject = params.subject ?? "";
         const send = (id: string) =>
-          httpClient.post<ClientInboxConversationReply>(
+          httpClient.post<StorefrontInboxConversationReply>(
             basePath(params.space_id),
             { id, language: params.language, inbox_key: params.inbox_key, subject },
             options,
@@ -350,12 +350,12 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      findClientMessages(
+      findOwnMessages(
         params: FindInboxConversationMessagesParams,
         options?: RequestOptions,
-      ): Promise<PaginatedResponse<ClientInboxConversationMessage>> {
+      ): Promise<PaginatedResponse<StorefrontInboxConversationMessage>> {
         const { space_id, conversation_id, ...query } = params;
-        return apiConfig.httpClient.get<PaginatedResponse<ClientInboxConversationMessage>>(
+        return apiConfig.httpClient.get<PaginatedResponse<StorefrontInboxConversationMessage>>(
           `${conversationPath(space_id, conversation_id)}/messages`,
           { ...options, params: query },
         );
@@ -378,7 +378,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      startChat(params: StartChatInboxConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
+      startWithIdentity(params: StartChatInboxConversationParams, options?: RequestOptions): Promise<InboxConversationReply> {
         requireId(params.id, "conversation");
         requireId(params.message_id, "conversation message");
         const { space_id, files, ...body } = params;
@@ -399,9 +399,9 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         );
       },
 
-      async sendMessage(params: SendInboxConversationMessageParams, options?: RequestOptions): Promise<ClientInboxConversationReply> {
+      async sendMessage(params: SendInboxConversationMessageParams, options?: RequestOptions): Promise<StorefrontInboxConversationReply> {
         const send = (id: string) =>
-          httpClient.post<ClientInboxConversationReply>(
+          httpClient.post<StorefrontInboxConversationReply>(
             `${conversationPath(params.space_id, params.conversation_id)}/messages`,
             {
               id,
@@ -462,11 +462,11 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       async confirmProposal(
-        params: ClientAgentProposalParams,
+        params: StorefrontAgentProposalParams,
         options?: RequestOptions,
-      ): Promise<ClientInboxConversationMessage> {
+      ): Promise<StorefrontInboxConversationMessage> {
         await writeContext?.prepareSession?.(params.space_id);
-        return httpClient.post<ClientInboxConversationMessage>(
+        return httpClient.post<StorefrontInboxConversationMessage>(
           `${proposalPath(params.space_id, params.conversation_id, params.message_id, params.proposal_id)}/confirm`,
           undefined,
           options,
@@ -474,11 +474,11 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       },
 
       async declineProposal(
-        params: ClientAgentProposalParams,
+        params: StorefrontAgentProposalParams,
         options?: RequestOptions,
-      ): Promise<ClientInboxConversationMessage> {
+      ): Promise<StorefrontInboxConversationMessage> {
         await writeContext?.prepareSession?.(params.space_id);
-        return httpClient.post<ClientInboxConversationMessage>(
+        return httpClient.post<StorefrontInboxConversationMessage>(
           `${proposalPath(params.space_id, params.conversation_id, params.message_id, params.proposal_id)}/decline`,
           undefined,
           options,
@@ -523,9 +523,11 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
           `${conversationPath(params.space_id, params.conversation_id)}/sms`,
           {
             id: params.id,
-            newest_message_sequence: params.newest_message_sequence,
+            ...(params.newest_message_sequence !== undefined
+              ? { newest_message_sequence: params.newest_message_sequence }
+              : {}),
             text: params.text,
-            resolve: params.resolve ?? false,
+            resolve: params.resolve,
           },
           options,
         );
@@ -543,7 +545,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
         requireId(params.id, "conversation message");
         return apiConfig.httpClient.post<InboxConversationReply>(
           `${spaceRecordPath(params.space_id, "identities", params.identity_id)}/sms`,
-          { id: params.id, inbox_id: params.inbox_id, text: params.text, resolve: params.resolve ?? false },
+          { id: params.id, inbox_id: params.inbox_id, text: params.text, resolve: params.resolve },
           options,
         );
       },
@@ -551,7 +553,11 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       reopen(params: ReopenInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/reopen`,
-          { newest_message_sequence: params.newest_message_sequence },
+          {
+            ...(params.newest_message_sequence !== undefined
+              ? { newest_message_sequence: params.newest_message_sequence }
+              : {}),
+          },
           options,
         );
       },
@@ -559,7 +565,11 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: ClientWrit
       resolve(params: ResolveInboxConversationParams, options?: RequestOptions): Promise<InboxConversation> {
         return apiConfig.httpClient.post<InboxConversation>(
           `${conversationPath(params.space_id, params.conversation_id)}/resolve`,
-          { newest_message_sequence: params.newest_message_sequence },
+          {
+            ...(params.newest_message_sequence !== undefined
+              ? { newest_message_sequence: params.newest_message_sequence }
+              : {}),
+          },
           options,
         );
       },

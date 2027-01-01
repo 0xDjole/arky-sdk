@@ -1,8 +1,8 @@
 import type { EpochMilliseconds } from "./time";
-import type { OptionalText, SortDirection, Weight } from "./common";
+import type { Barcode, OptionalText, SortDirection, Weight } from "./common";
 
 export type InventoryTracking =
-  | { type: "tracked" }
+  | { type: "counted" }
   | { type: "individual" }
   | { type: "untracked" };
 
@@ -15,7 +15,7 @@ export interface InventoryItem {
   space_id: string;
   key: string;
   sku: OptionalText;
-  barcode: OptionalText;
+  barcodes: Barcode[];
   tracking: InventoryTracking;
   weight: Weight;
   status: InventoryItemStatus;
@@ -42,18 +42,24 @@ export interface InventoryStockLevel extends InventoryLevel {
 }
 
 export type InventoryMovementTracking =
-  | { type: "tracked" }
+  | { type: "counted" }
   | { type: "individual"; inventory_unit_id: string };
+
+export interface StockChange {
+  delta: number;
+  after: number;
+}
 
 export type InventoryMovementReason =
   | { type: "receiving"; reference: OptionalText }
-  | { type: "on_hand_adjusted"; note: string }
-  | { type: "unavailable_adjusted"; note: string }
-  | { type: "on_hand_damaged"; reference: OptionalText }
-  | { type: "unavailable_damaged"; reference: OptionalText }
+  | { type: "adjusted"; note: string }
+  | { type: "damaged"; reference: OptionalText }
   | { type: "written_off"; reason: string }
   | { type: "dispatched"; fulfillment_id: string }
+  | { type: "dispatch_undone"; fulfillment_id: string }
+  | { type: "used_in_visit"; order_id: string; order_line_id: string }
   | { type: "return_restock"; return_id: string }
+  | { type: "return_set_aside"; return_id: string; note: string }
   | { type: "set_aside"; note: string }
   | { type: "made_available"; note: string }
   | { type: "moved_out"; to_location_id: string }
@@ -65,10 +71,10 @@ export interface InventoryMovement {
   inventory_item_id: string;
   location_id: string;
   tracking: InventoryMovementTracking;
-  delta: number;
-  after: number;
+  on_hand: StockChange;
+  unavailable: StockChange;
   reason: InventoryMovementReason;
-  action_id: string;
+  change_id: string;
   created_at: EpochMilliseconds;
 }
 
@@ -93,7 +99,7 @@ export type InventoryUnitStatus =
   | { type: "rental_returning"; rental_id: string; position: InventoryUnitPosition; return_id: string }
   | { type: "inspection"; location_id: string; return_id: string; received_at: EpochMilliseconds }
   | {
-      type: "written_off_at_warehouse";
+      type: "written_off_at_location";
       location_id: string;
       reason: string;
       written_off_at: EpochMilliseconds;
@@ -129,7 +135,7 @@ export interface CreateInventoryItemParams {
   id: string;
   key: string;
   sku: OptionalText;
-  barcode: OptionalText;
+  barcodes: Barcode[];
   tracking: InventoryTracking;
   weight: Weight;
   status: InventoryItemStatus;
@@ -141,7 +147,7 @@ export interface UpdateInventoryItemParams {
   expected_updated_at: EpochMilliseconds;
   key: string;
   sku: OptionalText;
-  barcode: OptionalText;
+  barcodes: Barcode[];
   tracking: InventoryTracking;
   weight: Weight;
   status: InventoryItemStatus;
@@ -235,7 +241,7 @@ export interface InventoryLevelFindParams extends FindInventoryLevelsParams {
 export interface ChangeSetAsideParams {
   space_id: string;
   id: string;
-  action_id: string;
+  change_id: string;
   quantity: number;
   note: string;
 }
@@ -243,8 +249,17 @@ export interface ChangeSetAsideParams {
 export interface MoveInventoryParams {
   space_id: string;
   id: string;
-  action_id: string;
+  change_id: string;
   to_location_id: string;
+  quantity: number;
+}
+
+export interface UseInventoryLevelInVisitParams {
+  space_id: string;
+  id: string;
+  change_id: string;
+  order_id: string;
+  order_line_id: string;
   quantity: number;
 }
 
@@ -255,7 +270,7 @@ export type IncomingStock =
 export interface ReceiveStockMoveParams {
   space_id: string;
   id: string;
-  action_id: string;
+  change_id: string;
   type: IncomingStock;
 }
 
@@ -263,7 +278,7 @@ export interface RecordInventoryMovementParams {
   space_id: string;
   inventory_item_id: string;
   location_id: string;
-  action_id: string;
+  change_id: string;
   expected_level_id: string;
   delta: number;
   from_set_aside: boolean;
@@ -280,7 +295,7 @@ export interface FindInventoryMovementsParams {
   inventory_item_id?: string;
   location_id?: string;
   inventory_unit_id?: string;
-  action_id?: string;
+  change_id?: string;
   sort_field?: "created_at";
   sort_direction?: SortDirection;
   limit?: number;
@@ -360,20 +375,27 @@ export interface UnassignInventoryUnitParams extends GetInventoryUnitParams {
 
 export interface ChangeInventoryUnitSetAsideParams extends GetInventoryUnitParams {
   expected_updated_at: EpochMilliseconds;
-  action_id: string;
+  change_id: string;
   note: string;
 }
 
 export interface MoveInventoryUnitParams extends GetInventoryUnitParams {
   expected_updated_at: EpochMilliseconds;
-  action_id: string;
+  change_id: string;
   to_location_id: string;
 }
 
 export interface WriteOffInventoryUnitParams extends GetInventoryUnitParams {
   expected_updated_at: EpochMilliseconds;
-  action_id: string;
+  change_id: string;
   reason: string;
+}
+
+export interface UseInventoryUnitInVisitParams extends GetInventoryUnitParams {
+  expected_updated_at: EpochMilliseconds;
+  change_id: string;
+  order_id: string;
+  order_line_id: string;
 }
 
 export interface CorrectInventoryUnitSerialParams extends GetInventoryUnitParams {

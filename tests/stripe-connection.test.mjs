@@ -54,10 +54,10 @@ test("Stripe is connected with the merchant's own keys under an app-picked id, e
   assert.deepEqual(await admin().space.paymentOption.createStripe({ space_id: SPACE_ID, provider_id: id, id: ids.paymentOption, key: "stripe", status: "active", saved_card_terms: savedCardTerms }), stripeOption());
   const base = `/v1/spaces/${SPACE_ID}/space-providers/stripe`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", base, { id, restricted_key: "rk_test_merchant", publishable_key: "pk_test_merchant" }],
-    ["POST", `${base}/${id}/webhook-secret`, { expected_updated_at: 2, signing_secret: "whsec_first", previous_secret_expires_at: null }],
-    ["POST", `${base}/${id}/webhook-secret`, { expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 }],
-    ["POST", `${base}/${id}/replace-keys`, { expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" }],
+    ["POST", base, { type: "real", id, restricted_key: "rk_test_merchant", publishable_key: "pk_test_merchant" }],
+    ["PUT", `${base}/${id}/webhook-secret`, { expected_updated_at: 2, signing_secret: "whsec_first", previous_secret_expires_at: null }],
+    ["PUT", `${base}/${id}/webhook-secret`, { expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 }],
+    ["PUT", `${base}/${id}/secret`, { expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" }],
     ["POST", `${base}/${id}/refresh`, { expected_updated_at: 5 }],
     ["POST", `/v1/spaces/${SPACE_ID}/payment-options/stripe`, { provider_id: id, id: ids.paymentOption, key: "stripe", status: "active", saved_card_terms: savedCardTerms }],
   ]);
@@ -99,7 +99,7 @@ test("Stripe steps keep the explicit space they were called with and refuse an i
   const pending = client.space.provider.replaceStripeKeys(params);
   params.space_id = OTHER_SPACE_ID;
   await pending;
-  assert.equal(calls[0].path, `/v1/spaces/${SPACE_ID}/space-providers/stripe/${PROVIDER_ID}/replace-keys`);
+  assert.equal(calls[0].path, `/v1/spaces/${SPACE_ID}/space-providers/stripe/${PROVIDER_ID}/secret`);
   const connect = { space_id: SPACE_ID, id: PROVIDER_ID, restricted_key: "rk", publishable_key: "pk" };
   for (const id of [undefined, "provider/one", PROVIDER_ID.toUpperCase()]) {
     await assert.rejects(async () => client.space.provider.connectStripe({ ...connect, id }), {

@@ -1,5 +1,5 @@
 import type { Acting, OptionalText } from "./common";
-import type { AutomationRunRef } from "./automation";
+import type { OnUnsubscribed } from "./automation";
 import type { ProviderStatus } from "./spaceProvider";
 import type { EpochMilliseconds } from "./time";
 
@@ -14,30 +14,68 @@ export type PhoneRecipientCheck =
   | { type: "alert"; access_ids: string[]; assigned: boolean }
   | { type: "customer_number" };
 
+export type OutgoingPhoneIdentity =
+  | { type: "none" }
+  | { type: "identity"; identity_id: string }
+  | { type: "customer_number"; identity_id: string }
+  | { type: "assigned_identity"; identity_id: string }
+  | { type: "access"; identity_id: string; access_id: string };
+
 export type MessageSource =
-  | { type: "automation"; automation_id: string; trigger_node_id: string; automation_node_id: string; run: AutomationRunRef }
-  | { type: "order_receipt_copy"; automation_id: string; trigger_node_id: string; automation_node_id: string }
-  | { type: "conversation"; conversation_id: string; message_id: string }
-  | { type: "conversation_email"; conversation_id: string; message_id: string; automation_node_id: string }
-  | { type: "automation_test"; automation_id: string; automation_node_id: string };
-
-export type MessageOrderRef = { type: "none" } | { type: "order"; order_id: string };
-
-export type MessageLane = { type: "urgent" } | { type: "bulk" };
+  | { type: "identity_code"; automation_id: string; trigger_node_id: string; automation_node_id: string }
+  | { type: "automation"; automation_id: string; trigger_node_id: string; automation_node_id: string }
+  | {
+      type: "flow";
+      automation_id: string;
+      trigger_node_id: string;
+      automation_node_id: string;
+      automation_run_id: string;
+    }
+  | {
+      type: "order_flow";
+      automation_id: string;
+      trigger_node_id: string;
+      automation_node_id: string;
+      automation_run_id: string;
+      order_id: string;
+    }
+  | { type: "order_copy"; automation_id: string; trigger_node_id: string; automation_node_id: string; order_id: string }
+  | {
+      type: "order_payment_link";
+      automation_id: string;
+      trigger_node_id: string;
+      automation_node_id: string;
+      order_id: string;
+      conversation_id: string;
+    }
+  | {
+      type: "identity_batch";
+      automation_id: string;
+      trigger_node_id: string;
+      automation_node_id: string;
+      automation_run_id: string;
+    }
+  | { type: "conversation"; conversation_id: string; conversation_message_id: string }
+  | {
+      type: "conversation_email";
+      conversation_id: string;
+      conversation_message_id: string;
+      automation_node_id: string;
+    }
+  | { type: "automation_test"; automation_id: string; automation_node_id: string }
+  | { type: "system" };
 
 export type MessageType =
   | {
       type: "email";
       sender_provider_id: string;
-      suppression: SuppressionPolicy;
-      inbound_replies: EmailReplyHandling;
+      on_unsubscribed: OnUnsubscribed;
+      media_ids: string[];
     }
   | {
       type: "phone";
-      suppression: SuppressionPolicy;
-      fallback: PhoneFallback;
-      recipient_check: PhoneRecipientCheck;
-      identity_id: string | null;
+      on_unsubscribed: OnUnsubscribed;
+      identity: OutgoingPhoneIdentity;
       language: string;
       tried: OutgoingPhoneTried[];
       next: OutgoingPhoneLogin[];
@@ -92,6 +130,7 @@ export type PhoneNotSentReason =
   | { type: "month_limit_exceeded" }
   | { type: "recipient_unavailable" }
   | { type: "message_budget_reached" }
+  | { type: "test_store_recipient_not_allowed" }
   | { type: "provider_rejected"; code: string };
 
 export type InstagramNotSentReason =
@@ -99,10 +138,12 @@ export type InstagramNotSentReason =
   | { type: "space_closing" }
   | { type: "space_unavailable" }
   | { type: "send_before_passed" }
+  | { type: "recipient_unavailable" }
   | { type: "provider_rejected"; code: string };
 
 export type PushNotSentReason =
   | { type: "no_text" }
+  | { type: "render_failed" }
   | { type: "push_stopped" }
   | { type: "sender_unavailable" }
   | { type: "space_closing" }
@@ -127,9 +168,21 @@ export type WebhookUnacknowledgedReason =
 
 export type MessageStatus =
   | { type: "waiting" }
-  | { type: "sending"; attempt: number; deadline_at: EpochMilliseconds; recovery: OutgoingEmailRecovery }
-  | { type: "retrying"; attempt: number; next_at: EpochMilliseconds; reason: string; recovery: OutgoingEmailRecovery }
-  | { type: "sent"; provider_email_id: string; at: EpochMilliseconds }
+  | {
+      type: "sending";
+      deadline_at: EpochMilliseconds;
+      retry_until: EpochMilliseconds;
+      acceptance_uncertain: boolean;
+    }
+  | {
+      type: "retrying";
+      attempt: number;
+      next_at: EpochMilliseconds;
+      reason: string;
+      retry_until: EpochMilliseconds;
+      acceptance_uncertain: boolean;
+    }
+  | { type: "sent"; provider_message_id: string; at: EpochMilliseconds }
   | { type: "not_sent"; reason: string; at: EpochMilliseconds }
   | { type: "unknown"; at: EpochMilliseconds }
   | { type: "phone_waiting"; login: OutgoingPhoneLogin }
@@ -138,12 +191,13 @@ export type MessageStatus =
   | { type: "phone_not_sent"; reason: PhoneNotSentReason; at: EpochMilliseconds }
   | { type: "phone_unknown"; login: OutgoingPhoneLogin; at: EpochMilliseconds }
   | { type: "webhook_waiting" }
-  | { type: "webhook_sending"; attempt: number; deadline_at: EpochMilliseconds }
+  | { type: "webhook_sending"; deadline_at: EpochMilliseconds }
   | { type: "webhook_retrying"; attempt: number; next_at: EpochMilliseconds; reason: string }
   | { type: "webhook_acknowledged"; at: EpochMilliseconds }
   | { type: "webhook_unacknowledged"; reason: WebhookUnacknowledgedReason; at: EpochMilliseconds }
-  | { type: "push_waiting"; attempt: number; next_at: EpochMilliseconds }
-  | { type: "push_sending"; attempt: number; deadline_at: EpochMilliseconds }
+  | { type: "push_waiting" }
+  | { type: "push_sending"; deadline_at: EpochMilliseconds }
+  | { type: "push_retrying"; attempt: number; next_at: EpochMilliseconds }
   | { type: "push_sent"; provider_message_id: string; at: EpochMilliseconds }
   | { type: "push_not_sent"; reason: PushNotSentReason; at: EpochMilliseconds }
   | { type: "push_unknown"; at: EpochMilliseconds }
@@ -163,7 +217,7 @@ export interface EmailFailure {
 export type EmailDeliveryReport =
   | { type: "delivered"; at: EpochMilliseconds }
   | { type: "delayed"; reason: OptionalText; at: EpochMilliseconds }
-  | { type: "bounced"; failure: EmailFailure; at: EpochMilliseconds }
+  | { type: "bounced"; failure_type: EmailFailureType; reason: string; at: EpochMilliseconds }
   | { type: "failed"; reason: string; at: EpochMilliseconds }
   | { type: "suppressed"; reason: string; at: EpochMilliseconds };
 
@@ -184,6 +238,10 @@ export type EmailNotSentReason =
   | { type: "order_history_limit" }
   | { type: "parent_login_not_in_plan" }
   | { type: "month_limit_exceeded" }
+  | { type: "file_too_large" }
+  | { type: "recipient_unavailable" }
+  | { type: "address_not_confirmed" }
+  | { type: "test_store_recipient_not_allowed" }
   | { type: "render_failed"; detail: string }
   | { type: "provider_refused"; detail: string }
   | { type: "provider_call_not_started"; detail: string };
@@ -205,11 +263,9 @@ export interface MessageSummary {
   id: string;
   space_id: string;
   source: MessageSource;
-  order_ref: MessageOrderRef;
-  lane: MessageLane;
   type: MessageType;
   to: string | null;
-  delivery_report: EmailDeliveryReport | null;
+  delivery: EmailDeliveryState | null;
   complained_at: EpochMilliseconds | null;
   preview: EmailPreviewSummary | null;
   send_before: EpochMilliseconds | null;
@@ -222,11 +278,9 @@ export interface Message {
   id: string;
   space_id: string;
   source: MessageSource;
-  order_ref: MessageOrderRef;
-  lane: MessageLane;
   type: MessageType;
   to: string | null;
-  delivery_report: EmailDeliveryReport | null;
+  delivery: EmailDeliveryState | null;
   complained_at: EpochMilliseconds | null;
   preview: EmailPreview | null;
   send_before: EpochMilliseconds | null;
@@ -242,9 +296,15 @@ export interface EmailContent {
   text: string;
 }
 
+export interface WhatsAppButton {
+  sub_type: string;
+  index: number;
+  text: string;
+}
+
 export type PhoneChannel =
-  | { type: "viber"; name: string; values: Record<string, string> }
-  | { type: "whats_app"; name: string; values: Record<string, string> }
+  | { type: "viber"; text: string }
+  | { type: "whats_app"; name: string; language: string; values: Record<string, string>; buttons?: WhatsAppButton[] }
   | { type: "sms"; text: string };
 
 export interface PhoneContent {
@@ -260,7 +320,7 @@ export type WebhookCollections = { type: "all" } | { type: "ids"; collection_ids
 
 export type WebhookKeys = { type: "all" } | { type: "keys"; keys: string[] };
 
-export type ReminderSkipReason = "no_contact" | "suppressed" | "not_set_up" | "expired";
+export type ReminderSkipReason = "no_contact" | "suppressed" | "not_set_up" | "expired" | "already_sent";
 
 export type ReminderResult =
   | { type: "sent"; outgoing_message_ids: string[] }

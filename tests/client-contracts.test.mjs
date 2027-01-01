@@ -72,27 +72,31 @@ test("code login signs in at the space it names and remembers the channel it pro
   const calls = recordFetch(context, (call) => call.path === "/v1/identities/me" ? jsonResponse({ message: "Not found", status_code: 404 }, 404) : responses.shift());
   const client = createArky({ apiUrl: baseUrl });
   const channel = { type: "email", email: "operator@example.test", language: "bs" };
-  const pending = await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel });
+  const pending = await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel, sms_only: false });
   const verified = await client.auth.verify({ space_id: ids.network, session_id: pending.session_id, code: "123456" });
   assert.equal(verified.type, "signed_in");
   assert.deepEqual(client.session, { type: "signed_in", id: sessionId, identity_id: ids.member, identity: null, signed_in_with: { type: "email", email: "operator@example.test" } });
   assert.equal(client.isAuthenticated, true);
   assert.deepEqual(calls.filter((call) => call.path !== "/v1/identities/me").map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${baseUrl}/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel }],
+    ["POST", `${baseUrl}/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, sms_only: false }],
     ["POST", `${baseUrl}/v1/spaces/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
   ]);
 });
 
-test("an admin code asked again by SMS only names sms_only at its space and leaves it out otherwise", async (context) => {
+test("an admin code request requires sms_only and serializes false and true on the wire", async (context) => {
   const calls = recordFetch(context, () => ({ session_id: sessionId, code_expires_at: 900 }));
   const client = createArky({ apiUrl: baseUrl });
   const channel = { type: "phone", number: "+38761222333", language: "bs" };
-  await client.auth.requestCode({ space_id: ids.space, session_id: sessionId, channel });
+  await assert.rejects(async () => client.auth.requestCode({ space_id: ids.space, session_id: sessionId, channel }), TypeError);
+  await client.auth.requestCode({ space_id: ids.space, session_id: sessionId, channel, sms_only: false });
   await client.auth.requestCode({ space_id: ids.space, session_id: sessionId, channel, sms_only: true });
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["POST", `${baseUrl}/v1/spaces/${ids.space}/auth/code`, { session_id: sessionId, channel }],
+    ["POST", `${baseUrl}/v1/spaces/${ids.space}/auth/code`, { session_id: sessionId, channel, sms_only: false }],
     ["POST", `${baseUrl}/v1/spaces/${ids.space}/auth/code`, { session_id: sessionId, channel, sms_only: true }],
   ]);
+  assert.equal(Object.hasOwn(calls[0].body, "sms_only"), true);
+  assert.equal(calls[0].body.sms_only, false);
+  assert.equal(calls[1].body.sms_only, true);
 });
 
 test("sign-in asks for the PIN after the code and keeps the session only once the PIN is right", async (context) => {
@@ -103,7 +107,7 @@ test("sign-in asks for the PIN after the code and keeps the session only once th
   ];
   const calls = recordFetch(context, (call) => call.path === "/v1/identities/me" ? jsonResponse({ message: "Not found", status_code: 404 }, 404) : responses.shift());
   const client = createArky({ apiUrl: baseUrl });
-  await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel: { type: "email", email: "platform@example.test", language: "en" } });
+  await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel: { type: "email", email: "platform@example.test", language: "en" }, sms_only: false });
   await client.auth.verify({ space_id: ids.network, session_id: sessionId, code: "123456" });
   assert.equal(client.session, null);
   await client.auth.enterPin({ space_id: ids.network, session_id: sessionId, pin: "4821" });
@@ -113,7 +117,7 @@ test("sign-in asks for the PIN after the code and keeps the session only once th
     ["POST", `${baseUrl}/v1/spaces/${ids.network}/auth/verify`],
     ["POST", `${baseUrl}/v1/spaces/${ids.network}/auth/pin`],
   ]);
-  await assert.rejects(async () => client.auth.requestCode({ space_id: ids.network, session_id: "pending", channel: { type: "email", email: "platform@example.test", language: "en" } }), TypeError);
+  await assert.rejects(async () => client.auth.requestCode({ space_id: ids.network, session_id: "pending", channel: { type: "email", email: "platform@example.test", language: "en" }, sms_only: false }), TypeError);
   assert.equal(calls.filter((call) => call.path !== "/v1/identities/me").length, 3);
 });
 
@@ -151,7 +155,7 @@ test("request errors keep the server response and read its snake_case status and
   let errorContext;
   recordFetch(context, () => jsonResponse(response, 400));
   await assert.rejects(
-    createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: spaceId, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" } }, { onError: (failure) => { errorContext = failure; } }),
+    createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: spaceId, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" }, sms_only: false }, { onError: (failure) => { errorContext = failure; } }),
     (error) => {
       assert.equal(error.name, "ApiError");
       assert.equal(error.message, response.message);
@@ -175,7 +179,7 @@ test("a field error keeps the Server's own text and the SDK invents no code for 
     validation_errors: [{ field: "email", error: "" }],
   };
   recordFetch(context, () => jsonResponse(response, 400));
-  await assert.rejects(createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: spaceId, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" } }), (error) => {
+  await assert.rejects(createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: spaceId, session_id: pendingSessionId, channel: { type: "email", email: "invalid", language: "en" }, sms_only: false }), (error) => {
     assert.deepEqual(error.validationErrors, [{ field: "email", error: "" }]);
     assert.equal(JSON.stringify(error.validationErrors).includes("GENERAL."), false);
     return true;
@@ -239,21 +243,28 @@ test("a refusal without Arky's error body is no Arky refusal: the SDK invents no
 });
 
 test("Space create carries the app-picked ID, the owner's accesses in the Network, initial market seller and channel, and updates carry the version", async (context) => {
-  const space = { id: spaceId, key: "client-contract", type: { type: "standard", network_space_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [] }, created_at: 1, updated_at: 1 };
+  const retention = [
+    { type: "audit_logs", policy: { type: "delete_after", days: 365 } },
+    { type: "abandoned_carts", policy: { type: "forever" } },
+  ];
+  const space = { id: spaceId, key: "client-contract", type: { type: "standard", network_space_id: ids.network, identity_id: ids.member, status: { type: "active" }, domains: [] }, retention, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, () => space);
   const create = {
     id: spaceId,
     type: { type: "standard", network_space_id: ids.network, owner: { type: "email", email: "owner@example.test", language: "bs" }, network_access_ids: [ids.access, ids.accessGrant], initial_plan: { access_offering_id: ids.accessOffering, access_plan_id: ids.plan } },
     key: "client-contract",
+    retention,
     market: { id: ids.market, key: "bih", currency: "bam", tax_mode: "inclusive", seller: marketSeller() },
     sales_channel: { id: ids.channel, key: "web" },
   };
   assert.deepEqual(await admin().space.create(create), space);
-  await admin().space.update({ id: spaceId, expected_updated_at: 1, key: "client-contract" });
+  await admin().space.update({ id: spaceId, expected_updated_at: 1, key: "client-contract", retention });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", "/v1/spaces", create],
-    ["PUT", `/v1/spaces/${spaceId}`, { expected_updated_at: 1, key: "client-contract" }],
+    ["PUT", `/v1/spaces/${spaceId}`, { expected_updated_at: 1, key: "client-contract", retention }],
   ]);
+  assert.equal(Array.isArray(calls[0].body.retention), true);
+  assert.equal(Array.isArray(calls[1].body.retention), true);
   await assert.rejects(async () => admin().space.update({ id: "space/a?b", expected_updated_at: 1 }), TypeError);
   await assert.rejects(async () => admin().space.create({ ...create, id: undefined }), TypeError);
   assert.equal(calls.length, 2);
@@ -286,7 +297,7 @@ test("Space locations and webhook automations carry app-picked ids and versions;
     entry_step_key: "deliver",
     type: {
       type: "webhook_events",
-      events: [{ type: "identity.updated" }, { type: "record.created", collections: { type: "ids", collection_ids: [ids.form, ids.submission] }, records: { type: "all" }, fields: { type: "none" } }, { type: "subscription.activated" }],
+      events: [{ type: "identity.updated" }, { type: "record.created", collections: { type: "ids", collection_ids: [ids.form, ids.submission] }, records: { type: "all" } }, { type: "subscription.activated" }],
     },
   }];
   const steps = [{
@@ -344,19 +355,19 @@ test("admin Order queries by user and cancels product units under the app's cred
   });
   const client = admin();
   await client.commerce.order.find({ space_id: spaceId, index: "orders", identity_id: ids.user });
-  const request = { space_id: otherSpaceId, order_id: "order/one", line_id: "line/one", order_credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: [{ first_unit: 1, quantity: 2 }, { first_unit: 5, quantity: 1 }], cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" };
+  const request = { space_id: otherSpaceId, order_id: "order/one", line_id: "line/one", order_credit_id: ids.credit, expected_updated_at: 1789990000000, notify_party: false, units: [{ first_unit: 1, quantity: 2 }, { first_unit: 5, quantity: 1 }], cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" };
   await assert.rejects(client.commerce.order.cancelProductItem(request), (error) => error.statusCode === 503);
   assert.deepEqual(await client.commerce.order.cancelProductItem(request), { id: ids.order });
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[1].body, calls[2].body);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
     ["POST", `${baseUrl}/v1/spaces/${spaceId}/orders/query`, { index: "orders", identity_id: ids.user }],
-    ["POST", `${baseUrl}/v1/spaces/${otherSpaceId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { order_credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
-    ["POST", `${baseUrl}/v1/spaces/${otherSpaceId}/orders/order%2Fone/product-items/line%2Fone/cancel`, { order_credit_id: ids.credit, expected_updated_at: 1789990000000, notify_user: false, units: request.units, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
+    ["POST", `${baseUrl}/v1/spaces/${otherSpaceId}/orders/order%2Fone/product-lines/line%2Fone/cancel`, { order_credit_id: ids.credit, expected_updated_at: 1789990000000, notify_party: false, units: request.units, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
+    ["POST", `${baseUrl}/v1/spaces/${otherSpaceId}/orders/order%2Fone/product-lines/line%2Fone/cancel`, { order_credit_id: ids.credit, expected_updated_at: 1789990000000, notify_party: false, units: request.units, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
   ]);
   await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, order_credit_id: "cancellation-command" }), TypeError);
   await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, space_id: "space/one" }), TypeError);
-  await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, notify_user: undefined }), TypeError);
+  await assert.rejects(async () => client.commerce.order.cancelProductItem({ ...request, notify_party: undefined }), TypeError);
   assert.equal(calls.length, 3);
   for (const removed of ["getProducts", "getDigitalProducts", "cancelProduct", "paymentAction"]) {
     assert.equal(removed in client.commerce.order, false, removed);
@@ -368,13 +379,13 @@ test("admin Order queries by user and cancels product units under the app's cred
 test("a pending order is cancelled with the version and a receipt is resent under the app's notification id", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.order }));
   const client = admin();
-  await client.commerce.order.cancel({ space_id: spaceId, order_id: ids.order, expected_updated_at: 9, notify_user: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
-  await client.commerce.order.resendReceipt({ space_id: spaceId, order_id: ids.order, id: ids.payment, expected_updated_at: 9 });
+  await client.commerce.order.cancel({ space_id: spaceId, order_id: ids.order, expected_updated_at: 9, notify_party: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" });
+  await client.commerce.order.resendCopy({ space_id: spaceId, order_id: ids.order, id: ids.payment, expected_updated_at: 9 });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/cancel`, { expected_updated_at: 9, notify_user: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
-    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/resend-receipt`, { id: ids.payment, expected_updated_at: 9 }],
+    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/cancel`, { expected_updated_at: 9, notify_party: true, cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
+    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/resend-copy`, { id: ids.payment, expected_updated_at: 9 }],
   ]);
-  await assert.rejects(async () => client.commerce.order.resendReceipt({ space_id: spaceId, order_id: ids.order, id: "receipt-1", expected_updated_at: 9 }), TypeError);
+  await assert.rejects(async () => client.commerce.order.resendCopy({ space_id: spaceId, order_id: ids.order, id: "receipt-1", expected_updated_at: 9 }), TypeError);
   await assert.rejects(async () => client.commerce.order.cancel({ space_id: spaceId, order_id: ids.order, expected_updated_at: 9 }), TypeError);
   assert.equal(calls.length, 2);
 });
@@ -475,7 +486,7 @@ test("client money helpers preserve exact zero, need an explicit locale and reje
 test("SDK_VERSION equals the package version", async () => {
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(SDK_VERSION, packageJson.version);
-  assert.equal(SDK_VERSION, "0.41.0");
+  assert.equal(SDK_VERSION, "0.46.1");
 });
 
 test("recursive storefront declarations never degrade to any", async () => {

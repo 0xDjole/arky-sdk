@@ -1,12 +1,17 @@
 import type { EpochMilliseconds } from "./time";
-import type { Currency, Money, Schedule, SortDirection, TaxMode } from "./common";
+import type { Currency, Money, SortDirection, TaxMode } from "./common";
 import type { IndexRecordQuery } from "./lookup";
 import type { RecurringCadence } from "./accessOffering";
 import type { CheckoutMode } from "./permission";
 
-export type { BillingInterval, OneTimeStay, RecurringCadence, SubscriptionStay, StayEnd } from "./accessOffering";
+export type { OneTimeStay, RecurringCadence, RecurringInterval, SubscriptionStay } from "./accessOffering";
 
 export type PriceListStatus = { type: "active" } | { type: "archived" };
+
+export type PriceChoice =
+  | { type: "product_variant"; variant_id: string }
+  | { type: "booking_offering"; booking_offering_id: string }
+  | { type: "access_plan"; access_plan_id: string };
 
 export type PriceListStatusName = PriceListStatus["type"];
 
@@ -21,8 +26,10 @@ export interface PriceList {
 
 export interface FindPriceListsParams {
   space_id: string;
-  query?: string;
+  key?: string;
   status?: PriceListStatusName;
+  sort_field?: "key" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }
@@ -45,7 +52,7 @@ export interface CreatePriceListParams {
   space_id: string;
   id: string;
   key: string;
-  status?: PriceListStatus;
+  status: PriceListStatus;
 }
 
 export interface UpdatePriceListParams {
@@ -107,61 +114,70 @@ export type BookingVisitDeposit =
   | { type: "percentage"; basis_points: number }
   | { type: "fixed"; amount: number };
 
-export interface ProductPriceChange {
-  effective_at: EpochMilliseconds;
-  pricing: VolumePricing;
-  deposit: ProductDeposit;
-}
+export type LowestBefore = { type: "none" } | { type: "amount"; amount: number };
 
-export interface PerGuestPriceChange {
-  effective_at: EpochMilliseconds;
-  pricing: VolumePricing;
-  deposit: PerGuestDeposit;
-}
+export type ProductPriceChange =
+  | {
+      type: "amount";
+      effective_at: EpochMilliseconds;
+      amount: number;
+      compare_at: PriceComparison;
+      breaks: PriceBreak[];
+      deposit: ProductDeposit;
+    }
+  | { type: "end"; effective_at: EpochMilliseconds };
 
-export interface BookingVisitPriceChange {
-  effective_at: EpochMilliseconds;
-  amount: number;
-  compare_at: PriceComparison;
-  deposit: BookingVisitDeposit;
-}
+export type PerGuestPriceChange =
+  | {
+      type: "amount";
+      effective_at: EpochMilliseconds;
+      amount: number;
+      compare_at: PriceComparison;
+      breaks: PriceBreak[];
+      deposit: PerGuestDeposit;
+    }
+  | { type: "end"; effective_at: EpochMilliseconds };
 
-export interface AccessPlanPriceChange {
-  effective_at: EpochMilliseconds;
-  amount: number;
-  compare_at: PriceComparison;
-}
+export type BookingVisitPriceChange =
+  | {
+      type: "amount";
+      effective_at: EpochMilliseconds;
+      amount: number;
+      compare_at: PriceComparison;
+      deposit: BookingVisitDeposit;
+    }
+  | { type: "end"; effective_at: EpochMilliseconds };
+
+export type AccessPlanPriceChange =
+  | {
+      type: "amount";
+      effective_at: EpochMilliseconds;
+      amount: number;
+      compare_at: PriceComparison;
+    }
+  | { type: "end"; effective_at: EpochMilliseconds };
 
 export type PriceType =
   | {
       type: "product_variant";
       product_id: string;
       variant_id: string;
-      pricing: VolumePricing;
-      deposit: ProductDeposit;
       changes: ProductPriceChange[];
     }
   | {
       type: "booking_offering_per_guest";
       booking_offering_id: string;
-      pricing: VolumePricing;
-      deposit: PerGuestDeposit;
       changes: PerGuestPriceChange[];
     }
   | {
       type: "booking_offering_per_visit";
       booking_offering_id: string;
-      amount: number;
-      compare_at: PriceComparison;
-      deposit: BookingVisitDeposit;
       changes: BookingVisitPriceChange[];
     }
   | {
       type: "access_plan";
       access_offering_id: string;
       access_plan_id: string;
-      amount: number;
-      compare_at: PriceComparison;
       changes: AccessPlanPriceChange[];
     };
 
@@ -173,7 +189,6 @@ export interface Price {
   price_list_id: string;
   market_id: string;
   type: PriceType;
-  schedule: Schedule;
   status: PriceStatus;
   position: number;
   created_at: EpochMilliseconds;
@@ -195,23 +210,24 @@ export type BookingDeposit =
   | { type: "fixed_per_guest"; amount: number }
   | { type: "fixed_per_booking"; amount: number };
 
-export interface ClientPrice {
+export interface StorefrontPrice {
   level: CatalogAccessLevel;
   price_list_id: string;
   price_id: string;
   tax_mode: TaxMode;
   unit_price: Money;
   compare_at: number | null;
+  lowest_before: LowestBefore;
   priced_at: EpochMilliseconds;
 }
 
-export interface ClientProductPrice extends ClientPrice {
-  pricing: VolumePricing;
+export interface StorefrontProductPrice extends StorefrontPrice {
+  breaks: PriceBreak[];
   deposit: ProductDeposit;
 }
 
-export interface ClientBookingPrice extends ClientPrice {
-  pricing: VolumePricing;
+export interface StorefrontBookingPrice extends StorefrontPrice {
+  breaks: PriceBreak[];
   deposit: BookingDeposit;
 }
 
@@ -247,7 +263,6 @@ export interface CreatePriceParams {
   price_list_id: string;
   market_id: string;
   type: PriceType;
-  schedule: Schedule;
   status: PriceStatus;
   position: number;
 }
@@ -257,7 +272,6 @@ export interface UpdatePriceParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   type: PriceType;
-  schedule: Schedule;
   status: PriceStatus;
   position: number;
 }
@@ -294,6 +308,7 @@ export interface CopyPricesParams {
 export interface PriceCopyResult {
   copied: number;
   skipped: number;
+  skipped_archived: number;
   cursor: string | null;
 }
 
@@ -338,7 +353,7 @@ export interface CatalogItem {
   price_summaries: CatalogPriceSummary[];
 }
 
-export type CatalogPriceListLevel = Exclude<CatalogAccessLevel, { type: "browse" }>;
+export type CatalogPriceListLevel = CatalogAccessLevel;
 
 export interface CatalogAccessPriceList {
   price_list_id: string;

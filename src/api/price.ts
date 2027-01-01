@@ -30,27 +30,27 @@ import type {
 } from "../types/price";
 import type {
   AvailabilityResponse,
-  ClientBookingOffering,
-  ClientBookingResource,
-  ClientBookingService,
-  ClientProduct,
-  ClientProductVariant,
-  FindClientBookingOfferingsByIdsParams,
-  FindClientBookingOfferingsParams,
-  FindClientBookingResourcesByIdsParams,
-  FindClientBookingServicesByIdsParams,
-  FindClientProductVariantsByIdsParams,
-  FindClientProductVariantsParams,
-  FindClientProductsByIdsParams,
-  GetClientAvailabilityParams,
-  GetClientBookingOfferingParams,
-  GetClientBookingResourceParams,
-  GetClientBookingServiceByKeyParams,
-  GetClientBookingServiceParams,
-  GetClientProductByKeyParams,
-  GetClientProductParams,
-  GetClientProductVariantByIdParams,
-  GetClientProductVariantParams,
+  StorefrontBookingOffering,
+  StorefrontBookingResource,
+  StorefrontBookingService,
+  StorefrontProduct,
+  StorefrontProductVariant,
+  FindStorefrontBookingOfferingsByIdsParams,
+  FindStorefrontBookingOfferingsParams,
+  FindStorefrontBookingResourcesByIdsParams,
+  FindStorefrontBookingServicesByIdsParams,
+  FindStorefrontProductVariantsByIdsParams,
+  FindStorefrontProductVariantsParams,
+  FindStorefrontProductsByIdsParams,
+  GetStorefrontAvailabilityParams,
+  GetStorefrontBookingOfferingParams,
+  GetStorefrontBookingResourceParams,
+  GetStorefrontBookingServiceByKeyParams,
+  GetStorefrontBookingServiceParams,
+  GetStorefrontProductByKeyParams,
+  GetStorefrontProductParams,
+  GetStorefrontProductVariantByIdParams,
+  GetStorefrontProductVariantParams,
 } from "../types/product";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
@@ -215,37 +215,38 @@ export function createCatalogApi(httpClient: HttpClient) {
       });
     },
 
-    getProduct(params: GetClientProductParams, options?: RequestOptions): Promise<ClientProduct> {
-      return httpClient.get<ClientProduct>(spaceRecordPath(params.space_id, "catalog-items/products", params.id), {
+    getProduct(params: GetStorefrontProductParams, options?: RequestOptions): Promise<StorefrontProduct> {
+      return httpClient.get<StorefrontProduct>(spaceRecordPath(params.space_id, "catalog-items/products", params.id), {
         ...options,
         params: catalogContextQuery(params),
       });
     },
 
-    getProductByKey(params: GetClientProductByKeyParams, options?: RequestOptions): Promise<ClientProduct> {
-      return httpClient.get<ClientProduct>(
+    getProductByKey(params: GetStorefrontProductByKeyParams, options?: RequestOptions): Promise<StorefrontProduct> {
+      return httpClient.get<StorefrontProduct>(
         spacePath(params.space_id, `catalog-items/products/by-key/${segment(params.key)}`),
         { ...options, params: catalogContextQuery(params) },
       );
     },
 
-    findProductsByIds(params: FindClientProductsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<ClientProduct>> {
-      return httpClient.get<PaginatedResponse<ClientProduct>>(spacePath(params.space_id, "catalog-items/products"), {
+    findProductsByIds(params: FindStorefrontProductsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<StorefrontProduct>> {
+      return httpClient.get<PaginatedResponse<StorefrontProduct>>(spacePath(params.space_id, "catalog-items/products"), {
         ...options,
         params: { ids: params.ids, ...catalogContextQuery(params) },
       });
     },
 
     findProductVariants(
-      params: FindClientProductVariantsParams,
+      params: FindStorefrontProductVariantsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientProductVariant>> {
-      return httpClient.get<PaginatedResponse<ClientProductVariant>>(
+    ): Promise<PaginatedResponse<StorefrontProductVariant>> {
+      return httpClient.get<PaginatedResponse<StorefrontProductVariant>>(
         `${spaceRecordPath(params.space_id, "catalog-items/products", params.product_id)}/variants`,
         {
           ...options,
           params: {
-            ...catalogQuery(params),
+            ...catalogContextQuery(params),
+            include_price: params.include_price ?? false,
             ...(params.limit !== undefined ? { limit: params.limit } : {}),
             ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
           },
@@ -254,60 +255,60 @@ export function createCatalogApi(httpClient: HttpClient) {
     },
 
     findProductVariantsByIds(
-      params: FindClientProductVariantsByIdsParams,
+      params: FindStorefrontProductVariantsByIdsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientProductVariant>> {
-      return httpClient.get<PaginatedResponse<ClientProductVariant>>(
+    ): Promise<PaginatedResponse<StorefrontProductVariant>> {
+      return httpClient.get<PaginatedResponse<StorefrontProductVariant>>(
         spacePath(params.space_id, "catalog-items/product-variants"),
         { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
       );
     },
 
     getProductVariantById(
-      params: GetClientProductVariantByIdParams,
+      params: GetStorefrontProductVariantByIdParams,
       options?: RequestOptions,
-    ): Promise<ClientProductVariant> {
-      return httpClient.get<ClientProductVariant>(
+    ): Promise<StorefrontProductVariant> {
+      return httpClient.get<StorefrontProductVariant>(
         spaceRecordPath(params.space_id, "catalog-items/product-variants", params.id),
         { ...options, params: catalogQuery(params) },
       );
     },
 
-    getProductVariant(params: GetClientProductVariantParams, options?: RequestOptions): Promise<ClientProductVariant> {
-      return httpClient.get<ClientProductVariant>(
+    getProductVariant(params: GetStorefrontProductVariantParams, options?: RequestOptions): Promise<StorefrontProductVariant> {
+      return httpClient.get<StorefrontProductVariant>(
         `${spaceRecordPath(params.space_id, "catalog-items/products", params.product_id)}/variants/${segment(params.id)}`,
         { ...options, params: catalogQuery(params) },
       );
     },
 
-    getBookingService(params: GetClientBookingServiceParams, options?: RequestOptions): Promise<ClientBookingService> {
-      return httpClient.get<ClientBookingService>(
+    getBookingService(params: GetStorefrontBookingServiceParams, options?: RequestOptions): Promise<StorefrontBookingService> {
+      return httpClient.get<StorefrontBookingService>(
         spaceRecordPath(params.space_id, "catalog-items/booking-services", params.id),
         { ...options, params: catalogContextQuery(params) },
       );
     },
 
     getBookingServiceByKey(
-      params: GetClientBookingServiceByKeyParams,
+      params: GetStorefrontBookingServiceByKeyParams,
       options?: RequestOptions,
-    ): Promise<ClientBookingService> {
-      return httpClient.get<ClientBookingService>(
+    ): Promise<StorefrontBookingService> {
+      return httpClient.get<StorefrontBookingService>(
         spacePath(params.space_id, `catalog-items/booking-services/by-key/${segment(params.key)}`),
         { ...options, params: catalogContextQuery(params) },
       );
     },
 
     findBookingServicesByIds(
-      params: FindClientBookingServicesByIdsParams,
+      params: FindStorefrontBookingServicesByIdsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientBookingService>> {
-      return httpClient.get<PaginatedResponse<ClientBookingService>>(
+    ): Promise<PaginatedResponse<StorefrontBookingService>> {
+      return httpClient.get<PaginatedResponse<StorefrontBookingService>>(
         spacePath(params.space_id, "catalog-items/booking-services"),
         { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
       );
     },
 
-    getBookingServiceAvailability(params: GetClientAvailabilityParams, options?: RequestOptions): Promise<AvailabilityResponse> {
+    getBookingServiceAvailability(params: GetStorefrontAvailabilityParams, options?: RequestOptions): Promise<AvailabilityResponse> {
       return httpClient.get<AvailabilityResponse>(
         spacePath(params.space_id, "catalog-items/booking-services/availability"),
         {
@@ -328,15 +329,16 @@ export function createCatalogApi(httpClient: HttpClient) {
     },
 
     findBookingServiceOfferings(
-      params: FindClientBookingOfferingsParams,
+      params: FindStorefrontBookingOfferingsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientBookingOffering>> {
-      return httpClient.get<PaginatedResponse<ClientBookingOffering>>(
+    ): Promise<PaginatedResponse<StorefrontBookingOffering>> {
+      return httpClient.get<PaginatedResponse<StorefrontBookingOffering>>(
         `${spaceRecordPath(params.space_id, "catalog-items/booking-services", params.booking_service_id)}/offerings`,
         {
           ...options,
           params: {
-            ...catalogQuery(params),
+            ...catalogContextQuery(params),
+            include_price: params.include_price ?? false,
             ...(params.limit !== undefined ? { limit: params.limit } : {}),
             ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
           },
@@ -344,25 +346,25 @@ export function createCatalogApi(httpClient: HttpClient) {
       );
     },
 
-    getBookingOffering(params: GetClientBookingOfferingParams, options?: RequestOptions): Promise<ClientBookingOffering> {
-      return httpClient.get<ClientBookingOffering>(
+    getBookingOffering(params: GetStorefrontBookingOfferingParams, options?: RequestOptions): Promise<StorefrontBookingOffering> {
+      return httpClient.get<StorefrontBookingOffering>(
         spaceRecordPath(params.space_id, "catalog-items/booking-offerings", params.id),
         { ...options, params: catalogQuery(params) },
       );
     },
 
     findBookingOfferingsByIds(
-      params: FindClientBookingOfferingsByIdsParams,
+      params: FindStorefrontBookingOfferingsByIdsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientBookingOffering>> {
-      return httpClient.get<PaginatedResponse<ClientBookingOffering>>(
+    ): Promise<PaginatedResponse<StorefrontBookingOffering>> {
+      return httpClient.get<PaginatedResponse<StorefrontBookingOffering>>(
         spacePath(params.space_id, "catalog-items/booking-offerings"),
         { ...options, params: { ids: params.ids, ...catalogQuery(params) } },
       );
     },
 
-    getBookingResource(params: GetClientBookingResourceParams, options?: RequestOptions): Promise<ClientBookingResource> {
-      return httpClient.get<ClientBookingResource>(
+    getBookingResource(params: GetStorefrontBookingResourceParams, options?: RequestOptions): Promise<StorefrontBookingResource> {
+      return httpClient.get<StorefrontBookingResource>(
         spaceRecordPath(params.space_id, "catalog-items/booking-resources", params.id),
         {
           ...options,
@@ -372,11 +374,11 @@ export function createCatalogApi(httpClient: HttpClient) {
     },
 
     findBookingResourcesByIds(
-      params: FindClientBookingResourcesByIdsParams,
+      params: FindStorefrontBookingResourcesByIdsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientBookingResource>> {
-      return httpClient.get<PaginatedResponse<ClientBookingResource>>(
-        spacePath(params.space_id, "catalog-items/booking-resources"),
+    ): Promise<PaginatedResponse<StorefrontBookingResource>> {
+      return httpClient.get<PaginatedResponse<StorefrontBookingResource>>(
+        spacePath(params.space_id, "catalog-items/booking-resources/by-ids"),
         {
           ...options,
           params: { ids: params.ids, booking_offering_id: params.booking_offering_id, ...catalogContextQuery(params) },

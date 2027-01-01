@@ -1,11 +1,11 @@
 import { ArkyApiError, recordField, recordLink } from "arky-sdk";
-import { arky } from "./setup.js";
+import { store } from "./setup.js";
 
-const collection = await arky.content.collection.getByKey({ key: "contact" });
+const collection = await store.content.collection.getByKey({ key: "contact" });
 
 try {
   const id = crypto.randomUUID();
-  const record = await arky.content.collectionRecord.create({
+  const record = await store.content.collectionRecord.create({
     id,
     collection_id: collection.id,
     key: id,

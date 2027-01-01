@@ -469,7 +469,7 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
   let catalogFetches = 0;
   let customFetches = 0;
   recordFetch(context, (call) => {
-    if (call.path.endsWith(`/collection-records/${ids.submission}`)) {
+    if (call.path.endsWith(`/records/${ids.submission}`)) {
       recordFetches += 1;
       return {
         id: ids.submission,
@@ -486,7 +486,7 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
       catalogFetches += 1;
       return { items: [{ id: ids.product }], cursor: null };
     }
-    if (call.path === "/v1/identities/me/memberships/query") {
+    if (call.path === "/v1/identities/me/grants/query") {
       return { items: [{ id: ids.member }], cursor: null };
     }
     if (call.path.endsWith(`/products/${ids.product}`)) {
@@ -532,8 +532,8 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
         space_id: ids.space,
         index: "storefront",
       });
-      results.memberships = hooks.me.findMemberships.useQuery({
-        index: "my-memberships",
+      results.grants = hooks.me.findSpaceGrants.useQuery({
+        index: "own_grant_search",
       });
       results.product = hooks.commerce.product.get.useQuery({
         space_id: ids.space,
@@ -563,12 +563,12 @@ test("arky.live.subscribe and store.live.subscribe wire client auth and explicit
       context,
       emitter,
       "update",
-      () => [results.record, results.memberships, results.catalog, results.product].every((query) => query?.isFetched),
+      () => [results.record, results.grants, results.catalog, results.product].every((query) => query?.isFetched),
     );
     await flush(context);
 
     assert.equal(results.record.data?.space_id, ids.network);
-    assert.equal(results.memberships.data?.items?.length, 1);
+    assert.equal(results.grants.data?.items?.length, 1);
     assert.equal(results.catalog.data?.pages?.length, 1);
 
     const spaceSockets = sockets.filter((s) => s.url === `wss://api.example.test/v1/spaces/${ids.space}/live`);

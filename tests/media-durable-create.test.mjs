@@ -49,12 +49,12 @@ function asset(bytes = [1, 2, 3, 4]) {
 test("a media create keeps the exact file under its app-picked id after a lost response and replays it after a reload", async (context) => {
   const { indexedDB } = installBrowserState(context);
   const calls = recordFetch(context, (call) => {
-    if (call.method === "PUT") throw new TypeError("response connection was lost");
+    if (call.method === "POST") throw new TypeError("response connection was lost");
     return errorResponse(404, "MEDIA.NOT_FOUND", "Not found");
   });
   await assert.rejects(admin().media.create({ space_id: spaceId, id: mediaId, file: asset(), type: "public" }), /connection was lost/);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["PUT", `/v1/spaces/${spaceId}/media/${mediaId}`],
+    ["POST", `/v1/spaces/${spaceId}/media/${mediaId}`],
     ["GET", `/v1/spaces/${spaceId}/media/${mediaId}`],
   ]);
   const raw = indexedDB.peek("arky-durable-requests-v1", "media-create", storageKey);
@@ -86,11 +86,11 @@ test("a URL import keeps its source only in IndexedDB and clears it once the exa
   const { indexedDB } = installBrowserState(context);
   const sourceUrl = "https://source.example.test/photo.png";
   const calls = recordFetch(context, (call) => {
-    if (call.method === "PUT") throw new TypeError("response connection was lost");
+    if (call.method === "POST") throw new TypeError("response connection was lost");
     return media();
   });
   assert.deepEqual(await admin().media.create({ space_id: spaceId, id: mediaId, source_url: sourceUrl, type: "public" }), media());
-  const put = calls.find((call) => call.method === "PUT");
+  const put = calls.find((call) => call.method === "POST");
   assert.equal(put.body.get("source_url"), sourceUrl);
   assert.equal(calls.filter((call) => call.method === "GET").length, 1);
   assert.equal(indexedDB.peek("arky-durable-requests-v1", "media-create", storageKey), null);
@@ -100,7 +100,7 @@ test("a refused create clears the saved request, so the next create with another
   installBrowserState(context);
   let refuse = true;
   const calls = recordFetch(context, (call) => {
-    if (call.method !== "PUT") throw new Error("A refusal needs no reconciliation read");
+    if (call.method !== "POST") throw new Error("A refusal needs no reconciliation read");
     return refuse ? errorResponse(422, "MEDIA.INVALID_INPUT", "The file isn't an image") : media(otherMediaId);
   });
   await assert.rejects(admin().media.create({ space_id: spaceId, id: mediaId, file: asset([1]), type: "public" }), (error) => error.statusCode === 422);
@@ -108,8 +108,8 @@ test("a refused create clears the saved request, so the next create with another
   refuse = false;
   assert.deepEqual(await admin().media.create({ space_id: spaceId, id: otherMediaId, file: asset([2]), type: "public" }), media(otherMediaId));
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
-    ["PUT", `/v1/spaces/${spaceId}/media/${mediaId}`],
-    ["PUT", `/v1/spaces/${spaceId}/media/${otherMediaId}`],
+    ["POST", `/v1/spaces/${spaceId}/media/${mediaId}`],
+    ["POST", `/v1/spaces/${spaceId}/media/${otherMediaId}`],
   ]);
   assert.equal(await readPendingMediaCreate(spaceId, otherMediaId, adminScope), null);
 });
@@ -119,11 +119,11 @@ test("a different file can't start under the same id while an unclear create is 
   let puts = 0;
   let failPut = true;
   recordFetch(context, (call) => {
-    if (call.method === "PUT" && failPut) {
+    if (call.method === "POST" && failPut) {
       puts += 1;
       throw new TypeError("response connection was lost");
     }
-    if (call.method === "PUT") {
+    if (call.method === "POST") {
       puts += 1;
       return media(otherMediaId);
     }
@@ -141,8 +141,8 @@ test("a_pending_media_create_can_be_discarded", async (context) => {
   const { indexedDB } = installBrowserState(context);
   let lose = true;
   const calls = recordFetch(context, (call) => {
-    if (call.method === "PUT" && lose) throw new TypeError("response connection was lost");
-    if (call.method === "PUT") return media(mediaId);
+    if (call.method === "POST" && lose) throw new TypeError("response connection was lost");
+    if (call.method === "POST") return media(mediaId);
     return errorResponse(404, "MEDIA.NOT_FOUND", "Not found");
   });
   await assert.rejects(admin().media.create({ space_id: spaceId, id: mediaId, file: asset([1]), type: "public" }), /connection was lost/);
@@ -157,7 +157,7 @@ test("a_pending_media_create_can_be_discarded", async (context) => {
   await assert.rejects(readPendingMediaCreate(spaceId, otherMediaId, adminScope), (error) => error instanceof DurableRequestError && error.code === "storage");
   await discardPendingMediaCreate(spaceId, otherMediaId, adminScope);
   assert.equal(await readPendingMediaCreate(spaceId, otherMediaId, adminScope), null);
-  assert.deepEqual(calls.filter((call) => call.method === "PUT").map((call) => call.path), [
+  assert.deepEqual(calls.filter((call) => call.method === "POST").map((call) => call.path), [
     `/v1/spaces/${spaceId}/media/${mediaId}`,
     `/v1/spaces/${spaceId}/media/${mediaId}`,
   ]);
@@ -198,7 +198,7 @@ test("concurrent tabs send at most one media create", async (context) => {
   });
   let puts = 0;
   recordFetch(context, async (call) => {
-    if (call.method !== "PUT") return errorResponse(404, "MEDIA.NOT_FOUND", "Not found");
+    if (call.method !== "POST") return errorResponse(404, "MEDIA.NOT_FOUND", "Not found");
     puts += 1;
     markUploadEntered();
     await uploadGate;
@@ -228,7 +228,7 @@ test("a create outside the browser is one plain upload with nothing saved", asyn
   const calls = recordFetch(context, () => media());
   assert.deepEqual(await admin().media.create({ space_id: spaceId, id: mediaId, file: asset(), alt: { type: "text", text: { en: "Logo" } }, type: "public" }), media());
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].method, "PUT");
+  assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].body.get("alt"), JSON.stringify({ type: "text", text: { en: "Logo" } }));
   assert.equal(calls[0].body.get("file").name, "asset.png");
   assert.equal(calls[0].body.get("type"), "public");
@@ -240,7 +240,7 @@ test("a create on a phone, with neither Web Locks nor a document, is one plain u
   installGlobal(context, "indexedDB", undefined);
   const calls = recordFetch(context, () => media());
   assert.deepEqual(await admin().media.create({ space_id: spaceId, id: mediaId, file: asset(), type: "public" }), media());
-  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["PUT", `/v1/spaces/${spaceId}/media/${mediaId}`]]);
+  assert.deepEqual(calls.map(({ method, path }) => [method, path]), [["POST", `/v1/spaces/${spaceId}/media/${mediaId}`]]);
   assert.equal(calls[0].body.get("file").name, "asset.png");
 });
 
@@ -262,7 +262,7 @@ test("a create that names no type is refused before anything is sent or kept", a
 
 test("a private media retry keeps its type with the exact file after a reload", async (context) => {
   installBrowserState(context);
-  const first = recordFetch(context, (call) => call.method === "PUT"
+  const first = recordFetch(context, (call) => call.method === "POST"
     ? Promise.reject(new TypeError("response connection was lost"))
     : errorResponse(404, "GENERAL.NOT_FOUND", "Not found"));
   const request = { space_id: spaceId, id: mediaId, file: asset(), type: "private" };
@@ -281,7 +281,7 @@ test("a private media retry keeps its type with the exact file after a reload", 
 
 test("an ambiguous private media create is not reconciled against a public file with the same id", async (context) => {
   installBrowserState(context);
-  const calls = recordFetch(context, (call) => call.method === "PUT"
+  const calls = recordFetch(context, (call) => call.method === "POST"
     ? Promise.reject(new TypeError("response connection was lost"))
     : media(mediaId, "public"));
   await assert.rejects(admin().media.create({ space_id: spaceId, id: mediaId, file: asset(), type: "private" }), /connection was lost/);
@@ -294,7 +294,7 @@ test("v6 durable media keys isolate by apiUrl and identityId and clear on logout
   const otherApiUrl = "https://other.example.test";
   recordFetch(context, (call) => {
     if (call.path === "/v1/auth/logout") return true;
-    if (call.method === "PUT") throw new TypeError("response connection was lost");
+    if (call.method === "POST") throw new TypeError("response connection was lost");
     return errorResponse(404, "MEDIA.NOT_FOUND", "Not found");
   });
 
@@ -316,7 +316,7 @@ test("v6 durable media keys isolate by apiUrl and identityId and clear on logout
   assert.equal((await readPendingMediaCreate(spaceId, mediaId, { apiUrl: baseUrl, identityId: ids.user }))?.id, mediaId);
   assert.equal((await readPendingMediaCreate(spaceId, mediaId, { apiUrl: baseUrl, identityId: ids.otherUser }))?.id, mediaId);
 
-  await userA.logout();
+  await userA.auth.logout();
   assert.equal(indexedDB.peek("arky-durable-requests-v1", "media-create", keyA), null);
   assert.notEqual(indexedDB.peek("arky-durable-requests-v1", "media-create", keyB), null);
   assert.notEqual(indexedDB.peek("arky-durable-requests-v1", "media-create", keyOtherApi), null);

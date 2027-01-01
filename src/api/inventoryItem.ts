@@ -4,6 +4,7 @@ import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
   CreateInventoryItemParams,
   DeleteInventoryItemParams,
+  FindInventoryItemsByIdsParams,
   GetInventoryItemByKeyParams,
   GetInventoryItemParams,
   InventoryItem,
@@ -25,6 +26,13 @@ export const createInventoryItemApi = (apiConfig: ApiConfig) => ({
       body,
       options,
     );
+  },
+
+  findByIds(params: FindInventoryItemsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<InventoryItem>> {
+    return apiConfig.httpClient.get<PaginatedResponse<InventoryItem>>(spacePath(params.space_id, `${collection}/by-ids`), {
+      ...options,
+      params: { ids: params.ids },
+    });
   },
 
   create(params: CreateInventoryItemParams, options?: RequestOptions): Promise<InventoryItem> {

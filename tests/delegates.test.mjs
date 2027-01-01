@@ -56,7 +56,7 @@ async function signedInNetwork(context, respond) {
     return respond(call);
   });
   const client = createArky({ apiUrl, sessionStorage: new MemoryStorage(), ...idFactories });
-  await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel: { type: "phone", number: "+38761222333", language: "bs" } });
+  await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel: { type: "phone", number: "+38761222333", language: "bs" }, sms_only: false });
   await client.auth.verify({ space_id: ids.network, code: "123456" });
   return { client, calls };
 }
@@ -78,7 +78,7 @@ test("a parent signed in at the Network space makes a child, invites a caregiver
   const created = await client.space.delegates.createIdentity({ space_id: ids.network, id: childId, records });
   assert.equal(created.delegate.identity_id, childId);
   await client.space.delegates.find({ space_id: ids.network, limit: 20 });
-  await client.space.delegates.get({ space_id: ids.network, identity_id: childId });
+  await client.space.delegates.findByIdentity({ space_id: ids.network, identity_id: childId });
   const invite = { type: "phone", number: "+38761444555", language: "bs" };
   await client.space.delegates.invite({ space_id: ids.network, identity_id: childId, id: delegateId, invite, access_ids: [accessId] });
   await client.space.delegates.resendInvite({ space_id: ids.network, id: delegateId, expected_updated_at: 1 });
@@ -155,7 +155,7 @@ test("an API token client reaches the space delegates routes and never acts for 
   const admin = createArky({ apiUrl, apiToken: token });
   const invite = { type: "phone", number: "+38761444555", language: "bs" };
   await admin.space.delegates.invite({ space_id: ids.network, identity_id: childId, id: delegateId, invite, access_ids: [accessId] });
-  await admin.space.delegates.get({ space_id: ids.space, identity_id: childId });
+  await admin.space.delegates.findByIdentity({ space_id: ids.space, identity_id: childId });
   await admin.space.delegates.resendInvite({ space_id: ids.space, id: delegateId, expected_updated_at: 4 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${networkBase}/identities/${childId}`, { id: delegateId, invite, access_ids: [accessId] }],
@@ -204,7 +204,7 @@ test("an acted-on profile is checked against the child and never becomes the par
   const calls = recordFetch(context, (call) => {
     if (call.path !== mePath) throw new Error(call.path);
     if (call.headers.get("x-arky-act-as") === null) return parent;
-    if (call.method === "PATCH") return errorResponse(403, "ACT_AS.NOT_HERE", "Only your own profile can be changed");
+    if (call.method === "PUT") return errorResponse(403, "ACT_AS.NOT_HERE", "Only your own profile can be changed");
     return wrongAnswer ? parent : child;
   });
   const client = createArky({ apiUrl, sessionStorage: storage, ...idFactories });

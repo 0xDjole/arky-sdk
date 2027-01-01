@@ -7,6 +7,7 @@ import type {
   CreateProductVariantParams,
   DeleteProductParams,
   DeleteProductVariantParams,
+  ExportProductsParams,
   FindProductVariantFilesParams,
   GetProductByKeyParams,
   GetProductParams,
@@ -14,6 +15,7 @@ import type {
   GetProductVariantByKeyParams,
   GetProductVariantFileParams,
   GetProductVariantParams,
+  ImportProductRow,
   ImportProductsParams,
   ImportProductsResult,
   Product,
@@ -52,6 +54,14 @@ export const createProductApi = (apiConfig: ApiConfig) => ({
   import(params: ImportProductsParams, options?: RequestOptions): Promise<ImportProductsResult> {
     for (const row of params.rows) requireId(row.id, "product");
     return apiConfig.httpClient.post<ImportProductsResult>(spacePath(params.space_id, "products/import"), { rows: params.rows }, options);
+  },
+
+  export(params: ExportProductsParams, options?: RequestOptions): Promise<PaginatedResponse<ImportProductRow>> {
+    const { space_id, ...query } = params;
+    return apiConfig.httpClient.get<PaginatedResponse<ImportProductRow>>(spacePath(space_id, "products/export"), {
+      ...options,
+      params: query,
+    });
   },
 
   update(params: UpdateProductParams, options?: RequestOptions): Promise<Product> {

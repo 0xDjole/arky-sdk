@@ -12,7 +12,7 @@ import type {
   PaymentRefundType,
   PaymentType,
   PaymentTypeName,
-  RecordedCashier,
+  RecordedBy,
   RecordedRefundMethod,
   RecordedRefundReturned,
   RecordedRefundSent,
@@ -58,8 +58,8 @@ const refund: PaymentRefund = {
   type: {
     type: "monri",
     request: {
-      cashier: { type: "none" },
-      reason: "buyer_request",
+      cashier: { type: "online" },
+      reason: "party_request",
       application: {
         type: "commercial_credit",
         allocations: [
@@ -69,7 +69,7 @@ const refund: PaymentRefund = {
           },
         ],
       },
-      notify_buyer: false,
+      notify_party: false,
     },
     status: { type: "succeeded", transaction },
   },
@@ -107,7 +107,7 @@ export const recordedPayment: Payment = {
     type: "recorded",
     method: { type: "cash" },
     reference: { type: "text", text: "Wrong cash entry" },
-    cashier: { type: "identity", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f" },
+    recorded_by: { type: "identity", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f" },
     status: {
       type: "voided",
       reason: "No cash changed hands",
@@ -125,9 +125,9 @@ export const recordedPayment: Payment = {
         type: "recorded",
         request: {
           cashier: { type: "named", name: "Ana Kovač", tax_id: { type: "none" } },
-          reason: "buyer_request",
-          application: { type: "excess_collection", reason: "Extra cash" },
-          notify_buyer: true,
+          reason: "party_request",
+          application: { type: "overpayment", reason: "Extra cash" },
+          notify_party: true,
         },
         status: {
           type: "returned",
@@ -186,7 +186,7 @@ export type PaymentRecordContracts = [
   Assert<Equal<RefundOf<"monri">["status"], MonriRefundStatus>>,
   Assert<Equal<Of<"stripe_checkout">["disputes"], StripeDispute[]>>,
   Assert<Equal<Of<"recorded">["reference"], OptionalText | undefined>>,
-  Assert<Equal<Of<"recorded">["cashier"], RecordedCashier | undefined>>,
+  Assert<Equal<Of<"recorded">["recorded_by"], RecordedBy | undefined>>,
   Assert<Equal<Of<"recorded">["method"], RecordedMethod>>,
   Assert<Equal<Of<"recorded">["status"], RecordedPaymentStatus>>,
   Assert<Missing<Of<"recorded">, "collections" | "requested" | "receipt_device">>,
@@ -231,9 +231,9 @@ export type PaymentRecordContracts = [
     >
   >,
   Assert<
-    Equal<PaymentRefundApplication["type"], "commercial_credit" | "excess_collection">
+    Equal<PaymentRefundApplication["type"], "commercial_credit" | "overpayment">
   >,
-  Assert<Equal<DashboardRefundAllocation["type"], "unallocated" | "commercial_credit" | "excess_collection">>,
+  Assert<Equal<DashboardRefundAllocation["type"], "unallocated" | "commercial_credit" | "overpayment">>,
   Assert<Equal<RefundOf<"stripe_dashboard">["status"], StripeDashboardRefundStatus>>,
   Assert<Equal<StripeDashboardRefundStatus["type"], "unknown" | "pending" | "succeeded" | "returned" | "failed" | "cancelled" | "confirmed_made" | "confirmed_not_made">>,
   Assert<Equal<Extract<StripeCardPaymentStatus, { type: "confirmed_made" }>, { type: "confirmed_made"; stripe_payment_intent_id: string; stripe_charge_id: string; paid_at: EpochMilliseconds }>>,
@@ -259,6 +259,7 @@ export type PaymentRecordContracts = [
       RecordedRefundMethod,
       | { type: "cash" }
       | { type: "cash_with_identity_document"; document_type: TaxCoreDocumentType; number: string }
+      | { type: "cash_with_identity_document_erased"; document_type: TaxCoreDocumentType }
       | { type: "card" }
       | { type: "bank_transfer" }
       | { type: "other" }
@@ -290,8 +291,8 @@ export type PaymentRecordContracts = [
     >
   >,
   Assert<Missing<RecordedRefundReturned, "method">>,
-  Assert<Equal<PaymentRefundRequest["notify_buyer"], boolean>>,
-  Assert<Equal<PaymentRefundRequest["cashier"], { type: "none" } | { type: "named"; name: string; tax_id: OptionalText }>>,
+  Assert<Equal<PaymentRefundRequest["notify_party"], boolean>>,
+  Assert<Equal<PaymentRefundRequest["cashier"], { type: "online" } | { type: "named"; name: string; tax_id: OptionalText }>>,
   Assert<
     Equal<
       StripeCardPaymentStatus["type"],
@@ -318,12 +319,14 @@ export type PaymentRecordContracts = [
       | "paid"
       | "expired"
       | "failed"
+      | "confirmed_made"
+      | "confirmed_not_made"
     >
   >,
   Assert<
     Equal<Extract<StripeRefundStatus, { type: "requires_action" }>, never>
   >,
-  Assert<Equal<Extract<StripeRefundStatus, { type: "unknown_before_id_exhausted" }>["type"], "unknown_before_id_exhausted">>,
+  Assert<Equal<Extract<StripeRefundStatus, { type: "gave_up" }>["type"], "gave_up">>,
   Assert<
     Equal<
       PaymentStatusName,

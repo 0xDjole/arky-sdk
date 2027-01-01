@@ -1,6 +1,8 @@
+import { DEFAULT_REQUEST_TIMEOUT_MS } from "../constants";
 import { buildQueryString, type QueryParams } from "../utils/queryParams";
 import { orderTokenOptions } from "../utils/orderToken";
 import { ArkyApiError, ArkyNetworkError } from "../types/apiError";
+import type { RefusalCode } from "../types/refusalCodes";
 import { sessionChanged } from "./requestAuthority";
 import { isRecord } from "../utils/record";
 
@@ -31,7 +33,7 @@ function arkyRefusal(payload: unknown, statusCode: number): ServerError | null {
   const validationErrors = Array.isArray(payload.validation_errors)
     ? payload.validation_errors.filter(isValidationError).map(({ field, error }) => ({ field, error }))
     : [];
-  return { message: payload.message, error: payload.error, statusCode, validationErrors };
+  return { message: payload.message, error: payload.error as RefusalCode, statusCode, validationErrors };
 }
 
 export { arkyRefusal };
@@ -50,6 +52,14 @@ export function refusedByArky(response: { status: number; data: unknown }): bool
 
 export function createHttpClient(cfg: HttpClientConfig): HttpClient {
   const { authStorage } = cfg;
+
+  function resolveTimeoutMs(value: number | undefined): number {
+    const candidate = value ?? cfg.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    if (typeof candidate !== "number" || !Number.isFinite(candidate) || candidate <= 0) {
+      throw new TypeError("Arky request timeoutMs must be a positive finite number");
+    }
+    return candidate;
+  }
 
   async function request<T>(
     method: string,
@@ -104,14 +114,14 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       ? path + buildQueryString(requestParams)
       : path;
 
-    const fetchOptions: RequestInit = {
+    const timeoutMs = resolveTimeoutMs(options?.timeoutMs);
+    const baseFetchOptions: RequestInit = {
       method,
       headers,
-      signal: options?.signal ?? (read || answer === "stream" ? lifetime : undefined),
       redirect: cfg.redirect ?? "follow",
     };
     if (method !== "GET" && body !== undefined) {
-      fetchOptions.body = multipart
+      baseFetchOptions.body = multipart
         ? (body as FormData)
         : body instanceof URLSearchParams
           ? body.toString()
@@ -123,36 +133,111 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
       let res: Response;
       let data: unknown;
       const startedAt = performance.now();
+      const attemptController = new AbortController();
+      let timedOut = false;
+      const externalSignal = options?.signal;
+      const authoritySignal = read || answer === "stream" ? lifetime : undefined;
 
-      try {
-        res = await fetch(fullUrl, fetchOptions);
-      } catch (error) {
-        if (read || answer === "stream") assertCurrent();
-        const aborted =
-          options?.signal?.aborted ||
-          (error instanceof Error && error.name === "AbortError");
-        const err = new ArkyNetworkError(
-          aborted ? "aborted" : "network",
-          error instanceof Error ? error.message : "Network request failed",
-          { method, url: fullUrl },
-        );
-        if (options?.onError && !read) {
-          Promise.resolve(
-            options.onError({ error: err, method, url: fullUrl, aborted }),
-          ).catch(reportHookFailure);
-        }
-        throw err;
+      const onExternalAbort = () => attemptController.abort(externalSignal?.reason);
+      const onAuthorityAbort = () => attemptController.abort(authoritySignal?.reason);
+
+      if (externalSignal) {
+        if (externalSignal.aborted) attemptController.abort(externalSignal.reason);
+        else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+      }
+      if (authoritySignal) {
+        if (authoritySignal.aborted) attemptController.abort(authoritySignal.reason);
+        else authoritySignal.addEventListener("abort", onAuthorityAbort, { once: true });
       }
 
-      if (read || answer === "stream") assertCurrent();
-      if (res.ok && answer === "stream") {
-        if (!res.body) {
-          const err = new ArkyNetworkError("unreadable_answer", "Arky answered without a readable event stream", {
+      const timer = setTimeout(() => {
+        timedOut = true;
+        attemptController.abort();
+      }, timeoutMs);
+
+      const cleanupListeners = () => {
+        externalSignal?.removeEventListener("abort", onExternalAbort);
+        authoritySignal?.removeEventListener("abort", onAuthorityAbort);
+      };
+
+      const fetchOptions: RequestInit = {
+        ...baseFetchOptions,
+        signal: attemptController.signal,
+      };
+
+      try {
+        try {
+          res = await fetch(fullUrl, fetchOptions);
+        } catch (error) {
+          if (read || answer === "stream") assertCurrent();
+          const aborted = Boolean(externalSignal?.aborted) || (
+            !timedOut &&
+            error instanceof Error &&
+            error.name === "AbortError"
+          );
+          const err = new ArkyNetworkError(
+            timedOut ? "timeout" : aborted ? "aborted" : "network",
+            timedOut
+              ? `Request timed out after ${timeoutMs}ms`
+              : error instanceof Error
+                ? error.message
+                : "Network request failed",
+            { method, url: fullUrl },
+          );
+          if (options?.onError && !read) {
+            Promise.resolve(
+              options.onError({ error: err, method, url: fullUrl, aborted }),
+            ).catch(reportHookFailure);
+          }
+          throw err;
+        }
+
+        if (read || answer === "stream") assertCurrent();
+        if (res.ok && answer === "stream") {
+          clearTimeout(timer);
+          if (!res.body) {
+            const err = new ArkyNetworkError("unreadable_answer", "Arky answered without a readable event stream", {
+              method,
+              url: fullUrl,
+              statusCode: res.status,
+            });
+            if (options?.onError) {
+              Promise.resolve(
+                options.onError({
+                  error: err,
+                  method,
+                  url: fullUrl,
+                  status: res.status,
+                }),
+              ).catch(reportHookFailure);
+            }
+            throw err;
+          }
+          if (options?.onSuccess) {
+            Promise.resolve(
+              options.onSuccess({
+                data: res as T,
+                method,
+                url: fullUrl,
+                status: res.status,
+                duration_ms: performance.now() - startedAt,
+              }),
+            ).catch(reportHookFailure);
+          }
+          return res as T;
+        }
+
+        const contentLength = res.headers.get("content-length");
+        const contentType = res.headers.get("content-type");
+        const page = res.ok && answer === "html";
+        const readable = contentLength !== "0" && Boolean(contentType?.includes(page ? "text/html" : "application/json"));
+        if (res.ok && res.status !== 204 && !readable) {
+          const err = new ArkyNetworkError("unreadable_answer", page ? "Arky answered without a readable page" : "Arky answered without a readable JSON body", {
             method,
             url: fullUrl,
             statusCode: res.status,
           });
-          if (options?.onError) {
+          if (options?.onError && !read) {
             Promise.resolve(
               options.onError({
                 error: err,
@@ -164,69 +249,41 @@ export function createHttpClient(cfg: HttpClientConfig): HttpClient {
           }
           throw err;
         }
-        if (options?.onSuccess) {
-          Promise.resolve(
-            options.onSuccess({
-              data: res as T,
-              method,
-              url: fullUrl,
-              status: res.status,
-              duration_ms: performance.now() - startedAt,
-            }),
-          ).catch(reportHookFailure);
-        }
-        return res as T;
-      }
 
-      const contentLength = res.headers.get("content-length");
-      const contentType = res.headers.get("content-type");
-      const page = res.ok && answer === "html";
-      const readable = contentLength !== "0" && Boolean(contentType?.includes(page ? "text/html" : "application/json"));
-      if (res.ok && res.status !== 204 && !readable) {
-        const err = new ArkyNetworkError("unreadable_answer", page ? "Arky answered without a readable page" : "Arky answered without a readable JSON body", {
-          method,
-          url: fullUrl,
-          statusCode: res.status,
-        });
-        if (options?.onError && !read) {
-          Promise.resolve(
-            options.onError({
-              error: err,
-              method,
-              url: fullUrl,
-              status: res.status,
-            }),
-          ).catch(reportHookFailure);
+        try {
+          if (res.status === 204) {
+            data = undefined;
+          } else if (!readable) {
+            data = {};
+          } else {
+            data = page ? await res.text() : await res.json();
+          }
+        } catch (error) {
+          if (read) assertCurrent();
+          const aborted = Boolean(externalSignal?.aborted);
+          const err = timedOut
+            ? new ArkyNetworkError("timeout", `Request timed out after ${timeoutMs}ms`, { method, url: fullUrl })
+            : new ArkyNetworkError("unreadable_answer", "Failed to parse response", {
+                method,
+                url: fullUrl,
+                statusCode: res.status,
+              });
+          if (options?.onError && !read) {
+            Promise.resolve(
+              options.onError({
+                error: err,
+                method,
+                url: fullUrl,
+                status: res.status,
+                ...(timedOut || aborted ? { aborted } : {}),
+              }),
+            ).catch(reportHookFailure);
+          }
+          throw err;
         }
-        throw err;
-      }
-
-      try {
-        if (res.status === 204) {
-          data = undefined;
-        } else if (!readable) {
-          data = {};
-        } else {
-          data = page ? await res.text() : await res.json();
-        }
-      } catch (error) {
-        if (read) assertCurrent();
-        const err = new ArkyNetworkError("unreadable_answer", "Failed to parse response", {
-          method,
-          url: fullUrl,
-          statusCode: res.status,
-        });
-        if (options?.onError && !read) {
-          Promise.resolve(
-            options.onError({
-              error: err,
-              method,
-              url: fullUrl,
-              status: res.status,
-            }),
-          ).catch(reportHookFailure);
-        }
-        throw err;
+      } finally {
+        clearTimeout(timer);
+        cleanupListeners();
       }
 
       if (read || res.status === 401) assertCurrent();

@@ -21,15 +21,13 @@ test("staff create, inspect and delete unified lookup and search indexes by exac
       id: factoryId(12),
       key: "schemas",
       type: { type: "collection_search" },
-      replaces: { type: "replaces", index_id: factoryId(13) },
       status: { type: "ready" },
     },
     {
       id: factoryId(1),
       key: "by-author-date",
       type: { type: "record_lookup", collection_id, field_ids: [factoryId(3), factoryId(4)], unique: false },
-      replaces: { type: "none" },
-      status: { type: "building", replaces: { type: "none" }, claim_id: factoryId(20), upper_bound: { type: "none" }, cursor: { type: "after", key: "k" }, processed: 32, attempt: 1 },
+      status: { type: "copying", claim_id: factoryId(20), upper_bound: "z", after: { type: "text", text: "k" }, processed: 32, attempt: 1 },
     },
     {
       id: factoryId(3),
@@ -39,14 +37,12 @@ test("staff create, inspect and delete unified lookup and search indexes by exac
         collection_id,
         embedding: { type: "embedded", config: { fields: [factoryId(3), factoryId(4)], provider_id, model: "text-embedding-3-large", dimensions: 3072 } },
       },
-      replaces: { type: "replaces", index_id: factoryId(4) },
-      status: { type: "queued", replaces: { type: "replaces", index_id: factoryId(4) }, attempt: 0 },
+      status: { type: "queued", attempt: 0 },
     },
     {
       id: factoryId(5),
       key: "by-status-key",
       type: { type: "product_lookup", fields: ["status", "key"], unique: true },
-      replaces: { type: "replaces", index_id: factoryId(6) },
       status: { type: "failed", reason: { type: "duplicate_values", item_ids: [ids.product, ids.otherProduct] }, cleanup: { type: "waiting", attempt: 1 } },
     },
     {
@@ -67,20 +63,20 @@ test("staff create, inspect and delete unified lookup and search indexes by exac
       const match = definitions.find((entry) => (path === indexesPath ? entry.id === requestBody?.id : path === `${indexesPath}/${entry.id}`));
       return { body: match, status: match.status };
     })();
-    const { replaces: _replaces, status: _ignored, ...stored } = body;
+    const { status: _ignored, ...stored } = body;
     return {
       space_id,
       ...stored,
       created_at: 1,
       updated_at: 2,
-      status: method === "POST" ? { type: "queued", replaces: requestBody.replaces ?? { type: "none" }, attempt: 0 } : status,
+      status: method === "POST" ? { type: "queued", attempt: 0 } : status,
     };
   });
   assert.deepEqual(Object.keys(index).sort(), ["available", "create", "delete", "find", "get", "getByKey"]);
   for (const entry of definitions) {
     const { status, ...requestBody } = entry;
     const queued = await index.create({ space_id, ...requestBody });
-    assert.deepEqual(queued.status, { type: "queued", replaces: entry.replaces ?? { type: "none" }, attempt: 0 });
+    assert.deepEqual(queued.status, { type: "queued", attempt: 0 });
     assert.deepEqual(queued.type, entry.type);
     assert.equal("replaces" in queued, false);
     const current = await index.get({ space_id, id: entry.id });
@@ -271,7 +267,7 @@ test("catalog callers can handle stale pages without a silent first-page retry",
   assert.equal(calls[0].headers.get("X-Trace-Id"), "restart");
 });
 
-test("store.commerce.catalog.find forwards params verbatim without sales_channel_id, market_id or language injection and restarts once on 409", async (context) => {
+test("store.commerce.catalog.find forwards params verbatim without sales_channel_id, market_id or language injection and propagates 409 without resetting cursor", async (context) => {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it" });
   assert.equal("query" in store, false);
   const client = createArky({ ...fixedIdFactories, apiUrl });
@@ -285,13 +281,15 @@ test("store.commerce.catalog.find forwards params verbatim without sales_channel
 
   const catalogParams = { index: "catalog-main", query: "silk", mode: "hybrid", limit: 12, cursor: null };
   assert.deepEqual(await client.commerce.catalog.find({ space_id, ...catalogParams }), page);
-  assert.deepEqual(await store.commerce.catalog.find({ index: "catalog-main", query: "silk", cursor: "stale-cursor" }), page);
+  await assert.rejects(
+    store.commerce.catalog.find({ index: "catalog-main", query: "silk", cursor: "stale-cursor" }),
+    (error) => error.statusCode === 409 && error.code === "INDEX.STALE_CURSOR",
+  );
   assert.deepEqual(
     calls.map(({ method, path, body }) => [method, path, body]),
     [
       ["POST", `${base}/catalog-items/query`, catalogParams],
       ["POST", `${base}/catalog-items/query`, { index: "catalog-main", query: "silk", cursor: "stale-cursor" }],
-      ["POST", `${base}/catalog-items/query`, { index: "catalog-main", query: "silk", cursor: null }],
     ],
   );
   for (const call of calls) {
@@ -392,7 +390,6 @@ test("staff bind a catalog_item_search index to its sales channel, market, tier 
   const provider_id = factoryId(3);
   const idA = factoryId(4);
   const idB = factoryId(5);
-  const replaced_id = factoryId(6);
   const link_field_id = factoryId(7);
   const field_id = factoryId(8);
   const title = `${collection_id}.${link_field_id}.${field_id}`;
@@ -401,7 +398,6 @@ test("staff bind a catalog_item_search index to its sales channel, market, tier 
     {
       id: idA,
       key: "catalog-main",
-      replaces: { type: "replaces", index_id: replaced_id },
       type: {
         type: "catalog_item_search",
         sales_channel_id: ids.channel,
@@ -450,11 +446,11 @@ test("staff bind a catalog_item_search index to its sales channel, market, tier 
       return [{ id: idA, key: "catalog-main", type: "catalog_item_search" }];
     }
     const id = method === "POST" ? body.id : path.split("/").at(-1);
-    const { replaces: _replaces, ...stored } = definitions.find((entry) => entry.id === id);
+    const stored = definitions.find((entry) => entry.id === id);
     return {
       space_id,
       ...stored,
-      status: method === "POST" ? { type: "queued", replaces: body.replaces ?? { type: "none" }, attempt: 0 } : { type: "ready" },
+      status: method === "POST" ? { type: "queued", attempt: 0 } : { type: "ready" },
       created_at: 10,
       updated_at: 20,
     };

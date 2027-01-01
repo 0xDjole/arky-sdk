@@ -1,13 +1,13 @@
 import { ArkyApiError } from "arky-sdk";
-import { arky } from "./setup.js";
+import { store } from "./setup.js";
 
-arky.session.subscribe((session) => {
+store.session.subscribe((session) => {
   console.log(session?.type === "signed_in" ? `signed in as ${session.identity_id}` : "not signed in");
 });
 
-await arky.auth.requestCode({ channel: { type: "email", email: "ana@example.com", language: "en" } });
+await store.auth.requestCode({ channel: { type: "email", email: "ana@example.com", language: "en" }, sms_only: false });
 
-const step = await arky.auth.verify({ code: "123456" }).catch((error: unknown) => {
+const step = await store.auth.verify({ code: "123456" }).catch((error: unknown) => {
   if (error instanceof ArkyApiError && (error.code === "SIGN_IN.CODE_INVALID" || error.code === "SIGN_IN.ATTEMPTS_EXHAUSTED")) {
     console.log("show the CMS text for", error.code);
     return null;
@@ -17,7 +17,7 @@ const step = await arky.auth.verify({ code: "123456" }).catch((error: unknown) =
 
 if (step?.type === "pin_needed") {
   console.log(step.pin.type === "choose" ? "show the CMS text that asks for a new PIN" : "show the CMS text that asks for the PIN");
-  await arky.auth.enterPin({ pin: "4821" }).catch((error: unknown) => {
+  await store.auth.enterPin({ pin: "4821" }).catch((error: unknown) => {
     if (error instanceof ArkyApiError && (error.code === "SIGN_IN.PIN_INVALID" || error.code === "SIGN_IN.PIN_LOCKED")) {
       console.log("show the CMS text for", error.code);
       return null;
@@ -26,10 +26,10 @@ if (step?.type === "pin_needed") {
   });
 }
 
-if (arky.session.get()?.type === "signed_in") {
-  const me = await arky.me.getMe();
+if (store.session.get()?.type === "signed_in") {
+  const me = await store.me.getMe();
   if (!me) throw new Error("Signed-in session has no loaded identity");
-  await arky.me.updateProfile({
+  await store.me.updateProfile({
     expected_updated_at: me.updated_at,
     addresses: [
       {
@@ -51,9 +51,9 @@ if (arky.session.get()?.type === "signed_in") {
     ],
   });
 
-  const { items: orders } = await arky.commerce.order.find({ index: "my-orders", limit: 20 });
+  const { items: orders } = await store.commerce.order.find({ index: "my-orders", limit: 20 });
   console.log(orders.map((order) => order.number));
 
-  const signedOut = await arky.auth.logout();
+  const signedOut = await store.auth.logout();
   if (signedOut.type === "unconfirmed") console.log("show the CMS text for a sign-out Arky didn't confirm");
 }

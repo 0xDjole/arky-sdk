@@ -144,6 +144,10 @@ function mountSimulatedMonri(
       } catch {
         throw new MonriCheckoutError("unknown_result", "The payment result could not be confirmed. Check the same ARKY payment; do not start another checkout.");
       }
+      if (chosen === "decline") {
+        submitted = false;
+        if (!disposed) panel.setDisabled(false);
+      }
       if (!disposed) await callbacks.onComplete?.();
     },
   };
@@ -200,6 +204,9 @@ export async function mountMonriCheckoutAction(
         if (!isRecord(observed) || observed.error != null || !isRecord(observed.result) ||
           observed.result.order_number !== accepted.payment_id || !["approved", "declined"].includes(String(observed.result.status))) {
           throw new MonriCheckoutError("unknown_result", "The payment result needs checking on the same ARKY payment.");
+        }
+        if (String(observed.result.status) === "declined") {
+          submitted = false;
         }
         if (!disposed) await callbacks.onComplete?.();
       },

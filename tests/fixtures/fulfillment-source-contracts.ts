@@ -10,7 +10,6 @@ import type {
   FulfillmentLine,
   FulfillmentLineType,
   FulfillmentLotReference,
-  FulfillmentMethod,
   FulfillmentPackLine,
   FulfillmentSplitLine,
   FulfillmentStatus,
@@ -32,7 +31,7 @@ type Arky = ReturnType<typeof createArky>;
 type RentalIssue = Extract<FulfillmentLineType, { type: "rental_issue" }>;
 type OrderProduct = Extract<FulfillmentLineType, { type: "order_product" }>;
 type ReplacementLine = Extract<FulfillmentLineType, { type: "rental_replacement" }>;
-type Replacement = Extract<FulfillmentType, { type: "rental_replacement" }>;
+type Replacement = Extract<FulfillmentType, { type: "replacement_delivery" }>;
 type Split = Extract<FulfillmentCommand, { type: "split" }>;
 type Pack = Extract<FulfillmentCommand, { type: "pack" }>;
 type Ready = Extract<FulfillmentCommand, { type: "ready" }>;
@@ -40,17 +39,16 @@ type Fulfill = Extract<FulfillmentCommand, { type: "fulfill" }>;
 
 export type FulfillmentSourceContract = [
   Assert<Missing<Arky["commerce"], "fulfillmentJob" | "shipment">>,
-  Assert<Equal<keyof Arky["commerce"]["fulfillment"], "find" | "findByOrder" | "findByRental" | "get" | "findItems" | "getUnitSlots" | "execute" | "updateTracking" | "markDelivered" | "getPickupCash" | "recordPickupCash">>,
+  Assert<Equal<keyof Arky["commerce"]["fulfillment"], "find" | "findByOrder" | "findByRental" | "get" | "findItems" | "getUnitSlots" | "execute" | "updateTracking" | "undoDispatch" | "markDelivered" | "getPickupCash" | "recordPickupCash">>,
   Assert<Equal<Parameters<Arky["commerce"]["fulfillment"]["findByOrder"]>[0], FindFulfillmentsByOrderParams>>,
   Assert<Equal<keyof FindFulfillmentsByOrderParams, "space_id" | "order_id" | "limit" | "cursor">>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["fulfillment"]["findByOrder"]>>, PaginatedResponse<Fulfillment>>>,
   Assert<Equal<Parameters<Arky["commerce"]["fulfillment"]["findByRental"]>[0], FindFulfillmentsByRentalParams>>,
   Assert<Equal<keyof FindFulfillmentsByRentalParams, "space_id" | "rental_id" | "limit" | "cursor">>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["fulfillment"]["findByRental"]>>, PaginatedResponse<Fulfillment>>>,
-  Assert<Equal<keyof Fulfillment, "id" | "space_id" | "type" | "method" | "holds" | "status" | "lines" | "order_number" | "contact" | "place_of_sale" | "created_at" | "updated_at">>,
-  Assert<Equal<FulfillmentType["type"], "order_delivery" | "rental_replacement">>,
-  Assert<Equal<keyof Replacement, "type" | "predecessor_inventory_unit_id" | "predecessor_fulfillment_line_id" | "predecessor_unit_index" | "overlap_authorized">>,
-  Assert<Equal<FulfillmentMethod["type"], "manual_delivery" | "automatic_delivery" | "pickup">>,
+  Assert<Equal<keyof Fulfillment, "id" | "space_id" | "location_id" | "type" | "holds" | "status" | "lines" | "order_number" | "contact" | "place_of_sale" | "created_at" | "updated_at">>,
+  Assert<Equal<FulfillmentType["type"], "automatic_delivery" | "manual_delivery" | "pickup" | "replacement_delivery" | "replacement_pickup">>,
+  Assert<Equal<keyof Replacement, "type" | "predecessor_fulfillment_line_id" | "overlap_authorized" | "destination" | "trackings">>,
   Assert<Equal<FulfillmentStatus["type"], "open" | "packed" | "ready" | "dispatched" | "delivered" | "collected" | "cancelled">>,
   Assert<Equal<keyof FulfillmentLine, "id" | "space_id" | "fulfillment_id" | "position" | "type" | "selected_units" | "lot_reference" | "created_at" | "updated_at">>,
   Assert<Equal<FulfillmentLine["type"], FulfillmentLineType>>,
@@ -58,11 +56,11 @@ export type FulfillmentSourceContract = [
   Assert<Equal<FulfillmentLine["lot_reference"], OptionalText>>,
   Assert<Equal<FulfillmentLineType, PublicLineType>>,
   Assert<Equal<FulfillmentLineType["type"], "order_product" | "rental_issue" | "rental_replacement">>,
-  Assert<Equal<RentalIssue, { type: "rental_issue"; rental_id: string; grant_version_id: string; status: RentalIssueStatus }>>,
+  Assert<Equal<RentalIssue, { type: "rental_issue"; rental_id: string; status: RentalIssueStatus }>>,
   Assert<Equal<RentalIssueStatus, { type: "included" } | { type: "cancelled" } | { type: "moved" }>>,
   Assert<Equal<OrderProduct, { type: "order_product"; order_line_id: string; order_unit_spans: UnitSpan[]; cancelled_units: UnitSpan[]; moved_units: UnitSpan[] }>>,
   Assert<Equal<ReplacementLine, { type: "rental_replacement"; rental_id: string; grant_version_id: string }>>,
-  Assert<Equal<FulfillmentCommand["type"], "move" | "split" | "hand_back" | "hold" | "release_hold" | "pack" | "undo_packing" | "ready" | "fulfill">>,
+  Assert<Equal<FulfillmentCommand["type"], "confirm_location" | "move" | "split" | "hand_back" | "hold" | "release_hold" | "pack" | "undo_packing" | "undo_dispatch" | "ready" | "fulfill">>,
   Assert<Equal<Split, { type: "split"; fulfillment_id: string; to_location_id: string; lines: FulfillmentSplitLine[] }>>,
   Assert<Equal<FulfillmentSplitLine, { fulfillment_line_id: string; unit_spans: UnitSpan[] }>>,
   Assert<Equal<Pack["lines"], FulfillmentPackLine[]>>,
@@ -71,13 +69,13 @@ export type FulfillmentSourceContract = [
   Assert<RequiredField<ActOnFulfillmentParams, "fiscal_device_id">>,
   Assert<Equal<ActOnFulfillmentParams["command"], FulfillmentCommand>>,
   Assert<RequiredField<ActOnFulfillmentParams, "command">>,
-  Assert<Missing<ActOnFulfillmentParams, "request_id" | "tracking" | "action" | "trackings" | "notify_user" | "lot_references">>,
+  Assert<Missing<ActOnFulfillmentParams, "request_id" | "tracking" | "action" | "trackings" | "notify_party" | "lot_references">>,
   Assert<Equal<Awaited<ReturnType<Arky["commerce"]["fulfillment"]["execute"]>>, Fulfillment>>,
-  Assert<Equal<keyof Ready, "type" | "notify_user">>,
-  Assert<RequiredField<Ready, "notify_user">>,
-  Assert<Equal<Ready["notify_user"], boolean>>,
-  Assert<Equal<keyof Fulfill, "type" | "timing" | "notify_user" | "trackings" | "lot_references">>,
-  Assert<RequiredField<Fulfill, "notify_user">>,
+  Assert<Equal<keyof Ready, "type" | "notify_party">>,
+  Assert<RequiredField<Ready, "notify_party">>,
+  Assert<Equal<Ready["notify_party"], boolean>>,
+  Assert<Equal<keyof Fulfill, "type" | "timing" | "notify_party" | "trackings" | "lot_references">>,
+  Assert<RequiredField<Fulfill, "notify_party">>,
   Assert<RequiredField<Fulfill, "timing">>,
   Assert<Equal<Fulfill["timing"], FulfillmentExecutionTiming>>,
   Assert<Equal<RequiredField<Fulfill, "trackings">, false>>,

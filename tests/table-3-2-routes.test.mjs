@@ -36,7 +36,7 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["subscriptions/query", () => admin.commerce.subscription.find({ space_id: ids.space, index: "subscriptions", status: "active" }), { index: "subscriptions", status: "active" }],
     ["carts/query", () => admin.commerce.cart.find({ space_id: ids.space, index: "carts", limit: 10 }), { index: "carts", limit: 10 }],
     ["orders/query", () => admin.commerce.order.find({ space_id: ids.space, index: "orders", limit: 5 }), { index: "orders", limit: 5 }],
-    ["orders/booking-items/query", () => admin.commerce.order.findBookingItems({ space_id: ids.space, index: "order_booking_lines", limit: 5 }), { index: "order_booking_lines", limit: 5 }],
+    ["orders/booking-lines/query", () => admin.commerce.order.findBookingItems({ space_id: ids.space, index: "order_booking_lines", limit: 5 }), { index: "order_booking_lines", limit: 5 }],
     ["returns/query", () => admin.commerce.return.find({ space_id: ids.space, index: "returns", status: "open" }), { index: "returns", status: "open" }],
     ["rentals/query", () => admin.commerce.rental.find({ space_id: ids.space, index: "rentals", status: "active" }), { index: "rentals", status: "active" }],
     ["payments/query", () => admin.commerce.payment.find({ space_id: ids.space, index: "payments", limit: 5 }), { index: "payments", limit: 5 }],
@@ -47,8 +47,8 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["inventory-movements/query", () => admin.commerce.inventoryMovement.find({ space_id: ids.space, index: "inventory_movements", limit: 5 }), { index: "inventory_movements", limit: 5 }],
     ["inventory-units/query", () => admin.commerce.inventoryUnit.find({ space_id: ids.space, index: "inventory_units", limit: 5 }), { index: "inventory_units", limit: 5 }],
     ["fulfillments/query", () => admin.commerce.fulfillment.find({ space_id: ids.space, index: "fulfillments", limit: 5 }), { index: "fulfillments", limit: 5 }],
-    ["digital-library-grants/query", () => admin.commerce.library.findGrants({ space_id: ids.space, index: "digital_library_grants", limit: 5 }), { index: "digital_library_grants", limit: 5 }],
-    ["digital-library-assets/query", () => admin.commerce.library.findAssets({ space_id: ids.space, index: "digital_library_assets", limit: 5 }), { index: "digital_library_assets", limit: 5 }],
+    ["digital-purchases/query", () => admin.commerce.library.findPurchases({ space_id: ids.space, index: "digital_library_grants", limit: 5 }), { index: "digital_library_grants", limit: 5 }],
+    ["digital-library-files/query", () => admin.commerce.library.findFiles({ space_id: ids.space, index: "digital_library_assets", limit: 5 }), { index: "digital_library_assets", limit: 5 }],
     ["fiscal-receipts/query", () => admin.commerce.order.fiscalReceipt.find({ space_id: ids.space, index: "fiscal_receipts", limit: 5 }), { index: "fiscal_receipts", limit: 5 }],
     ["collections/query", () => admin.content.collection.find({ space_id: ids.space, index: "collections", limit: 5 }), { index: "collections", limit: 5 }],
     [`collections/${COLLECTION_ID}/records/query`, () => admin.content.collectionRecord.find({ space_id: ids.space, collection_id: COLLECTION_ID, index: "records", limit: 5 }), { index: "records", limit: 5 }],
@@ -58,9 +58,9 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["actions/query", () => admin.actions.find({ space_id: ids.space, index: "actions", limit: 5 }), { index: "actions", limit: 5 }],
     ["companies/query", () => admin.companies.find({ space_id: ids.space, index: "companies", limit: 5 }), { index: "companies", limit: 5 }],
     ["company-locations/query", () => admin.companies.location.find({ space_id: ids.space, index: "company-locations", limit: 5 }), { index: "company-locations", limit: 5 }],
-    ["company-identity-access/query", () => admin.companies.identityAccess.find({ space_id: ids.space, index: "company-identity-access", limit: 5 }), { index: "company-identity-access", limit: 5 }],
+    ["company-grants/query", () => admin.companies.grants.find({ space_id: ids.space, index: "company_grant_search", limit: 5 }), { index: "company_grant_search", limit: 5 }],
     ["identities/query", () => admin.identities.find({ space_id: ids.space, index: "identities", limit: 5 }), { index: "identities", limit: 5 }],
-    ["identity-records/query", () => admin.identities.findRecords({ space_id: ids.space, index: "identity-records", limit: 5 }), { index: "identity-records", limit: 5 }],
+    ["identities/records/query", () => admin.identities.findRecords({ space_id: ids.space, index: "identity-records", limit: 5 }), { index: "identity-records", limit: 5 }],
     ["message-suppressions/query", () => admin.identities.messageSuppression.find({ space_id: ids.space, index: "message_suppressions", limit: 5 }), { index: "message_suppressions", limit: 5 }],
     ["inboxes/query", () => admin.support.inbox.find({ space_id: ids.space, index: "inboxes", limit: 5 }), { index: "inboxes", limit: 5 }],
     ["inbox-conversations/query", () => admin.support.inboxConversation.find({ space_id: ids.space, index: "inbox_conversations", limit: 5 }), { index: "inbox_conversations", limit: 5 }],
@@ -79,10 +79,10 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
     ["payment-options/query", () => admin.space.paymentOption.find({ space_id: ids.space, index: "payment_options", limit: 5 }), { index: "payment_options", limit: 5 }],
     ["fiscal-devices/query", () => admin.space.fiscalDevice.find({ space_id: ids.space, index: "fiscal_devices", limit: 5 }), { index: "fiscal_devices", limit: 5 }],
     ["access/query", () => admin.access.find({ space_id: ids.space, index: "access", limit: 5 }), { index: "access", limit: 5 }],
-    ["default-access-grants/query", () => admin.defaultAccessGrant.find({ space_id: ids.space, index: "default_access_grants", limit: 5 }), { index: "default_access_grants", limit: 5 }],
-    ["access-grants/query", () => admin.accessGrant.find({ space_id: ids.space, index: "access_grants", limit: 5 }), { index: "access_grants", limit: 5 }],
+    ["everyone-access-grants/query", () => admin.everyoneAccessGrant.find({ space_id: ids.space, index: "everyone_access_grants", limit: 5 }), { index: "everyone_access_grants", limit: 5 }],
+    ["space-grants/query", () => admin.space.grants.find({ space_id: ids.space, index: "space_grant_search", limit: 5 }), { index: "space_grant_search", limit: 5 }],
     ["audit-logs/query", () => admin.space.auditLog.find({ space_id: ids.space, index: "audit_logs", limit: 5 }), { index: "audit_logs", limit: 5 }],
-    ["network-spaces/query", () => admin.space.networkSpace.find({ space_id: ids.space, index: "network_spaces", limit: 5 }), { index: "network_spaces", limit: 5 }],
+    ["network-spaces/query", () => admin.space.networks.find({ space_id: ids.space, index: "network_spaces", limit: 5 }), { index: "network_spaces", limit: 5 }],
     ["standard-spaces/query", () => admin.space.standardSpaces.find({ space_id: ids.space, index: "standard_spaces", limit: 5 }), { index: "standard_spaces", limit: 5 }],
     ["platform/spaces/query", () => admin.platform.findSpaces({ space_id: ids.space, index: "platform_spaces", limit: 5 }), { index: "platform_spaces", limit: 5 }],
     ["platform/identities/query", () => admin.platform.findIdentities({ space_id: ids.space, index: "platform_identities", limit: 5 }), { index: "platform_identities", limit: 5 }],
@@ -101,7 +101,7 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
 
   const meRoutes = [
     ["/v1/identities/me/bookings/query", () => member.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 5 }), { space_id: ids.space, index: "my-bookings", limit: 5 }],
-    ["/v1/identities/me/memberships/query", () => member.me.findMemberships({ index: "my-memberships", limit: 5 }), { index: "my-memberships", limit: 5 }],
+    ["/v1/identities/me/grants/query", () => member.me.findSpaceGrants({ index: "own_grant_search", limit: 5 }), { index: "own_grant_search", limit: 5 }],
     ["/v1/identities/me/spaces/query", () => member.me.findSpaces({ index: "my-spaces", limit: 5 }), { index: "my-spaces", limit: 5 }],
   ];
   for (const [path, invoke, expectedBody] of meRoutes) {
@@ -120,17 +120,17 @@ test("every Table 3.2 entity-owned .find and me.find* route posts flat JSON to i
   });
   const storeRoutes = [
     ["catalog-items/query", () => store.commerce.catalog.find({ index: "storefront", query: "tea" }), { index: "storefront", query: "tea" }],
-    ["booking-services/query", () => store.commerce.bookingService.find({ index: "storefront-services", query: "visit" }), { index: "storefront-services", query: "visit" }],
-    ["booking-resources/query", () => store.commerce.bookingResource.find({ index: "storefront-resources", query: "room" }), { index: "storefront-resources", query: "room" }],
+    ["booking-services/query", () => store.commerce.bookingService.find({ index: "storefront-services", query: "visit" }), { index: "storefront-services", query: "visit", sales_channel_id: clientIdentity.salesChannelId }],
+    ["booking-resources/query", () => store.commerce.bookingResource.find({ index: "storefront-resources", query: "room" }), { index: "storefront-resources", query: "room", sales_channel_id: clientIdentity.salesChannelId }],
     ["subscriptions/query", () => store.commerce.subscription.find({ index: "subscriptions", limit: 3 }), { index: "subscriptions", limit: 3 }],
     ["orders/query", () => store.commerce.order.find({ index: "orders", limit: 3 }), { index: "orders", limit: 3 }],
     ["returns/query", () => store.commerce.return.find({ index: "returns", order_id: ids.order, limit: 3 }), { index: "returns", order_id: ids.order, limit: 3 }],
     ["rentals/query", () => store.commerce.rental.find({ index: "rentals", grant_ids: [ids.accessGrant], limit: 3 }), { index: "rentals", grant_ids: [ids.accessGrant], limit: 3 }],
-    ["digital-library-grants/query", () => store.commerce.library.findGrants({ index: "digital_library_grants", limit: 3 }), { index: "digital_library_grants", limit: 3 }],
+    ["digital-purchases/query", () => store.commerce.library.findPurchases({ index: "digital_library_grants", limit: 3 }), { index: "digital_library_grants", limit: 3 }],
     [`collections/${COLLECTION_ID}/records/query`, () => store.content.collectionRecord.find({ collection_id: COLLECTION_ID, index: "records", limit: 3 }), { index: "records", limit: 3 }],
     ["companies/query", () => store.companies.find({ index: "companies", limit: 3 }), { index: "companies", limit: 3 }],
     ["company-locations/query", () => store.companies.location.find({ index: "company-locations", limit: 3 }), { index: "company-locations", limit: 3 }],
-    ["company-identity-access/query", () => store.companies.identityAccess.find({ index: "company-identity-access", company_id: ids.company, limit: 3 }), { index: "company-identity-access", company_id: ids.company, limit: 3 }],
+    ["company-grants/query", () => store.companies.grants.find({ index: "company_grant_search", company_id: ids.company, limit: 3 }), { index: "company_grant_search", company_id: ids.company, limit: 3 }],
     ["inbox-conversations/query", () => store.support.inboxConversation.find({ index: "inbox_conversations", limit: 3 }), { index: "inbox_conversations", limit: 3 }],
     ["children/query", () => store.space.findChildren({ index: "children", limit: 3 }), { index: "children", limit: 3 }],
     ["locations/query", () => store.space.location.find({ index: "locations", limit: 3 }), { index: "locations", limit: 3 }],
@@ -222,7 +222,7 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
                   },
                   escalate: {
                     instructions: "Escalate when asked",
-                    type: { type: "hand_to_step", step_key: "team" },
+                    type: { type: "hand_to_step", step_id: "team" },
                   },
                   callback: {
                     instructions: "Offer callback",
@@ -267,9 +267,9 @@ test("Cerebras providers, step-embedded Agent config and WebRTC call routes send
   );
 
   assert.deepEqual(calls.map((c) => [c.method, c.path, c.body]), [
-    ["POST", `/v1/spaces/${ids.space}/space-providers/cerebras`, { id: providerId, api_key: "csk-test" }],
-    ["POST", `/v1/spaces/${ids.space}/space-providers/simulated-cerebras`, { id: providerId }],
-    ["POST", `/v1/spaces/${ids.space}/space-providers/cerebras/${providerId}/replace-api-key`, { expected_updated_at: 5, api_key: "csk-next" }],
+    ["POST", `/v1/spaces/${ids.space}/space-providers/cerebras`, { type: "real", id: providerId, api_key: "csk-test" }],
+    ["POST", `/v1/spaces/${ids.space}/space-providers/cerebras`, { type: "simulated", id: providerId }],
+    ["PUT", `/v1/spaces/${ids.space}/space-providers/cerebras/${providerId}/secret`, { expected_updated_at: 5, api_key: "csk-next" }],
     ["POST", `/v1/spaces/${ids.space}/inboxes`, inboxBody],
     ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { ...call, inbox_key: "voice_desk", language: "en" }],
     ["POST", `/v1/spaces/${ids.space}/calls/webrtc`, { ...call, inbox_key: "voice_desk" }],

@@ -8,15 +8,15 @@ export interface FiscalPaymentPart {
 }
 
 export type FiscalReceiptType =
-  | { type: "sale"; targets: DocumentLineTarget[]; payments: FiscalPaymentPart[] }
+  | { type: "sale"; payments: FiscalPaymentPart[] }
   | { type: "advance_goods"; payments: FiscalPaymentPart[] }
   | { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[] }
   | { type: "next_advance"; advance_fiscal_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "advance_settle"; advance_fiscal_receipt_id: string }
-  | { type: "advance_return"; advance_fiscal_receipt_id: string; payment_id: string; refund_id: string }
+  | { type: "advance_return"; advance_fiscal_receipt_id: string; refund_id: string }
   | { type: "advance_correction"; advance_fiscal_receipt_id: string; reason: string }
-  | { type: "final"; targets: DocumentLineTarget[]; settle_fiscal_receipt_id: string; payments: FiscalPaymentPart[] }
-  | { type: "refund"; original_fiscal_receipt_id: string; payment_id: string; refund_id: string }
+  | { type: "final"; settle_fiscal_receipt_id: string; payments: FiscalPaymentPart[] }
+  | { type: "refund"; original_fiscal_receipt_id: string; refund_id: string }
   | { type: "correction"; original_fiscal_receipt_id: string; reason: string }
   | { type: "copy"; original_fiscal_receipt_id: string };
 
@@ -39,31 +39,33 @@ export interface TaxCoreAdvanceLine {
 
 export type TaxCoreDocumentType = "id_card" | "passport" | "personal_id" | "other";
 
-export type TaxCoreBuyer =
+export type TaxCoreParty =
   | { type: "anonymous" }
   | { type: "company"; tax_id: string }
-  | { type: "identity_document"; document_type: TaxCoreDocumentType; number: string };
+  | { type: "identity_document"; document_type: TaxCoreDocumentType; number: string }
+  | { type: "identity_document_erased"; document_type: TaxCoreDocumentType };
 
 export type TaxCoreReceiptState =
   | { type: "requested" }
   | { type: "sending"; claim: ProviderOperationClaim }
   | { type: "done"; invoice_number: string; verification_url: string; signed_at: EpochMilliseconds; sdc_date_time: string }
-  | { type: "done_on_other_device"; invoice_number: string; issued_at: EpochMilliseconds }
+  | { type: "confirmed_issued"; invoice_number: string; issued_at: EpochMilliseconds }
   | { type: "refused"; error: ProviderEffectError }
   | { type: "unknown"; error: ProviderEffectError }
+  | { type: "answer_disagrees"; error: ProviderEffectError }
   | { type: "confirmed_not_issued" };
 
 export interface TaxCoreItemsDocument {
   lines: TaxCoreLine[];
   cashier: string;
-  buyer: TaxCoreBuyer;
+  party: TaxCoreParty;
   state: TaxCoreReceiptState;
 }
 
 export interface TaxCoreAdvancesDocument {
   lines: TaxCoreAdvanceLine[];
   cashier: string;
-  buyer: TaxCoreBuyer;
+  party: TaxCoreParty;
   state: TaxCoreReceiptState;
 }
 
@@ -102,7 +104,7 @@ export type FbihPrinterReceiptState =
       written_at: EpochMilliseconds;
       error: ProviderEffectError;
     }
-  | { type: "done_on_other_device"; receipt_number: string; issued_at: EpochMilliseconds }
+  | { type: "confirmed_issued"; receipt_number: string; issued_at: EpochMilliseconds }
   | { type: "refused"; error: ProviderEffectError }
   | { type: "unknown"; error: ProviderEffectError }
   | { type: "confirmed_not_issued" };
@@ -132,12 +134,12 @@ export type CroatiaReceiptState =
   | { type: "requested" }
   | { type: "sending"; claim: ProviderOperationClaim }
   | { type: "done"; jir: string }
-  | { type: "issued_offline"; clearance_due_at: EpochMilliseconds }
+  | { type: "issued_offline"; clearance_due_at: EpochMilliseconds; error: ProviderEffectError }
   | { type: "delivering"; claim: ProviderOperationClaim; clearance_due_at: EpochMilliseconds }
   | { type: "offline_delivery_failed"; error: ProviderEffectError; clearance_due_at: EpochMilliseconds }
   | { type: "refused"; error: ProviderEffectError };
 
-export type CroatiaBuyer = { type: "consumer" } | { type: "business"; oib: string };
+export type CroatiaParty = { type: "consumer" } | { type: "business"; oib: string };
 
 export type CroatiaSellerVat = "in_vat_system" | "not_in_vat_system";
 
@@ -155,10 +157,10 @@ export interface CroatiaItemsDocument {
   zki: string;
   seller: CroatiaSeller;
   cashier: string;
-  operator_tax_id: string;
+  cashier_tax_id: string;
   payment_method: CroatiaPaymentMethod;
   lines: CroatiaLine[];
-  buyer: CroatiaBuyer;
+  party: CroatiaParty;
   state: CroatiaReceiptState;
 }
 
@@ -247,11 +249,11 @@ export interface CorrectFiscalReceiptParams {
   reason: string;
   then: FiscalCorrectionFollowUp;
   cashier_name: string;
-  cashier_tax_id?: string | null;
+  cashier_tax_id: string | null;
 }
 
 export type FiscalReceiptSettlement =
-  | { type: "issued_on_other_device"; number: string; issued_at: EpochMilliseconds }
+  | { type: "issued"; number: string; issued_at: EpochMilliseconds }
   | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds }
   | { type: "not_issued" };
 
@@ -273,7 +275,7 @@ export interface IssueFiscalReceiptsParams {
   order_id: string;
   fiscal_device_id: string;
   cashier_name: string;
-  cashier_tax_id?: string | null;
+  cashier_tax_id: string | null;
 }
 
 export type TaxCoreInvoiceType = "Normal" | "Advance" | "Copy";
@@ -372,7 +374,7 @@ export interface FiscalAgentClaim {
   receipt: FiscalReceipt;
   claim: ProviderOperationClaim;
   request_id: string;
-  buyer_present: boolean;
+  party_present: boolean;
   request: FiscalAgentRequest;
 }
 

@@ -1,13 +1,14 @@
 import type { EpochMilliseconds } from "./time";
-import type { CommerceParty, When } from "./common";
+import type { Party, When } from "./common";
 import type { SpaceType } from "./space";
 import type { AccessOfferingOwnership, GrantItemDelivery } from "./accessOffering";
 import type { AccessRuleType, RecordCondition } from "./permission";
 import type { IdentityScope } from "./session";
+import type { IdentityStatus } from "./user";
 import type {
   OneTimeGrantStatus,
   RecurringGrantStatus,
-  SubscriptionPaymentMethod,
+  SubscriptionSavedCard,
   SubscriptionTarget,
 } from "./subscription";
 
@@ -48,9 +49,9 @@ export interface AccessDetail extends Access {
 }
 
 export type AccessSource =
-  | { type: "standard_grant" }
+  | { type: "network_grant" }
   | { type: "space_grant" }
-  | { type: "identity_access" };
+  | { type: "access_grant" };
 
 export interface AccessEntry {
   access_id: string;
@@ -87,10 +88,10 @@ export type DelegateGrantStatus =
 export type AgentGrantStatus = { type: "active" } | { type: "paused" };
 
 export type CompanyGrantStatus =
-  | { type: "invited_email"; email: string; language: string }
-  | { type: "invited_phone"; number: string; language: string }
-  | { type: "invited_key_by_email"; key: string; email: string; language: string }
-  | { type: "invited_key_by_phone"; key: string; number: string; language: string }
+  | { type: "invited_email"; email: string; language: string; identity_scope: IdentityScope }
+  | { type: "invited_phone"; number: string; language: string; identity_scope: IdentityScope }
+  | { type: "invited_key_by_email"; key: string; email: string; language: string; identity_scope: IdentityScope }
+  | { type: "invited_key_by_phone"; key: string; number: string; language: string; identity_scope: IdentityScope }
   | { type: "active"; identity_id: string }
   | { type: "disabled"; identity_id: string };
 
@@ -102,34 +103,35 @@ export type CompanyGrantLocations =
   | { type: "all" }
   | { type: "ids"; company_location_ids: string[] };
 
-export type DefaultGrantParty =
+export type EveryoneParty =
   | { type: "no_session" }
   | { type: "identity_anonymous" }
   | { type: "identity_network" }
-  | { type: "identity_private" }
+  | { type: "identity_space" }
   | { type: "company" }
   | { type: "platform_self" };
 
-export type DirectGrantSubject =
+export type GrantParty =
   | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string; locations: CompanyGrantLocations };
 
+export type AssignedPlanStatus = { type: "active" } | { type: "ended"; at: EpochMilliseconds };
+
 export type AccessGrantType =
-  | { type: "default"; parties: DefaultGrantParty[]; access_ids: string[] }
+  | { type: "everyone"; parties: EveryoneParty[]; access_ids: string[] }
   | { type: "space"; access_ids: string[]; status: SpaceGrantStatus }
-  | { type: "delegate"; access_ids: string[]; identity_id: string; status: DelegateGrantStatus }
+  | { type: "delegate"; access_ids: string[]; for_identity_id: string; status: DelegateGrantStatus }
   | { type: "agent"; step_id: string; access_ids: string[]; status: AgentGrantStatus }
   | {
       type: "company";
       access_ids: string[];
       company_id: string;
-      identity_scope: IdentityScope;
       locations: CompanyGrantLocations;
       status: CompanyGrantStatus;
     }
   | {
       type: "direct";
-      subject: DirectGrantSubject;
+      party: GrantParty;
       target: SubscriptionTarget;
       access_id: string;
       by_identity_id: string;
@@ -138,17 +140,16 @@ export type AccessGrantType =
     }
   | {
       type: "assigned_plan";
-      subject: CommerceParty;
+      party: Party;
       target: SubscriptionTarget;
       access_offering_id: string;
       ownership: AccessOfferingOwnership;
-      effective_at: EpochMilliseconds;
       valid_until: When;
-      status: DirectGrantStatus;
+      status: AssignedPlanStatus;
     }
   | {
       type: "one_time";
-      subject: CommerceParty;
+      party: Party;
       target: SubscriptionTarget;
       access_offering_id: string;
       ownership: AccessOfferingOwnership;
@@ -158,14 +159,14 @@ export type AccessGrantType =
     }
   | {
       type: "recurring";
-      subject: CommerceParty;
+      party: Party;
       target: SubscriptionTarget;
       access_offering_id: string;
       ownership: AccessOfferingOwnership;
       effective_at: EpochMilliseconds;
       valid_until: When;
       next_occurrence_index: number;
-      payment_method: SubscriptionPaymentMethod;
+      saved_card: SubscriptionSavedCard;
       status: RecurringGrantStatus;
     };
 
@@ -186,9 +187,9 @@ export type SpaceGrantInvite =
 
 export type CompanyGrantInvite = Exclude<SpaceGrantInvite, { type: "identity" }>;
 
-export type IdentityAccessEditableStatus = { type: "active" } | { type: "disabled" };
+export type SpaceGrantEditableStatus = { type: "active" } | { type: "disabled" };
 
-export interface SpaceIdentityAccess {
+export interface SpaceGrant {
   id: string;
   space_id: string;
   access_ids: string[];
@@ -197,42 +198,42 @@ export interface SpaceIdentityAccess {
   updated_at: EpochMilliseconds;
 }
 
-export interface SpaceIdentityAccessWithSpace extends SpaceIdentityAccess {
+export interface SpaceGrantWithSpace extends SpaceGrant {
   space_key: string;
   space_type: SpaceType;
   access: SpaceAccess;
 }
 
-export interface DefaultAccessGrant {
+export interface EveryoneAccessGrant {
   id: string;
   space_id: string;
-  parties: DefaultGrantParty[];
+  parties: EveryoneParty[];
   access_ids: string[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface GetDefaultAccessGrantParams {
+export interface GetEveryoneAccessGrantParams {
   space_id: string;
   id: string;
 }
 
-export interface CreateDefaultAccessGrantParams {
+export interface CreateEveryoneAccessGrantParams {
   space_id: string;
   id: string;
-  parties: DefaultGrantParty[];
+  parties: EveryoneParty[];
   access_ids: string[];
 }
 
-export interface UpdateDefaultAccessGrantParams {
+export interface UpdateEveryoneAccessGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  parties?: DefaultGrantParty[];
+  parties?: EveryoneParty[];
   access_ids?: string[];
 }
 
-export interface DeleteDefaultAccessGrantParams {
+export interface DeleteEveryoneAccessGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -242,11 +243,12 @@ export interface ListedIdentity {
   id: string;
   email: string | null;
   number: string | null;
+  status: IdentityStatus;
 }
 
-export interface ListedSpaceIdentityAccess {
-  user: ListedIdentity | null;
-  identity_access: SpaceIdentityAccess;
+export interface ListedSpaceGrant {
+  identity: ListedIdentity | null;
+  grant: SpaceGrant;
 }
 
 export interface IdentityProfile {
@@ -324,7 +326,7 @@ export interface DirectIssuance {
 }
 
 export interface CreateIdentityDirectAccessGrantParams {
-  issuance?: DirectIssuance;
+  issuance: DirectIssuance;
   space_id: string;
   id: string;
   identity_id: string;
@@ -333,7 +335,7 @@ export interface CreateIdentityDirectAccessGrantParams {
 }
 
 export interface UpdateIdentityDirectAccessGrantParams {
-  issuance?: DirectIssuance;
+  issuance: DirectIssuance;
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -342,7 +344,7 @@ export interface UpdateIdentityDirectAccessGrantParams {
 }
 
 export interface CreateCompanyDirectAccessGrantParams {
-  issuance?: DirectIssuance;
+  issuance: DirectIssuance;
   space_id: string;
   id: string;
   company_id: string;
@@ -352,7 +354,7 @@ export interface CreateCompanyDirectAccessGrantParams {
 }
 
 export interface UpdateCompanyDirectAccessGrantParams {
-  issuance?: DirectIssuance;
+  issuance: DirectIssuance;
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -371,7 +373,7 @@ export interface CreateAccessParams {
   space_id: string;
   id: string;
   key: string;
-  conditions?: RecordCondition[];
+  conditions: RecordCondition[];
   rules: AccessRuleInput[];
 }
 
@@ -406,37 +408,37 @@ export interface FindParentAccessParams {
   cursor?: string | null;
 }
 
-export interface InviteSpaceIdentityAccessParams {
+export interface InviteSpaceGrantParams {
   space_id: string;
   id: string;
   invite: SpaceGrantInvite;
   access_ids: string[];
 }
 
-export interface ResendSpaceIdentityAccessInviteParams {
+export interface ResendSpaceGrantInviteParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface DeleteSpaceIdentityAccessParams {
+export interface DeleteSpaceGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface UpdateSpaceIdentityAccessParams {
+export interface UpdateSpaceGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
 }
 
-export interface ChangeSpaceIdentityAccessStatusParams {
+export interface ChangeSpaceGrantStatusParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  status: IdentityAccessEditableStatus;
+  status: SpaceGrantEditableStatus;
 }
 
 export interface AcceptSpaceInviteParams {
@@ -445,14 +447,14 @@ export interface AcceptSpaceInviteParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type IdentityAccessSearchStatus = "active" | "disabled" | "invited";
+export type SpaceGrantSearchStatus = "active" | "disabled" | "invited";
 
-export interface GetSpaceIdentityAccessParams {
+export interface GetSpaceGrantParams {
   space_id: string;
   id: string;
 }
 
-export interface GetOwnSpaceIdentityAccessParams {
+export interface GetOwnSpaceGrantParams {
   space_id: string;
 }
 
@@ -469,7 +471,7 @@ export interface GetPlatformIdentityStatusParams {
   identity_id: string;
 }
 
-export type OwnMembership = SpaceIdentityAccessWithSpace;
+export type OwnSpaceGrant = SpaceGrantWithSpace;
 
 export interface AccessFindParams {
   space_id: string;
@@ -478,12 +480,12 @@ export interface AccessFindParams {
   cursor?: string | null;
 }
 
-export interface AccessGrantFindParams {
+export interface SpaceGrantFindParams {
   space_id: string;
   index: string;
   query?: string;
   access_id?: string;
-  status?: IdentityAccessSearchStatus;
+  status?: SpaceGrantSearchStatus;
   identity_id?: string;
   limit?: number;
   cursor?: string | null;
@@ -491,7 +493,7 @@ export interface AccessGrantFindParams {
   sort_direction?: "asc" | "desc";
 }
 
-export interface DefaultAccessGrantFindParams {
+export interface EveryoneAccessGrantFindParams {
   space_id: string;
   index: string;
   limit?: number;

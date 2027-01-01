@@ -5,7 +5,7 @@ import type { OrderCredit } from "../types/orderCredit";
 import type {
   ActOnReturnParams,
   CancelReturnParams,
-  ClientReturn,
+  StorefrontReturn,
   CreateReturnParams,
   FindReturnsByOrderParams,
   FindReturnsByRentalParams,
@@ -45,7 +45,7 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
 
     findByOrder(params: FindReturnsByOrderParams, options?: RequestOptions): Promise<PaginatedResponse<ReturnListItem>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns"), {
+      return apiConfig.httpClient.get<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns/by-source"), {
         ...options,
         params: query,
       });
@@ -53,7 +53,7 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
 
     findByRental(params: FindReturnsByRentalParams, options?: RequestOptions): Promise<PaginatedResponse<ReturnListItem>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns"), {
+      return apiConfig.httpClient.get<PaginatedResponse<ReturnListItem>>(spacePath(space_id, "returns/by-source"), {
         ...options,
         params: query,
       });
@@ -69,16 +69,16 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<Return>(spacePath(space_id, "returns"), body, options);
     },
 
-    cancel(params: CancelReturnParams, options?: RequestOptions): Promise<ClientReturn> {
-      return apiConfig.httpClient.post<ClientReturn>(
+    cancel(params: CancelReturnParams, options?: RequestOptions): Promise<StorefrontReturn> {
+      return apiConfig.httpClient.post<StorefrontReturn>(
         `${returnPath(params.space_id, params.id)}/cancel`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    updateTrackings(params: UpdateReturnTrackingsParams, options?: RequestOptions): Promise<ClientReturn> {
-      return apiConfig.httpClient.post<ClientReturn>(
+    updateTrackings(params: UpdateReturnTrackingsParams, options?: RequestOptions): Promise<StorefrontReturn> {
+      return apiConfig.httpClient.post<StorefrontReturn>(
         `${returnPath(params.space_id, params.id)}/trackings`,
         { expected_updated_at: params.expected_updated_at, trackings: params.trackings },
         options,
@@ -119,12 +119,12 @@ export const createReturnApi = (apiConfig: ApiConfig) => {
 
     execute(params: ActOnReturnParams, options?: RequestOptions): Promise<Return> {
       const command = params.command;
-      if ((command.type === "approve" || command.type === "decline") && typeof command.notify_user !== "boolean") {
-        throw new TypeError("A return approval or decline requires an explicit user email choice");
+      if ((command.type === "approve" || command.type === "decline") && typeof command.notify_party !== "boolean") {
+        throw new TypeError("A return approval or decline requires an explicit notification choice");
       }
-      if (command.type === "dispose") requireId(command.action_id, "action");
+      if (command.type === "dispose") requireId(command.change_id, "change");
       return apiConfig.httpClient.post<Return>(
-        `${returnPath(params.space_id, params.return_id)}/execute`,
+        `${returnPath(params.space_id, params.return_id)}/command`,
         { expected_updated_at: params.expected_updated_at, command: params.command },
         options,
       );

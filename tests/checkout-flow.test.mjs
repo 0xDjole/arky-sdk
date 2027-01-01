@@ -54,7 +54,7 @@ const quoteLine = {
   sku: { type: "none" },
   price: { type: "listed", price_id: ids.price },
   compare_at: null,
-  fulfillment: { type: "physical", inventory_requirements: [], allow_backorder: true },
+  fulfillment: { type: "physical", inventory_requirements: [], without_stock: { type: "sold" } },
   grant_draws: [],
   allocations: [],
   awaiting_tax: [],
@@ -151,7 +151,7 @@ async function readyCheckout(sessionStorage = visitorStorage(), openedContact = 
     market: "hrv",
     sessionStorage,
   });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   assert.equal(arky.commerce.checkoutFlow(), checkout);
   await checkout.cart.create({ id: ids.cart });
   checkout.cart.reset();
@@ -164,7 +164,7 @@ async function readyCheckout(sessionStorage = visitorStorage(), openedContact = 
   state = await checkout.shipTo({ destination: { type: "delivery", address } });
   assert.equal(state.step, "shipping");
   assert.equal(state.cart.deliveries[0].id, factoryId(1));
-  state = await checkout.selectShipping({ delivery_id: factoryId(1), shipping_rate_id: offer.shipping_rate_id });
+  state = await checkout.selectShipping({ delivery_id: factoryId(1), shipping_method_id: offer.shipping_method_id });
   assert.equal(state.step, "payment");
   assert.equal(state.payment_option_id, ids.paymentOption);
   return { arky, checkout };
@@ -192,9 +192,9 @@ test("the headless checkout walks details, shipping and payment, then places wit
     return_url: `https://shop.example.test/order/${ids.order}`,
     save_payment_method: { type: "dont_save" },
   });
-  assert.equal(state.placed.payment_method_id, null);
+  assert.equal(state.placed.saved_card_id, null);
   assert.equal(state.placed.payment_method_setup, null);
-  await assert.rejects(checkout.selectShipping({ delivery_id: factoryId(9), shipping_rate_id: offer.shipping_rate_id }), (error) => {
+  await assert.rejects(checkout.selectShipping({ delivery_id: factoryId(9), shipping_method_id: offer.shipping_method_id }), (error) => {
     assert.ok(error instanceof CheckoutFlowError);
     assert.equal(error.code, "not_ready");
     return true;
@@ -335,7 +335,7 @@ test("opening the first checkout opens its anonymous session once before loading
   browser(context);
   const calls = server(context, () => placedAcceptance({ payment_id: ids.payment }));
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: new SessionStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   const state = await checkout.open();
   assert.equal(state.step, "cart");
   assert.equal(state.cart, null);
@@ -390,7 +390,7 @@ test("a guest's quotes carry the contact email once it is set, so a promotion co
 
 test("a taken booking slot, a price that can't hold its fixed fee or a subscription that adds a second minimum shows on the cart step, not the shipping step", () => {
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   checkout.cart.cart.set(cartRecord({ lines: [line] }));
   checkout.setContact({ contact_email: ana });
   for (const blocker of [
@@ -408,7 +408,7 @@ test("a taken booking slot, a price that can't hold its fixed fee or a subscript
 
 test("a subscription held by a subscription change waiting to take effect shows on the cart step, not the shipping step", () => {
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   checkout.cart.cart.set(cartRecord({ lines: [line] }));
   checkout.setContact({ contact_email: ana });
   const scheduled = { type: "subscription_change_scheduled", line_id: ids.line };
@@ -421,7 +421,7 @@ test("a subscription held by a subscription change waiting to take effect shows 
 
 test("a switch line whose change Arky refuses, or a cart none of its payment options can pay, shows on the cart step, not the details or shipping step", () => {
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   checkout.cart.cart.set(cartRecord({ lines: [line] }));
   checkout.setContact({ contact_email: ana });
   const refused = { type: "subscription_change_refused", line_id: ids.line, code: "SUBSCRIPTION.HIGHER_PRICE" };
@@ -461,7 +461,7 @@ test("placing a subscription that a waiting subscription change holds is refused
 
 test("a line whose price can't hold its fixed fee shows on the cart step, and a delivery that no longer fits its lines on the details step", () => {
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   checkout.cart.cart.set(cartRecord({ lines: [line] }));
   checkout.setContact({ contact_email: ana });
   const taxUnavailable = { type: "tax_unavailable", line_id: ids.line, code: "TAX.FIXED_ABOVE_PRICE" };
@@ -482,19 +482,19 @@ test("a line whose price can't hold its fixed fee shows on the cart step, and a 
 test("a company buyer without a tax ID the place's TaxCore receipts take shows on the details step, behind a line the cart step holds", () => {
   const company = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: company });
-  checkout.cart.cart.set(cartRecord({ buyer: company, lines: [line] }));
+  const checkout = arky.commerce.checkoutFlow({ party: company });
+  checkout.cart.cart.set(cartRecord({ party: company, lines: [line] }));
   checkout.setContact({ contact_email: ana });
-  const taxIdRequired = { type: "fiscal_buyer_tax_id_required" };
+  const taxIdRequired = { type: "fiscal_party_tax_id_required" };
   const shippingRequired = { type: "shipping_required", delivery_id: ids.otherCart };
   const taxUnavailable = { type: "tax_unavailable", line_id: ids.line, code: "TAX.FIXED_ABOVE_PRICE" };
-  checkout.cart.quote_result.set(quoteRecord({ buyer: company, ready: false, blockers: [taxIdRequired] }));
+  checkout.cart.quote_result.set(quoteRecord({ party: company, ready: false, blockers: [taxIdRequired] }));
   assert.equal(checkout.state.get().step, "details");
-  checkout.cart.quote_result.set(quoteRecord({ buyer: company, ready: false, blockers: [shippingRequired, taxIdRequired] }));
+  checkout.cart.quote_result.set(quoteRecord({ party: company, ready: false, blockers: [shippingRequired, taxIdRequired] }));
   assert.equal(checkout.state.get().step, "details");
-  checkout.cart.quote_result.set(quoteRecord({ buyer: company, ready: false, blockers: [taxUnavailable, taxIdRequired] }));
+  checkout.cart.quote_result.set(quoteRecord({ party: company, ready: false, blockers: [taxUnavailable, taxIdRequired] }));
   assert.equal(checkout.state.get().step, "cart");
-  checkout.cart.quote_result.set(quoteRecord({ buyer: company, ready: false, blockers: [shippingRequired] }));
+  checkout.cart.quote_result.set(quoteRecord({ party: company, ready: false, blockers: [shippingRequired] }));
   assert.equal(checkout.state.get().step, "shipping");
 });
 
@@ -526,7 +526,7 @@ test("the flow keeps its checkout in its own cart scope, so the client's shared 
   assert.equal(storage.getItem(shared), null);
   assert.ok(storage.getItem(`${shared}:${encodeURIComponent(`identity|${ids.market}`)}`));
   assert.equal(await arky.arky.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId }), null);
-  assert.equal((await arky.arky.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId, market_id: ids.market, scope: { buyer: user } })).order_id, ids.order);
+  assert.equal((await arky.arky.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId, market_id: ids.market, scope: { party: user } })).order_id, ids.order);
   assert.equal((await checkout.recover()).step, "placed");
 });
 
@@ -554,7 +554,7 @@ function contactCheckout(sessionStorage, locale) {
     market: "hrv",
     sessionStorage,
   });
-  return arky.commerce.checkoutFlow({ buyer: user });
+  return arky.commerce.checkoutFlow({ party: user });
 }
 
 test("opening the checkout names no contact: a billing email and a signed-in contact stay out until the page sets one", async (context) => {
@@ -569,7 +569,7 @@ test("opening the checkout names no contact: a billing email and a signed-in con
   assert.deepEqual(state.contact_name, { type: "none" });
   assert.equal(state.step, "details");
   state = await checkout.shipTo({ destination: { type: "delivery", address } });
-  state = await checkout.selectShipping({ delivery_id: factoryId(1), shipping_rate_id: offer.shipping_rate_id });
+  state = await checkout.selectShipping({ delivery_id: factoryId(1), shipping_method_id: offer.shipping_method_id });
   assert.equal(state.quote.ready, true);
   assert.equal(state.contact_email, null);
   assert.equal(state.step, "details");
@@ -603,7 +603,7 @@ test("a signed-in checkout whose saved language the space dropped sends the page
   const pageContact = { email: "user@example.test", language: "en" };
   checkout.setContact({ contact_email: pageContact });
   state = await checkout.shipTo({ destination: { type: "delivery", address } });
-  state = await checkout.selectShipping({ delivery_id: factoryId(1), shipping_rate_id: offer.shipping_rate_id });
+  state = await checkout.selectShipping({ delivery_id: factoryId(1), shipping_method_id: offer.shipping_method_id });
   assert.equal(state.step, "payment");
   state = await checkout.place();
   assert.equal(state.step, "placed");
@@ -664,7 +664,7 @@ test("a zero total placed with a card to save sends the payment option, and plac
     publishable_key: "pk_test_setup",
     runs_on: { type: "provider" },
   };
-  const calls = server(context, () => placedAcceptance({ payment_method_id: methodId, payment_method_setup: setup }));
+  const calls = server(context, () => placedAcceptance({ saved_card_id: methodId, payment_method_setup: setup }));
   const { checkout } = await readyCheckout();
   checkout.cart.quote_result.set({ ...checkout.cart.quote_result.get(), totals: freeTotals });
   const terms = "Save my card for renewals";
@@ -682,7 +682,7 @@ test("a zero total placed with a card to save sends the payment option, and plac
     number: "1001",
     payment_id: null,
     payment_action: { type: "none" },
-    payment_method_id: methodId,
+    saved_card_id: methodId,
     payment_method_setup: setup,
   });
 });
@@ -696,11 +696,11 @@ test("an order opened from its link is placed with no card setup to mount", asyn
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   const { state, url } = await checkout.openOrder({ order_id: ids.order, url: `https://shop.example.test/order/${ids.order}#order_token=${token}` });
   assert.equal(url, `https://shop.example.test/order/${ids.order}`);
   assert.equal(state.step, "placed");
-  assert.deepEqual(state.placed, { order_id: ids.order, number: "1001", payment_id: null, payment_action: { type: "none" }, payment_method_id: null, payment_method_setup: null });
+  assert.deepEqual(state.placed, { order_id: ids.order, number: "1001", payment_id: null, payment_action: { type: "none" }, saved_card_id: null, payment_method_setup: null });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.headers.get("x-arky-order-token")]), [
     ["GET", `/v1/spaces/${ids.space}/orders/${ids.order}`, token],
     ["GET", `/v1/spaces/${ids.space}/orders/${ids.order}/payments`, token],
@@ -716,13 +716,13 @@ test("a zero total placed without a card to save is free", async (context) => {
   assert.equal(state.step, "placed");
   const accept = calls.find((call) => call.path === `/v1/spaces/${ids.space}/carts/accept`);
   assert.deepEqual(accept.body.payment, { type: "free" });
-  assert.equal(state.placed.payment_method_id, null);
+  assert.equal(state.placed.saved_card_id, null);
   assert.equal(state.placed.payment_method_setup, null);
 });
 
 test("a line its place of sale can't supply or whose document Arky can't issue shows on the cart step, and such a delivery on the details step", () => {
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   checkout.cart.cart.set(cartRecord({ lines: [line] }));
   checkout.setContact({ contact_email: ana });
   const shippingRequired = { type: "shipping_required", delivery_id: ids.otherCart };
@@ -773,7 +773,7 @@ test("a fiscal branch shop names its place of sale on the new cart, and a missin
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   await checkout.cart.create({ id: ids.cart });
   checkout.setContact({ contact_email: ana });
   let state = await checkout.open();
@@ -782,11 +782,11 @@ test("a fiscal branch shop names its place of sale on the new cart, and a missin
   state = await checkout.setPlaceOfSale({ place_of_sale: branchSale });
   assert.equal(state.step, "payment");
   assert.deepEqual(state.cart.place_of_sale, branchSale);
-  const branchCart = arky.commerce.cart({ buyer: user });
+  const branchCart = arky.commerce.cart({ party: user });
   await branchCart.create({ id: ids.otherCart, place_of_sale: branchSale });
   await branchCart.setPlaceOfSale({ place_of_sale: { type: "none" } });
   const creates = calls.filter((call) => call.method === "POST" && call.path === `/v1/spaces/${ids.space}/carts`);
-  assert.equal("place_of_sale" in creates[0].body, false);
+  assert.deepEqual(creates[0].body.place_of_sale, { type: "none" });
   assert.deepEqual(creates[1].body.place_of_sale, branchSale);
   const updates = calls.filter((call) => call.method === "PUT");
   assert.deepEqual(updates.map((call) => [call.path, call.body]), [
@@ -835,7 +835,7 @@ test("a form a line still needs holds the details step until setLineRecords give
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   await checkout.cart.create({ id: ids.cart });
   checkout.setContact({ contact_email: ana });
   let state = await checkout.open();
@@ -876,7 +876,7 @@ test("a placed checkout opens again on the cart, and reset leaves paying while k
 
 test("every quote blocker has its step, and a blocker this SDK doesn't know yet holds the cart step", () => {
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const checkout = arky.commerce.checkoutFlow({ buyer: user });
+  const checkout = arky.commerce.checkoutFlow({ party: user });
   checkout.cart.cart.set(cartRecord({ lines: [line] }));
   checkout.setContact({ contact_email: ana });
   const shippingRequired = { type: "shipping_required", delivery_id: ids.otherCart };

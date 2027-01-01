@@ -53,8 +53,8 @@ test("message history and an automation preview send only their own fields, and 
   const calls = recordFetch(context, (call) => call.method === "POST" && call.path.endsWith("/query") ? { items: [], cursor: "opaque:+/=" } : { id: notificationId });
   const client = admin();
   const api = client.notification;
-  const signal = new AbortController().signal;
-  await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal, headers: { "x-request-trace": "delivery-contract" } });
+  const controller = new AbortController();
+  await api.message.find({ space_id: spaceId, index: "messages", to: "buyer@example.test", type: "email", order_id: ids.order, limit: 25, cursor: "opaque:+/=" }, { signal: controller.signal, headers: { "x-request-trace": "delivery-contract" } });
   await api.message.find({ space_id: spaceId, index: "messages", type: "phone", automation_id: ids.form, automation_run_id: ids.cart });
   await api.message.find({ space_id: spaceId, index: "messages", type: "webhook", automation_node_id: ruleId });
   await api.message.get({ space_id: spaceId, id: notificationId });
@@ -66,7 +66,8 @@ test("message history and an automation preview send only their own fields, and 
     ["GET", `/v1/spaces/${spaceId}/messages/${notificationId}`, {}, null],
     ["POST", `/v1/spaces/${spaceId}/automations/${ruleId}/preview`, {}, { node_key: "send", language: "bs" }],
   ]);
-  assert.equal(calls[0].signal, signal);
+  assert.ok(calls[0].signal instanceof AbortSignal);
+  assert.equal(calls[0].signal.aborted, false);
   assert.equal(calls[0].headers.get("x-request-trace"), "delivery-contract");
   for (const removed of ["save", "delivery", "preview", "stop", "cancel", "outgoingEmail", "outgoingMessage", "template", "notification", "messageRule"]) assert.equal(removed in api, false, removed);
 });
@@ -109,11 +110,11 @@ test("staff send one booking line's reminder at once by naming the reminder auto
   const calls = recordFetch(context, () => answered);
   const api = admin().automation;
   assert.deepEqual(
-    await api.sendBookingReminder({ space_id: spaceId, order_id: ids.order, order_booking_item_id: "line/one", automation_node_id: notificationId }),
+    await api.sendBookingReminder({ space_id: spaceId, order_id: ids.order, order_booking_line_id: "line/one", automation_node_id: notificationId }),
     answered,
   );
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/booking-items/line%2Fone/reminder`, {}, { automation_node_id: notificationId }],
+    ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/booking-lines/line%2Fone/reminder`, {}, { automation_node_id: notificationId }],
   ]);
   assert.equal("notification" in admin().notification, false);
 });

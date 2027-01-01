@@ -171,8 +171,8 @@ test("the receipts of one order are read straight from the order, a page at a ti
   assert.deepEqual(await api.findByOrder({ space_id: spaceId, order_id: ids.order, limit: 1 }), { items: [saved], cursor: "receipts:+/=" });
   assert.deepEqual(await api.findByOrder({ space_id: spaceId, order_id: ids.order, limit: 1, cursor: "receipts:+/=" }), { items: [saved], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `/v1/spaces/${spaceId}/fiscal-receipts`, { order_id: ids.order, limit: "1" }, null],
-    ["GET", `/v1/spaces/${spaceId}/fiscal-receipts`, { order_id: ids.order, limit: "1", cursor: "receipts:+/=" }, null],
+    ["GET", `/v1/spaces/${spaceId}/fiscal-receipts/by-order`, { order_id: ids.order, limit: "1" }, null],
+    ["GET", `/v1/spaces/${spaceId}/fiscal-receipts/by-order`, { order_id: ids.order, limit: "1", cursor: "receipts:+/=" }, null],
   ]);
   await assert.rejects(async () => api.findByOrder({ space_id: "space", order_id: ids.order }), TypeError);
   assert.equal(calls.length, 2);
@@ -216,11 +216,11 @@ test("Croatian CIS and OFS cloud logins connect under the app's id, a CIS certif
   await api.connectSimulatedOfsCloud({ space_id: spaceId, id: providerId });
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/croatia-cis`, { id: providerId, certificate_p12: "MIIK...base64", password: "certificate-password" }],
-    ["POST", `${base}/croatia-cis/${providerId}/replace-certificate`, { expected_updated_at: 2, certificate_p12: "MIIL...base64", password: "next-password" }],
-    ["POST", `${base}/simulated-croatia-cis`, { id: providerId }],
-    ["POST", `${base}/ofs-cloud`, { id: providerId, api_key: "ofs-api-key" }],
-    ["POST", `${base}/simulated-ofs-cloud`, { id: providerId }],
+    ["POST", `${base}/croatia-cis`, { type: "real", id: providerId, certificate_p12: "MIIK...base64", password: "certificate-password" }],
+    ["PUT", `${base}/croatia-cis/${providerId}/secret`, { expected_updated_at: 2, certificate_p12: "MIIL...base64", password: "next-password" }],
+    ["POST", `${base}/croatia-cis`, { type: "simulated", id: providerId }],
+    ["POST", `${base}/ofs-cloud`, { type: "real", id: providerId, api_key: "ofs-api-key" }],
+    ["POST", `${base}/ofs-cloud`, { type: "simulated", id: providerId }],
   ]);
   for (const connect of ["connectCroatiaCis", "connectSimulatedCroatiaCis", "connectOfsCloud", "connectSimulatedOfsCloud"]) {
     await assert.rejects(async () => api[connect]({ space_id: spaceId, id: "cis", certificate_p12: "x", password: "x", api_key: "x" }), TypeError, connect);
@@ -544,7 +544,7 @@ test("a buyer's order carries the hand-path receipt copies a printer and TaxCore
 test("a Croatian receipt past its clearance deadline is delivered once more by hand at the version read", async (context) => {
   const delivered = detail();
   const calls = recordFetch(context, () => delivered);
-  assert.deepEqual(await admin().commerce.order.fiscalReceipt.deliver({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3 }), delivered);
+  assert.deepEqual(await admin().commerce.order.fiscalReceipt.resendToTaxOffice({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3 }), delivered);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/spaces/${spaceId}/fiscal-receipts/${receiptId}/deliver`, { expected_updated_at: 3 }],
   ]);
@@ -564,7 +564,7 @@ test("the space's receipts are queried within a creation-time range, never by th
   assert.deepEqual(page.items.map((item) => item.deliverable), [true, false]);
   await api.find({ space_id: spaceId, index: "fiscal_receipts", open: true, created_at_from: 1 });
   assert.equal((await api.get({ space_id: spaceId, fiscal_receipt_id: receiptId })).deliverable, true);
-  assert.equal((await api.deliver({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3 })).deliverable, true);
+  assert.equal((await api.resendToTaxOffice({ space_id: spaceId, fiscal_receipt_id: receiptId, expected_updated_at: 3 })).deliverable, true);
   assert.deepEqual((await api.issue({ space_id: spaceId, order_id: ids.order, fiscal_device_id: deviceId, cashier_name: "Ana Kovač" })).map((item) => item.deliverable), [false]);
   const base = `/v1/spaces/${spaceId}/fiscal-receipts`;
   const queryPath = `${base}/query`;

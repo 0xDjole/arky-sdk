@@ -36,6 +36,7 @@ const removedIdentifiers = [
   "TaxRuleStatus",
   "createTaxRuleApi",
   "createShippingRateApi",
+  "ShippingFreeAbove",
   "createPaymentTermsApi",
   "CustomerIdentity",
   "StorefrontCustomerIdentity",
@@ -173,9 +174,7 @@ const removedIdentifiers = [
   "ProductVariantOption",
   "OrderVariantOption",
   "FindStorefrontProductsParams",
-  "FindStorefrontProductVariantsParams",
   "FindStorefrontBookingServicesParams",
-  "FindStorefrontBookingOfferingsParams",
   "StorefrontCartProductLineInput",
   "StorefrontCartBookingLineInput",
   "StorefrontCartLineInput",
@@ -394,7 +393,6 @@ const removedIdentifiers = [
   "PackageMemberSelfRevisionChange",
   "REQUEST_FAILED",
   "requestId",
-  "transferOwnership",
   "TransferStoreOwnershipParams",
   "StoreDefaultLocation",
   "email_authenticated",
@@ -607,6 +605,41 @@ const removedIdentifiers = [
   "collectionIndex",
   "listIndex",
   "identityAccessIndex",
+  "CommerceParty",
+  "CommercePartyQuery",
+  "SubjectParty",
+  "DirectGrantSubject",
+  "DefaultGrantParty",
+  "CartBuyer",
+  "OrderBuyer",
+  "OrderBuyerTax",
+  "BuyerTax",
+  "ClientBuyerTax",
+  "InvoiceBuyer",
+  "InvoiceBuyerTax",
+  "InvoiceBuyerInput",
+  "PromotionBuyerKey",
+  "TaxCoreBuyer",
+  "CroatiaBuyer",
+  "FulfillmentBuyer",
+  "ReturnRequester",
+  "SpaceIdentityAccess",
+  "SpaceIdentityAccessWithSpace",
+  "ListedSpaceIdentityAccess",
+  "OwnMembership",
+  "CompanyIdentityAccess",
+  "ClientCompanyIdentityAccess",
+  "CompanyUserAccess",
+  "findMemberships",
+  "defaultAccessGrant",
+  "DefaultAccessGrant",
+  "GetDefaultAccessGrantParams",
+  "CreateDefaultAccessGrantParams",
+  "UpdateDefaultAccessGrantParams",
+  "DeleteDefaultAccessGrantParams",
+  "DefaultAccessGrantFindParams",
+  "ResizeOrderBookingItemParams",
+  "ArkySetBuyerParams",
   "accessGrantIndex",
   "locationIndex",
   "outgoingMessageIndex",
@@ -903,7 +936,29 @@ const removedIdentifiers = [
   "StartEmailConversationParams",
   "StoredSubscriptionStart",
   "StreamConversationMessageParams",
-  "StripeCard",
+  "StripeCardBinding",
+  "StoredCardTerms",
+  "stored_card_terms",
+  "OrderPayments",
+  "BookingSupplementPrice",
+  "BookingSupplementStatus",
+  "OrderBookingSupplementLine",
+  "orderBookingSupplementLines",
+  "OrderCollection",
+  "OrderPrivacy",
+  "OrderLineOrigin",
+  "OrderPaymentWait",
+  "OrderBookingAttendance",
+  "RentalMoney",
+  "AccountPaymentOperation",
+  "MonriMovementOperation",
+  "BillingInterval",
+  "StayEnd",
+  "PeriodAdjustment",
+  "UnusedValue",
+  "CardPaymentBinding",
+  "FulfillmentMethod",
+  "ManualDeliveryLocation",
   "StripeCardPayment",
   "StripeCardSetup",
   "StripeCardStatus",
@@ -991,7 +1046,6 @@ const removedIdentifiers = [
   "AccessGrantPendingChange",
   "AccessGrantStatus",
   "AccessGrantSubject",
-  "AccessGrantVersionStatus",
   "AccessPlanRef",
   "AgentEffort",
   "AgentTarget",
@@ -1246,10 +1300,10 @@ requirePattern("index.ts", /automation: createAutomationApi\(apiConfig, publicHt
 requirePattern("index.ts", /parentSession\?: ParentSession;/, "a Standard space's client carries its Network space's sign-in through parentSession");
 requirePattern("api/lookup.ts", /export const createIndexRegistryApi\b/, "index registry lives on api/lookup.ts");
 forbidPattern("api/lookup.ts", /spacePath\(request\.space_id,\s*"query"\)/, "central arky.query is removed; every entity owns its .find route");
-forbidPattern("api/lookup.ts", /\/v1\/identities\/me\/query/, "central arky.me.query is removed; use arky.me.findBookings/findMemberships/findSpaces");
+forbidPattern("api/lookup.ts", /\/v1\/identities\/me\/query/, "central arky.me.query is removed; use arky.me.findBookings/findSpaceGrants/findSpaces");
 requirePattern("api/identityMe.ts", /\$\{mePath\}\/bookings\/query/, "arky.me.findBookings posts to /v1/identities/me/bookings/query");
 forbidPattern("api/identityMe.ts", /\$\{mePath\}\/records/, "a person's records are read through content.collectionRecord, never through /v1/identities/me");
-requirePattern("api/identityMe.ts", /\$\{mePath\}\/memberships\/query/, "arky.me.findMemberships posts to /v1/identities/me/memberships/query");
+requirePattern("api/identityMe.ts", /\$\{mePath\}\/grants\/query/, "arky.me.findSpaceGrants posts to /v1/identities/me/grants/query");
 requirePattern("api/identityMe.ts", /\$\{mePath\}\/spaces\/query/, "arky.me.findSpaces posts to /v1/identities/me/spaces/query");
 requirePattern("types/apiError.ts", /export function isIndexCursorConflict\(/, "isIndexCursorConflict helper classifies 409 stale cursor conflicts");
 forbidPattern("index.ts", /\bquery:\s*createQueryApi\b/, "arky.query is deleted");
@@ -1262,7 +1316,7 @@ requirePattern("clientStore/initialize.ts", /startWebrtc:/, "storefront support.
 requirePattern("types/spaceProvider.ts", /type:\s*"cerebras"/, "ProviderType supports Cerebras");
 requirePattern("types/spaceProvider.ts", /type:\s*"simulated_cerebras"/, "ProviderType supports SimulatedCerebras");
 requirePattern("api/access.ts", /getByKey\(/, "Access supports exact key lookup via access.getByKey");
-requirePattern("api/space.ts", /"identity-access\/me"/, "space identity-access/me own-membership lookup is preserved");
+requirePattern("api/space.ts", /"space-grants\/me"/, "space space-grants/me own-grant lookup is preserved");
 requirePattern("api/space.ts", /"\/v1\/resolve"/, "domain resolution calls /v1/resolve");
 requirePattern("api/space.ts", /"setup"/, "public space setup calls /v1/spaces/{space_id}/setup");
 requirePattern("api/space.ts", /"listing"/, "public space listing calls /v1/spaces/{space_id}/listing");
@@ -1278,17 +1332,17 @@ for (const file of listTypeScriptFiles(sourceDir)) {
 requirePattern("api/promotion.ts", /spaceRecordPath\(params\.space_id, "promotions", params\.id\)/, "promotions read by id via unified path");
 requirePattern("api/spaceProvider.ts", /replaceResendKey\(/, "a space replaces its Resend key on the same provider");
 requirePattern("api/support.ts", /\/chat-visibility`/, "staff show or hide a received email in the chat");
-requirePattern("api/return.ts", /\/execute`/, "return actions post to the return's execute route");
-requirePattern("api/fulfillment.ts", /\$\{fulfillmentPath\(params\)\}\/execute`/, "fulfillment commands post to the fulfillment's execute route");
-requirePattern("api/rental.ts", /"rentals", params\.id\)\}\/execute`/, "rental commands post to the rental's execute route");
+requirePattern("api/return.ts", /\/command`/, "return actions post to the return's command route");
+requirePattern("api/fulfillment.ts", /\$\{fulfillmentPath\(params\)\}\/command`/, "fulfillment commands post to the fulfillment's command route");
+requirePattern("api/rental.ts", /"rentals", params\.id\)\}\/command`/, "rental commands post to the rental's command route");
 requirePattern("api/spaceProvider.ts", /stripePath\(params\.space_id, params\.id, "webhook-secret"\)/, "a Stripe login saves the webhook signing secret the merchant pasted");
 requirePattern("api/spaceProvider.ts", /stripePath\(params\.space_id, params\.id, "setup"\)/, "staff check a Stripe login's webhook setup");
-requirePattern("api/spaceProvider.ts", /\/monri\/\$\{segment\(params\.id\)\}\/replace-merchant-key`/, "a Monri login takes a new merchant key");
+requirePattern("api/spaceProvider.ts", /\/monri\/\$\{segment\(params\.id\)\}\/secret`/, "a Monri login takes a new merchant key via /secret");
 forbidPattern("api/spaceProvider.ts", /resendPath\(params\.space_id, params\.id, "setup"\)/, "a Resend login is saved without a setup check");
-requirePattern("api/spaceProvider.ts", /"space-providers\/simulated-stripe"/, "a test space connects SimulatedStripe with a keyless call");
-requirePattern("api/spaceProvider.ts", /"space-providers\/simulated-monri"/, "a test space connects SimulatedMonri with a keyless call");
+requirePattern("api/spaceProvider.ts", /`\$\{collection\}\/stripe`[\s\S]*?type: "simulated"/, "a test space connects SimulatedStripe on the unified /stripe route");
+requirePattern("api/spaceProvider.ts", /`\$\{collection\}\/monri`[\s\S]*?type: "simulated"/, "a test space connects SimulatedMonri on the unified /monri route");
 requirePattern("api/paymentOption.ts", /provider_id: params\.provider_id/, "a card payment option names the space provider it charges through");
-requirePattern("api/spaceProvider.ts", /"space-providers\/simulated-resend"/, "a test space connects SimulatedResend with a keyless call");
+requirePattern("api/spaceProvider.ts", /`\$\{collection\}\/resend`[\s\S]*?type: "simulated"/, "a test space connects SimulatedResend on the unified /resend route");
 requirePattern("paymentSimulator.ts", /\$\{runsOn\.api_url\}\/v1\/simulator\/payments/, "simulatePayment posts to the address the payment's own answer names");
 forbidPattern("paymentSimulator.ts", /127\.0\.0\.1|localhost/, "simulatePayment works against any Arky, never only a local one");
 requirePattern("api/payment.ts", /\/refunds\/made`/, "staff record a refund already made in Monri's back office");
@@ -1303,14 +1357,20 @@ requirePattern("services/createHttpClient.ts", /payload\.validation_errors/, "th
 requirePattern("services/cartSelection.ts", /target_cart_id/, "a signed-in user's cart selection follows the merged guest cart");
 requirePattern("services/visitorStoreSupport.ts", /recordSignInMerge\(/, "verify records the sign-in so the cart selection can follow the merged guest cart");
 requirePattern("services/visitorStoreSupport.ts", /\.reorder\(rest, options\)/, "a reordered cart becomes the cart selection, as a created one does");
-requirePattern("types/accessOffering.ts", /export interface AccessOffering\b[^}]*\bownership:\s*AccessOfferingOwnership;\s*conditions:\s*RecordCondition\[\];/, "an offering owns the entry conditions");
+forbidPattern("types/accessOffering.ts", /export interface (?:AccessOffering|(?:Create|Update)AccessOfferingParams)\b[^}]*\bconditions\b/, "Section 16 removed conditions from AccessOffering; Access owns entry conditions");
+forbidPattern("types/shipping.ts", /\b(?:free_above|ShippingFreeAbove)\b/, "Section 16 removed ShippingRate.free_above and ShippingFreeAbove");
+forbidPattern("types/shipping.ts", /export interface ShippingRate\b[^}]*\bpriority:/, "Section 16 removed ShippingRate.priority");
+forbidPattern("types/product.ts", /export interface (?:BookingResource|(?:Create|Update)(?:Own)?BookingResourceParams)\b[^}]*\bvideo_link\b/, "Section 16 removed video_link from BookingResource");
+requirePattern("types/company.ts", /export interface CompanyPurchasingPolicy\b[^}]*\border_rules:\s*CompanyOrderRule\[\];/, "Section 16 replaced purchase_order_number_required with order_rules");
+requirePattern("types/promotion.ts", /export interface PromotionCode\b[^}]*\blimits:\s*PromotionCodeLimit\[\];/, "Section 16 replaced PromotionCode.limit with limits");
+requirePattern("types/automation.ts", /export type VisitTriggerFilter\b/, "Section 16 merged visit triggers with VisitTriggerFilter[]");
 requirePattern("types/accessOffering.ts", /export interface AccessPlan\b[^}]*\baccess_offering_id:\s*string;\s*key:\s*string;\s*access_id:\s*string;\s*position:\s*number;/, "a plan has its own key and links and orders its access in one offering");
 requirePattern("types/access.ts", /export interface Access\b[^}]*\bconditions:\s*RecordCondition\[\];\s*rules:\s*AccessRule\[\];/, "Access carries its conditions and rules");
 forbidPattern("types/access.ts", /export interface (?:Access|(?:Create|Update)AccessParams)\s*\{[^}]*\b(?:fields|offering_id|position|product_choices)\b/, "Access is independent of offerings and plans");
-requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[^}]*\baccess_id:\s*string;\s*price_id:\s*string;/, "a subscription switch review names the exact price it is priced from");
+requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[^}]*\bprice_id:\s*string;/, "a subscription switch review names the exact price it is priced from");
 requirePattern("types/cart.ts", /export interface CartLine \{\s*id: string;\s*price_id: string;\s*record_ids: string\[\];\s*type: CartLineType;\s*\}/, "a cart line names its exact price and the answers to its forms");
 requirePattern("types/cart.ts", /export interface CartLineInput \{\s*id: string;\s*price_id: string;/, "a new cart line names its exact price");
-requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: ClientCurrentCartParams, market: string \| null\)/, "a cart scope is one buyer and market");
+requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: StorefrontCurrentCartParams, market: string \| null\)/, "a cart scope is one party and market");
 requirePattern("services/freeJoin.ts", /candidate\.type\.type === "one_time"[\s\S]*price\.level\.type === "buy" &&\s*price\.amount === 0/, "a free sign-up requires authority to buy a free one-time plan");
 requirePattern("api/price.ts", /\/copy`/, "prices can be copied across tiers and markets");
 forbidPattern("api/cart.ts", /(?:member-price|access-product)-preview/, "member prices are ordinary items and promotions; no cart previews them");
@@ -1319,7 +1379,7 @@ requirePattern("types/accessOffering.ts", /type: "per_delivery"/, "deliveries pe
 requirePattern("types/accessOffering.ts", /\{ type: "variants"; variant_ids: string\[\] \}/, "a Variants minimum lists variants that count by their measure");
 requirePattern("types/price.ts", /export interface CatalogPriceSummary \{\s*basis:\s*CatalogPriceBasis;\s*min_amount:\s*number;\s*max_amount:\s*number;\s*price_count:\s*number;\s*matching_min_amount\?:\s*number;\s*\}/, "an item's price summary uses CatalogPriceSummary");
 requirePattern("types/subscription.ts", /type: "get_product";\s*variant_id:\s*string;/, "a get_product grant item holds its chosen variant");
-forbidPattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\b(?:reverse_charge|buyer_exempt)\b/, "a buyer's treatment is a LineTax of its own, never inside an own tax");
+requirePattern("types/order.ts", /export type LineTaxTreatment =(?:(?!\n\nexport )[\s\S])*\{ type: "party_exempt" \}/, "line tax treatment aligns with server PartyExempt and ReverseCharge");
 requirePattern("api/subscription.ts", /\/switch-delivery-options\/\$\{segment\(delivery_id\)\}`/, "a client lists the rates a switch's new delivery can take");
 requirePattern("types/cart.ts", /\{ type: "subscription_change_refused"; line_id: string; code: string \}/, "a subscription change line's quote names its own refusal");
 requirePattern("types/cart.ts", /\{ type: "payment_unavailable"; code: string \}/, "a quote names why no payment option can pay its cart");
@@ -1327,20 +1387,20 @@ for (const blocker of ["subscription_change_refused", "payment_unavailable"]) {
   requirePattern("clientStore/checkoutFlow.ts", new RegExp(`const blockerSteps: Record<QuoteBlocker\\["type"\\], BlockerStep> = \\{[^}]*\\b${blocker}: "cart"`), `${blocker} shows the cart step, where the buyer changes the cart`);
 }
 requirePattern("clientStore/checkoutFlow.ts", /place_of_sale_required: "details"/, "a missing place of sale shows the details step, where setPlaceOfSale clears it");
-requirePattern("types/order.ts", /export type OrderBuyerTax =(?:(?!\n\nexport )[\s\S])*\{ type: "exempt"; reason: string; registrations: OrderTaxRegistration\[\] \}/,"an exempt buyer's Order keeps its Verified registrations, as a standard buyer's does");
+requirePattern("types/order.ts", /export type OrderPartyTax =(?:(?!\n\nexport )[\s\S])*\{ type: "party_exempt"; reason: string; registrations: OrderTaxRegistration\[\] \}/,"a party_exempt party's Order keeps its Verified registrations, as a standard party's does");
 forbidPattern("types/payment.ts", /export (?:interface|type) (?:ResendEvent|ProviderEvent)/, "provider event envelopes stay private");
 forbidPattern("types/fiscalReceipt.ts", /export interface Find[A-Za-z]*FiscalReceipts[A-Za-z]*Params \{[^}]*\border_id\?/, "the receipt list names its Orders as order_ids; the Server refuses order_id");
 requirePattern("types/fiscalReceipt.ts", /export interface FiscalReceiptDetail extends FiscalReceipt \{\s*deliverable: boolean;\s*\}/, "every staff receipt answer says whether deliver takes the receipt now");
 forbidPattern("types/fiscalReceipt.ts", /export interface FiscalReceipt \{[^}]*\bdeliverable\b/, "the desk agent's claim and recorded payments answer the plain receipt, with no deliverable");
 forbidPattern("api/fiscalReceipt.ts", /Promise<(?:PaginatedResponse<)?FiscalReceipt(?:\[\])?>/, "the staff receipt routes answer FiscalReceiptDetail");
-requirePattern("types/order.ts", /type: "product";\s*product_id: string \| null;\s*variant_id: string;\s*buyer\?: CommerceParty;\s*origin: OrderLineOrigin;/, "a product line names its product, null only when its variant is gone, and operators read its buyer");
+requirePattern("types/order.ts", /type: "product";\s*product_id: string \| null;\s*variant_id: string;\s*party\?: Party;\s*quantity: number;/, "a product line names its product, null only when its variant is gone, and operators read its party");
 requirePattern("types/order.ts", /type: "rental";\s*rental_id: string;\s*product_id: string \| null;/, "a rental line names the product it rents, null only when its variant is gone");
 requirePattern("types/order.ts", /access_offering: OrderLineAccessOffering;\s*access: OrderLineAccess;/, "a subscription line carries its access summary");
 requirePattern("types/order.ts", /delivery_step\?: OrderDeliveryStep;/, "unified Order gates operator delivery_step as optional");
 requirePattern("types/payment.ts", /access\?: PermissionAction;/, "unified Payment gates operator access as optional");
 requirePattern("types/content.ts", /validation_errors\?: \{ field: string; error: string \}\[\];/, "unified CollectionRecord gates operator validation_errors as optional");
-requirePattern("api/content.ts", /by-key\/\$\{segment\(/, "collection records are read by key through collection-records/by-key");
-requirePattern("api/content.ts", /spacePath\(space_id, "collection-records"\)/, "collection records post to /v1/spaces/{space_id}/collection-records");
+requirePattern("api/content.ts", /by-key\/\$\{segment\(/, "records are read by key through records/by-key");
+requirePattern("api/content.ts", /spacePath\(space_id, "records"\)/, "records post to /v1/spaces/{space_id}/records");
 requirePattern("types/content.ts", /export interface CollectionRecord\b/, "records use CollectionRecord cleanly without shadowing built-in Record<K, V>");
 requirePattern("types/field.ts", /export interface CollectionRecordField\b/, "only a collection record has fields");
 for (const path of [
@@ -1368,7 +1428,8 @@ requirePattern("types/space.ts", /ai_spend_nanodollars_month/, "nanodollar meter
 forbidPattern("types/webhook.ts", /order: Omit<Order\b/, "an Order webhook carries the stored Order, whose lines name no product_id or package");
 requirePattern("services/createHttpClient.ts", /redirect: cfg\.redirect \?\? "follow",/, "every request passes the client's redirect choice to fetch, following redirects as before when none is named");
 requirePattern("api/fiscalDevice.ts", /redirect: config\.redirect,/, "the desk agent's redirect choice reaches its HTTP client");
-requirePattern("clientStore/initialize.ts", /isIndexCursorConflict/, "storefront indexed reads reset cursor once via isIndexCursorConflict on 409 stale cursor conflict");
+requirePattern("services/createHttpClient.ts", /timeoutMs/, "every SDK request has a bounded timeout");
+forbidPattern("clientStore/initialize.ts", /withCursorReset/, "Load more keeps cursor instead of silently resetting to page 1");
 
 for (const route of ["catalog-items/products", "catalog-items/booking-services"]) {
   requirePattern("api/price.ts", new RegExp(`${route}/by-key/`), `catalog ${route} are read by key through their by-key route`);
@@ -1393,7 +1454,7 @@ forbidPattern("types/live.ts", /type:\s*"(?:broadcasts|outgoing_deliveries)"/, "
 requirePattern("react/index.ts", /Object\.getOwnPropertyDescriptors\(group\)/, "the hooks walk reads property descriptors, so it never runs a getter such as session");
 requirePattern("react/index.ts", /queryClient\.invalidateQueries\(\{ queryKey \}\)/, "a write invalidates its group's prefix and the keys its caller names");
 requirePattern("index.ts", /export \{ PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin \} from "\.\/utils\/pin";/, "PIN helpers are exported from the SDK root");
-requirePattern("index.ts", /mountChallenge,\s*sendWithChallenge,\s*\} from "\.\/challenge";/, "Turnstile/simulator challenge helpers are exported from the SDK root");
+requirePattern("index.ts", /mountBotCheck,\s*sendWithBotCheck,\s*\} from "\.\/challenge";/, "Turnstile/simulator bot-check helpers are exported from the SDK root");
 requirePattern("services/createHttpClient.ts", /postStream\s*[:(]/, "httpClient exposes unified postStream sharing the attempt pipeline");
 requirePattern("clientStore/initialize.ts", /loadCatalogAccess/, "storefront store exposes reactive catalog_access and loadCatalogAccess");
 requirePattern("clientStore/initialize.ts", /resolveFields:/, "storefront store exposes content.resolveFields");
@@ -1414,19 +1475,23 @@ requirePattern("types/permission.ts", /type:\s*"messages"/, "AccessRuleType supp
 requirePattern("types/permission.ts", /type:\s*"run_automations"\s*\}/, "AccessRuleType supports flat run_automations");
 requirePattern("types/automation.ts", /export type AutomationType =/, "AutomationType replaces AutomationClass");
 requirePattern("types/automation.ts", /export interface AutomationNode\b/, "AutomationNode unifies triggers and steps");
-requirePattern("types/automation.ts", /outputs:\s*Record<string, unknown>/, "AutomationRun carries outputs");
+requirePattern("types/automation.ts", /outputs:\s*AutomationOutput\[\]/, "AutomationRun carries typed AutomationOutput outputs");
 requirePattern("api/automation.ts", /\brun\s*\(/, "automation API exposes run()");
 forbidPattern("api/automation.ts", /\bsend\s*\(/, "legacy automation.send() is removed in favor of automation.run()");
 requirePattern("api/spaceProvider.ts", /connectHttpConnection\b/, "spaceProvider API exposes connectHttpConnection");
 requirePattern("types/fulfillment.ts", /export type FulfillmentDestination =/, "FulfillmentDestination models address or erased");
-requirePattern("types/order.ts", /export type OrderPrivacy =/, "OrderPrivacy models active or erased");
+forbidPattern("types/order.ts", /\bOrderPrivacy\b/, "OrderPrivacy was removed in Plan 6");
+requirePattern("types/order.ts", /export function isOrderLinePending\(/, "OrderLineStatus helper isOrderLinePending is exported");
+requirePattern("types/order.ts", /export function isOrderBookingConfirmed\(/, "OrderBookingStatus helper isOrderBookingConfirmed is exported");
+requirePattern("types/return.ts", /export type ReceivedPieces =/, "ReturnComponent uses ReceivedPieces");
+requirePattern("types/cart.ts", /export interface QuoteTotals \{[^}]*due_now: number;/, "QuoteTotals includes due_now");
 requirePattern("types/space.ts", /export type NetworkPeopleScope =/, "NetworkPeopleScope models isolated, shared, or hybrid");
 requirePattern("types/accessOffering.ts", /export type OneTimeStay =/, "OneTimeStay is declared explicitly without Exclude");
 requirePattern("types/space.ts", /effective_residency:\s*DataResidency/, "SpaceDto exposes computed effective_residency");
 forbidPattern("clientStore/initialize.ts", /automation:\s*client\.automation\b/, "storefront exposes space-bound automation facade rather than client.automation");
-requirePattern("types/price.ts", /export interface ClientProductPrice extends ClientPrice\b/, "ClientProductPrice extends ClientPrice with pricing and deposit");
-requirePattern("types/price.ts", /export interface ClientBookingPrice extends ClientPrice\b/, "ClientBookingPrice extends ClientPrice with pricing and deposit");
-requirePattern("types/invoice.ts", /export type InvoiceNumberingTarget =/, "InvoiceNumberingTarget replaces count_id on invoice counter confirmation");
+requirePattern("types/price.ts", /export interface StorefrontProductPrice extends StorefrontPrice\b/, "StorefrontProductPrice extends StorefrontPrice with pricing and deposit");
+requirePattern("types/price.ts", /export interface StorefrontBookingPrice extends StorefrontPrice\b/, "StorefrontBookingPrice extends StorefrontPrice with pricing and deposit");
+requirePattern("types/invoice.ts", /export type InvoiceCounterTarget =/, "InvoiceCounterTarget replaces count_id on invoice counter confirmation");
 
 if (failures > 0) {
   console.error(`Found ${failures} public SDK surface issue(s).`);

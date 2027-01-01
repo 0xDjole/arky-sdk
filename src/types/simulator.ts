@@ -1,5 +1,13 @@
 import type { EpochMilliseconds } from "./time";
 
+export interface SimulatedEmailAttachment {
+  id: string;
+  filename: string | null;
+  content_type: string;
+  size: number;
+  content: string;
+}
+
 export interface SimulatedEmail {
   id: string;
   from: string;
@@ -12,6 +20,7 @@ export interface SimulatedEmail {
   text: string | null;
   headers: Record<string, string>;
   tags: { name: string; value: string }[];
+  attachments: SimulatedEmailAttachment[];
   message_id: string;
   last_event: string;
   idempotency_key: string | null;
@@ -72,33 +81,73 @@ export type SimulatorCroatiaCisOperation = "submit_fiscal_receipt" | "deliver_we
 
 export type SimulatorOfsCloudOperation = "issue_fiscal_invoice" | "look_up_fiscal_invoice" | "deliver_webhook";
 
+export type SimulatorInfobipOperation = "send_sms" | "send_viber" | "deliver_webhook";
+
 export type SimulatorInstagramOperation = "send_instagram" | "deliver_webhook";
+
+export type SimulatorWhatsAppOperation = "send_whats_app" | "deliver_webhook";
+
+export type SimulatorPushOperation = "send_push" | "deliver_webhook";
+
+export type SimulatorCerebrasOperation = "chat_completions" | "deliver_webhook";
+
+export type SimulatorDnsOperation = "deliver_webhook";
+
+export type SimulatorOperation =
+  | SimulatorStripeOperation
+  | SimulatorMonriOperation
+  | SimulatorResendOperation
+  | SimulatorTwilioOperation
+  | SimulatorElevenLabsOperation
+  | SimulatorAnthropicOperation
+  | SimulatorOpenAiOperation
+  | SimulatorCroatiaCisOperation
+  | SimulatorOfsCloudOperation
+  | SimulatorInfobipOperation
+  | SimulatorInstagramOperation
+  | SimulatorWhatsAppOperation
+  | SimulatorPushOperation
+  | SimulatorCerebrasOperation
+  | SimulatorDnsOperation
+  | "create_webhook"
+  | "create_domain"
+  | "verify_domain"
+  | "delete_domain"
+  | "create_agent"
+  | "create_post_call_webhook";
 
 export type SimulatorPlannedOperation =
   | { provider: "stripe"; operation: SimulatorStripeOperation }
   | { provider: "monri"; operation: SimulatorMonriOperation }
   | { provider: "resend"; operation: SimulatorResendOperation }
   | { provider: "twilio"; operation: SimulatorTwilioOperation }
+  | { provider: "infobip"; operation: SimulatorInfobipOperation }
   | { provider: "eleven_labs"; operation: SimulatorElevenLabsOperation }
   | { provider: "croatia_cis"; operation: SimulatorCroatiaCisOperation }
   | { provider: "ofs_cloud"; operation: SimulatorOfsCloudOperation }
   | { provider: "anthropic"; operation: SimulatorAnthropicOperation }
   | { provider: "open_ai"; operation: SimulatorOpenAiOperation }
-  | { provider: "cerebras"; operation: "chat_completions" | "deliver_webhook" }
+  | { provider: "cerebras"; operation: SimulatorCerebrasOperation }
   | { provider: "instagram"; operation: SimulatorInstagramOperation }
-  | { provider: "whats_app"; operation: "deliver_webhook" }
-  | { provider: "dns"; operation: "deliver_webhook" }
-  | { provider: "push"; operation: "deliver_webhook" };
+  | { provider: "whats_app"; operation: SimulatorWhatsAppOperation }
+  | { provider: "dns"; operation: SimulatorDnsOperation }
+  | { provider: "push"; operation: SimulatorPushOperation };
 
 export type SimulatorProvider = SimulatorPlannedOperation["provider"];
 
 export type SimulatorPlannedMatching =
   | { type: "any" }
   | { type: "to"; address: string }
-  | { type: "payment"; payment_id: string };
+  | { type: "payment"; payment_id: string }
+  | { type: "idempotency_key"; key: string }
+  | { type: "email"; id: string }
+  | { type: "domain"; name: string }
+  | { type: "suppression_id"; id: string }
+  | { type: "webhook_endpoint"; endpoint: string };
 
 export type SimulatorPlannedResult =
   | { type: "refused"; message: string }
+  | { type: "auth_refused"; message: string }
   | { type: "rate_limited"; retry_after_seconds: number }
   | { type: "unavailable" }
   | { type: "lost_response" }
@@ -114,12 +163,14 @@ export type SimulatorPlannedResult =
   | { type: "temporary_error" }
   | { type: "not_a_user" };
 
-export type SimulatorPlannedOutcome = SimulatorPlannedOperation & {
+export interface SimulatorPlannedOutcome {
   id: string;
+  provider: SimulatorProvider;
+  operation: SimulatorOperation;
   matching: SimulatorPlannedMatching;
   outcome: SimulatorPlannedResult;
   created_at: EpochMilliseconds;
-};
+}
 
 export interface SimulatorPaymentControlParams {
   space_id: string;
@@ -175,7 +226,7 @@ export interface SimulatedCall {
 export interface StartSimulatedCallParams {
   space_id: string;
   to: string;
-  from: string | null;
+  from?: string | null;
 }
 
 export interface GetSimulatedCallParams {
@@ -187,7 +238,7 @@ export interface SetSimulatedCallStatusParams {
   space_id: string;
   call_sid: string;
   status: SimulatedCallStatus;
-  duration_seconds: number | null;
+  duration_seconds?: number | null;
 }
 
 export interface SimulatedCallConversation {

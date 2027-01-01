@@ -1,4 +1,5 @@
-import type { TaxLine } from "./order";
+import type { OrderDiscount, TaxLine } from "./order";
+import type { PaymentRefundReceiptInput, RefundReason } from "./payment";
 import type { EpochMilliseconds } from "./time";
 import type { Currency, SortDirection, UnitSpan } from "./common";
 
@@ -6,7 +7,7 @@ export type OrderCreditSource =
   | { type: "cancellation" }
   | { type: "return"; return_id: string; received_version?: EpochMilliseconds }
   | { type: "space"; reason?: string }
-  | { type: "booking_supplement_removed"; order_line_id: string }
+  | { type: "booking_addon_removed" }
   | { type: "platform" };
 
 export type CreditTarget =
@@ -20,7 +21,7 @@ export type CreditBasis = { type: "automatic" } | { type: "remaining" } | { type
 
 export type OrderCreditAmount =
   | { type: "remaining" }
-  | { type: "part"; subtotal_reduction: number };
+  | { type: "part"; unit_reduction: number };
 
 export interface OrderCreditLeft {
   target: CreditTarget;
@@ -48,12 +49,6 @@ export interface OrderCreditRequestTarget {
   amount: OrderCreditAmount;
 }
 
-export interface DiscountReversal {
-  promotion_id: string;
-  charged_amount: number;
-  amount: number;
-}
-
 export interface TaxReversal {
   charge: TaxLine;
   amount: number;
@@ -61,7 +56,8 @@ export interface TaxReversal {
 
 export interface CreditMoney {
   subtotal: number;
-  discount_reversals: DiscountReversal[];
+  discount_reversals: OrderDiscount[];
+  desk_discount_reversal: number;
   tax_reversals: TaxReversal[];
 }
 
@@ -72,14 +68,36 @@ export interface OrderCreditLine {
   order_credit_id: string;
   position: number;
   target: CreditTarget;
-  money: CreditMoney;
+  unit_money: CreditMoney;
   basis: CreditBasis;
-  created_at: EpochMilliseconds;
 }
 
 export type OrderCreditStatus =
   | { type: "active"; credit_note_held: boolean }
   | { type: "voided"; reason?: string; voided_at: EpochMilliseconds };
+
+export type OrderCreditSummarySource =
+  | { type: "cancellation" }
+  | { type: "return"; return_id: string }
+  | { type: "space" }
+  | { type: "booking_addon_removed"; order_line_id: string }
+  | { type: "platform" };
+
+export type OrderCreditSummaryStatus =
+  | { type: "active" }
+  | { type: "voided"; voided_at: EpochMilliseconds };
+
+export interface OrderCreditSummary {
+  id: string;
+  space_id: string;
+  order_id: string;
+  source: OrderCreditSummarySource;
+  status: OrderCreditSummaryStatus;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+  currency: Currency;
+  total: number;
+}
 
 export interface OrderCredit {
   id: string;
@@ -103,6 +121,23 @@ export interface CreateOrderCreditParams {
   fiscal_device_id: string | null;
   cashier_name?: string | null;
   cashier_tax_id?: string | null;
+  end_subscriptions?: boolean | null;
+}
+
+export interface RefundOrderParams {
+  space_id: string;
+  order_id: string;
+  credit_id: string;
+  targets: OrderCreditRequestTarget[];
+  reason: string;
+  fiscal_device_id: string | null;
+  cashier_name?: string | null;
+  cashier_tax_id?: string | null;
+  end_subscriptions?: boolean | null;
+  refund_id: string;
+  refund_reason: RefundReason;
+  notify_party: boolean;
+  recorded_receipt?: PaymentRefundReceiptInput | null;
 }
 
 export interface GetOrderCreditParams {

@@ -26,7 +26,7 @@ const subscriptionLineId = ids.otherLine;
 const subscriptionLine = {
   id: subscriptionLineId, price_id: ids.price, record_ids: [],
   type: {
-    type: "subscription", access_plan_id: ids.plan, target: { type: "self_subject" },
+    type: "subscription", access_plan_id: ids.plan, target: { type: "self_party" },
     quantity: 1, minimum: { type: "negotiated", amount: 12000 }, choices: [], start: { type: "on_acceptance" }, deliveries: [],
   },
 };
@@ -71,12 +71,12 @@ test("the exact source Cart Order read preserves the authoritative nullable resp
 
 test("Admin Cart commands send exactly the caller's ids, buyer, channel and market without inventing defaults", async (context) => {
   const calls = recordFetch(context, (call) => call.method === "POST" && call.path.endsWith("/carts")
-    ? { type: "created", cart: cartRecord({ buyer: companyBuyer }), recovery_token: "cart-recovery-token" }
+    ? { type: "created", cart: cartRecord({ party: companyBuyer }), recovery_token: "cart-recovery-token" }
     : call.method === "GET" ? { items: [], cursor: null } : cartRecord());
   const create = {
     id: ids.cart,
     identity_id: ids.user,
-    buyer: companyBuyer,
+    party: companyBuyer,
     sales_channel_id: ids.channel,
     market_id: ids.market,
   };
@@ -86,7 +86,7 @@ test("Admin Cart commands send exactly the caller's ids, buyer, channel and mark
   assert.equal(calls[0].path, `/v1/spaces/${SPACE_ID}/carts`);
   await admin().commerce.cart.create({ space_id: SPACE_ID, ...create, market_id: ids.otherSpace });
   assert.equal(calls[1].body.market_id, ids.otherSpace);
-  const patch = { expected_updated_at: 5, billing_address: null, buyer: { type: "identity" } };
+  const patch = { expected_updated_at: 5, billing_address: null, party: { type: "identity" } };
   await admin().commerce.cart.update({ space_id: SPACE_ID, id: "cart/one", ...patch });
   assert.deepEqual(calls[2].body, patch);
   assert.equal(calls[2].method, "PUT");
@@ -126,11 +126,20 @@ test("a cart line of any type is added through one route and removed by its cart
   const client = storefront();
   for (const [index, line] of lines.entries()) await client.commerce.cart.addLine({ ...scope, expected_updated_at: index, line });
   await client.commerce.cart.removeLine({ ...scope, expected_updated_at: 3, cart_line_id: ids.line });
-  const sent = [
+  const sentAdmin = [
     ...lines.map((line, index) => ["POST", `${clientBase}/carts/${ids.cart}/lines`, { expected_updated_at: index, line }]),
     ["POST", `${clientBase}/carts/${ids.cart}/lines/remove`, { expected_updated_at: 3, cart_line_id: ids.line }],
   ];
-  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [...sent, ...sent]);
+  const normalizedBooking = {
+    ...booking,
+    record_ids: [],
+    type: { ...booking.type, picks: [], pass_session: { type: "none" }, allow_overbook: false },
+  };
+  const sentStorefront = [
+    ...[product, normalizedBooking, subscriptionLine].map((line, index) => ["POST", `${clientBase}/carts/${ids.cart}/lines`, { expected_updated_at: index, line }]),
+    ["POST", `${clientBase}/carts/${ids.cart}/lines/remove`, { expected_updated_at: 3, cart_line_id: ids.line }],
+  ];
+  assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [...sentAdmin, ...sentStorefront]);
 });
 
 test("Admin carts are created for an identity, a company, a company location or a location choice exactly as given", async (context) => {
@@ -140,12 +149,12 @@ test("Admin carts are created for an identity, a company, a company location or 
     { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "number", number: "PO-7" } },
     { type: "company_location_selection", company_id: ids.company, purchase_order: { type: "none" } },
   ];
-  const calls = recordFetch(context, (call) => ({ type: "created", cart: cartRecord({ buyer: call.body.buyer }), recovery_token: "cart-recovery-token" }));
-  for (const buyer of buyers) {
-    const created = await admin().commerce.cart.create({ space_id: SPACE_ID, id: ids.cart, identity_id: ids.user, buyer, sales_channel_id: ids.channel, market_id: ids.market });
-    assert.deepEqual(created.cart.buyer, buyer);
+  const calls = recordFetch(context, (call) => ({ type: "created", cart: cartRecord({ party: call.body.party }), recovery_token: "cart-recovery-token" }));
+  for (const party of buyers) {
+    const created = await admin().commerce.cart.create({ space_id: SPACE_ID, id: ids.cart, identity_id: ids.user, party, sales_channel_id: ids.channel, market_id: ids.market });
+    assert.deepEqual(created.cart.party, party);
   }
-  assert.deepEqual(calls.map((call) => call.body.buyer), buyers);
+  assert.deepEqual(calls.map((call) => call.body.party), buyers);
   assert.ok(calls.every((call) => call.body.sales_channel_id === ids.channel && call.path === `/v1/spaces/${SPACE_ID}/carts`));
 });
 
@@ -153,14 +162,14 @@ test("a client location-choice cart is created for the company and then picks on
   const choice = { type: "company_location_selection", company_id: ids.company, purchase_order: { type: "none" } };
   const picked = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "number", number: "PO-9" } };
   const calls = recordFetch(context, (call) => call.method === "POST"
-    ? { type: "created", cart: cartRecord({ buyer: choice }), recovery_token: "cart-recovery-token" }
-    : cartRecord({ buyer: picked, updated_at: 1_700_000_000_002 }));
+    ? { type: "created", cart: cartRecord({ party: choice }), recovery_token: "cart-recovery-token" }
+    : cartRecord({ party: picked, updated_at: 1_700_000_000_002 }));
   const client = storefront();
-  await client.commerce.cart.create({ space_id: SPACE_ID, sales_channel_id: ids.channel, id: ids.cart, buyer: choice, market_id: ids.market });
-  assert.deepEqual((await client.commerce.cart.update({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 1_700_000_000_001, buyer: picked })).buyer, picked);
+  await client.commerce.cart.create({ space_id: SPACE_ID, sales_channel_id: ids.channel, id: ids.cart, party: choice, market_id: ids.market });
+  assert.deepEqual((await client.commerce.cart.update({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 1_700_000_000_001, party: picked })).party, picked);
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `${clientBase}/carts`, { sales_channel_id: ids.channel, market_id: ids.market }, { id: ids.cart, buyer: choice, market_id: ids.market }],
-    ["PUT", `${clientBase}/carts/${ids.cart}`, { sales_channel_id: ids.channel, market_id: ids.market }, { expected_updated_at: 1_700_000_000_001, buyer: picked }],
+    ["POST", `${clientBase}/carts`, { sales_channel_id: ids.channel, market_id: ids.market }, { id: ids.cart, party: choice, market_id: ids.market, place_of_sale: { type: "none" } }],
+    ["PUT", `${clientBase}/carts/${ids.cart}`, { sales_channel_id: ids.channel, market_id: ids.market }, { expected_updated_at: 1_700_000_000_001, party: picked }],
   ]);
   assert.equal(calls[1].headers.get("x-arky-cart-token"), "cart-recovery-token");
   for (const call of calls) assert.equal(call.headers.has("x-arky-sales-channel-id"), false);
@@ -178,7 +187,7 @@ test("Admin quotes carry only the language the caller names; the client has no c
     language: "bs",
     contact_email: "receipt@example.test",
     identity_id: ids.user,
-    buyer: { type: "identity" },
+    party: { type: "identity" },
     sales_channel_id: ids.channel,
     market_id: ids.market,
     lines: [subscriptionLine],
@@ -246,7 +255,7 @@ test("direct client quotes keep the cart's sales channel with its market", async
   const client = storefront({ sessionStorage: signedInStorage() });
   const scope = { sales_channel_id: ids.channel, market_id: ids.market };
   const target = { space_id: SPACE_ID, id: ids.cart };
-  await client.commerce.cart.create({ ...target, ...scope, buyer: { type: "identity" } });
+  await client.commerce.cart.create({ ...target, ...scope, party: { type: "identity" } });
   await client.commerce.cart.quote({ ...target, language: "bs" });
   await client.commerce.cart.quoteFutureDeliveries({ ...target, language: "bs", subscriptions: [] });
   assert.equal(calls.length, 3);
@@ -295,11 +304,11 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
     { type: "resource", rule_id: doctorRuleId, booking_resource_id: ids.user },
     { type: "offering", rule_id: massageRuleId, booking_offering_id: ids.otherLine, resources: [{ rule_id: massageTherapistRuleId, booking_resource_id: ids.otherUser }] },
   ];
-  const session = { type: "from_grant", grant_id: ids.accessGrant, grant_item_id: ids.access };
+  const passSession = { type: "from_grant", grant_id: ids.accessGrant, grant_item_id: ids.access };
   await client.commerce.cart.update({
     id: ids.cart, expected_updated_at: 3, identity_id: "spoof", space_id: SPACE_ID, origin: { type: "space" },
     sales_channel_id: ids.channel,
-    buyer: { type: "identity" },
+    party: { type: "identity" },
     lines: [
       { id: ids.line, price_id: ids.price, amount: 0, price_override: override, space_id: "spoof", type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 2, price_override: override } },
       { id: ids.otherLine, price_id: ids.otherPrice, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 1 } },
@@ -308,7 +317,7 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
         type: {
           type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000, timezone: "spoof" }, guests: 1,
           picks: [{ ...picks[0], units: 4 }, { ...picks[1], amount: 0, resources: [{ ...picks[1].resources[0], units: 4 }] }],
-          session: { ...session, unlimited: true }, price_override: override,
+          pass_session: { ...passSession, unlimited: true }, price_override: override,
         },
       },
       { ...savedSubscriptionLine, id: ids.submission, price_override: override, type: { ...savedSubscriptionLine.type, price_override: override } },
@@ -316,11 +325,11 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
   });
   assert.deepEqual(calls[0].body, {
     expected_updated_at: 3,
-    buyer: { type: "identity" },
+    party: { type: "identity" },
     lines: [
-      { id: ids.line, price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 2 } },
+      { id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", variant_id: ids.variant, quantity: 2 } },
       { id: ids.otherLine, price_id: ids.otherPrice, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 1 } },
-      { id: ids.credit, price_id: ids.otherPrice, record_ids: [], type: { type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 1, picks, session } },
+      { id: ids.credit, price_id: ids.otherPrice, record_ids: [], type: { type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 1, picks, pass_session: passSession, allow_overbook: false } },
       { ...subscriptionLine, id: ids.submission },
     ],
   });
@@ -387,7 +396,7 @@ test("initialize quotes and checks out a subscription-only cart through the revi
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
-  const cart = store.commerce.cart({ buyer: { type: "identity" } });
+  const cart = store.commerce.cart({ party: { type: "identity" } });
   await cart.create({ id: ids.cart });
   assert.equal(cart.item_count.get(), 1);
   assert.deepEqual(cart.subscription_lines.get(), [savedSubscriptionLine]);
@@ -409,6 +418,8 @@ test("initialize quotes and checks out a subscription-only cart through the revi
     expected_updated_at: current.updated_at,
     presentation_digest: quoteRecord().presentation_digest,
     contact_email: null,
+    contact_name: { type: "none" },
+    purchase_order: { type: "none" },
     payment,
   });
   assert.equal(accept.query.language, "bs");
@@ -454,7 +465,7 @@ test("initialize saves future deliveries into the loaded cart and drops its stal
     return updated;
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
-  const cart = store.commerce.cart({ buyer: { type: "identity" } });
+  const cart = store.commerce.cart({ party: { type: "identity" } });
   await cart.create({ id: ids.cart });
   await cart.quote();
   assert.notEqual(cart.quote_result.get(), null);
@@ -476,7 +487,7 @@ test("initialize refuses a late quote after the language changed and a late deli
     return pending;
   });
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "bs", market: "bih", sessionStorage: visitorStorage() });
-  const cart = store.commerce.cart({ buyer: { type: "identity" } });
+  const cart = store.commerce.cart({ party: { type: "identity" } });
   await cart.create({ id: ids.cart });
   const quote = cart.quote();
   await entered;
@@ -511,7 +522,7 @@ test("Order capability is sent only with the named Order request and never eleva
   const client = storefront();
   await client.commerce.order.get({ space_id: SPACE_ID, id: ids.order }, { order_token: token });
   await client.commerce.order.find({ space_id: SPACE_ID, index: "orders" }, { order_token: token });
-  await client.space.listing({ space_id: SPACE_ID }, { order_token: token });
+  await client.space.getListing({ space_id: SPACE_ID }, { order_token: token });
   assert.equal(calls[0].headers.get("x-arky-order-token"), token);
   assert.equal(calls[1].headers.has("x-arky-order-token"), false);
   assert.equal(calls[2].headers.has("x-arky-order-token"), false);
@@ -547,10 +558,10 @@ test("an admin cart, its change and a purchase quote name their place of sale as
   const place = { type: "location", location_id: "9b3e1d57-2c84-4a06-8f1e-6d2a7c0b3e95" };
   const calls = recordFetch(context, (call) => (call.path.endsWith("/orders/quote") ? quoteRecord({ place_of_sale: place }) : { type: "created", cart: cartRecord({ place_of_sale: place }), recovery_token: "token" }));
   const api = admin().commerce.cart;
-  const cart = { space_id: SPACE_ID, id: ids.cart, identity_id: ids.user, buyer: { type: "identity" }, sales_channel_id: ids.channel, market_id: ids.market };
+  const cart = { space_id: SPACE_ID, id: ids.cart, identity_id: ids.user, party: { type: "identity" }, sales_channel_id: ids.channel, market_id: ids.market };
   await api.create({ ...cart, place_of_sale: place });
   await api.update({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 1_700_000_000_001, place_of_sale: { type: "none" } });
-  const purchase = { space_id: SPACE_ID, identity_id: ids.user, buyer: { type: "identity" }, sales_channel_id: ids.channel, market_id: ids.market, place_of_sale: place, lines: [], deliveries: [], billing_address: null, promotion_codes: [], language: "en" };
+  const purchase = { space_id: SPACE_ID, identity_id: ids.user, party: { type: "identity" }, sales_channel_id: ids.channel, market_id: ids.market, place_of_sale: place, lines: [], deliveries: [], billing_address: null, promotion_codes: [], language: "en" };
   assert.deepEqual((await api.quotePurchase(purchase)).place_of_sale, place);
   const { space_id: _cartSpace, ...cartBody } = cart;
   const { space_id: _purchaseSpace, ...purchaseBody } = purchase;
@@ -572,7 +583,7 @@ test("authenticated staff sessions calling cart.create, allow_overbook/amend upd
     space_id: SPACE_ID,
     id: ids.cart,
     identity_id: ids.user,
-    buyer: { type: "identity" },
+    party: { type: "identity" },
     sales_channel_id: ids.channel,
     market_id: ids.market,
     lines: [
@@ -655,7 +666,7 @@ test("authenticated staff sessions calling cart.get, cart.update with sales_chan
     expected_updated_at: 2,
     sales_channel_id: ids.channel,
     market_id: ids.market,
-    buyer: { type: "identity" },
+    party: { type: "identity" },
   });
   await staff.commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "bs" });
   assert.deepEqual(

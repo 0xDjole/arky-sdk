@@ -133,12 +133,12 @@ export type PlaceOfSale =
   | { type: "none" }
   | { type: "location"; location_id: string };
 
-export type CommerceParty =
+export type Party =
   | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string }
   | { type: "company_location"; company_location_id: string };
 
-export type CommercePartyQuery =
+export type PartyQuery =
   | { identity_id?: string; company_id?: never; company_location_id?: never }
   | { identity_id?: never; company_id?: string; company_location_id?: never }
   | { identity_id?: never; company_id?: never; company_location_id?: string };
@@ -154,6 +154,8 @@ export type Acting = { type: "self_only" } | { type: "delegate"; delegate_identi
 export type ContactName = { type: "none" } | { type: "name"; first_name: string; last_name: string };
 
 export type OptionalText = { type: "none" } | { type: "text"; text: string };
+
+export type OptionalLanguage = { type: "none" } | { type: "language"; language: string };
 
 export type OptionalLocalizedText = { type: "none" } | { type: "text"; text: LocalizedText };
 
@@ -175,15 +177,14 @@ export type DataResidency = "any" | "eu_only";
 
 export type RetentionPolicy = { type: "forever" } | { type: "delete_after"; days: Days };
 
-export interface SpaceRetention {
-  audit_logs: RetentionPolicy;
-  actions: RetentionPolicy;
-  call_transcripts: RetentionPolicy;
-  messages: RetentionPolicy;
-  automation_runs: RetentionPolicy;
-  abandoned_carts: RetentionPolicy;
-  conversations: RetentionPolicy;
-}
+export type SpaceRetention =
+  | { type: "audit_logs"; policy: RetentionPolicy }
+  | { type: "actions"; policy: RetentionPolicy }
+  | { type: "call_transcripts"; policy: RetentionPolicy }
+  | { type: "messages"; policy: RetentionPolicy }
+  | { type: "automation_runs"; policy: RetentionPolicy }
+  | { type: "abandoned_carts"; policy: RetentionPolicy }
+  | { type: "conversations"; policy: RetentionPolicy };
 
 export type DeliveryDestination =
   | { type: "delivery"; address: PostalAddress }
@@ -212,3 +213,30 @@ export type ProviderEffectError =
   | { type: "provider_rejected"; message: string; answer: ProviderAnswer; at: EpochMilliseconds }
   | { type: "provider_call_not_started"; message: string; at: EpochMilliseconds }
   | { type: "unknown_outcome"; message: string; answer: ProviderAnswer; at: EpochMilliseconds };
+
+export type Barcode =
+  | { type: "piece"; code: string }
+  | { type: "pack"; code: string; pieces: number };
+
+export type BackorderLimit =
+  | { type: "quantity"; max_quantity: number }
+  | { type: "until"; until: EpochMilliseconds };
+
+export type WithoutStock =
+  | { type: "not_sold" }
+  | { type: "sold" }
+  | { type: "limited"; limits: BackorderLimit[] };
+
+export type DoorSwing =
+  | { type: "left_inward" }
+  | { type: "right_inward" }
+  | { type: "left_outward" }
+  | { type: "right_outward" };
+
+export type TestDeliveryRecipient =
+  | { type: "email"; email: string }
+  | { type: "phone"; number: string };
+
+export type TestStoreDelivery =
+  | { type: "simulated_only" }
+  | { type: "live_to_recipients"; recipients: TestDeliveryRecipient[] };

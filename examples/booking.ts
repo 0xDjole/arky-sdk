@@ -1,17 +1,17 @@
 import { formatPrice } from "arky-sdk";
-import { arky, buyer } from "./setup.js";
+import { store, party } from "./setup.js";
 
-const { items } = await arky.commerce.catalog.find({
+const { items } = await store.commerce.catalog.find({
   index: "storefront-eu",
   types: ["booking_service"],
   limit: 20,
 });
 console.log(items.map((item) => (item.item.type === "booking_service" ? item.item.booking_service_id : item.id)));
 
-const calendar = arky.commerce.bookingCalendar({ buyer });
+const calendar = store.commerce.bookingCalendar({ party });
 calendar.state.subscribe((state) => console.log(state.loading, state.days.length, state.slots.length));
 
-const { items: branches } = await arky.space.location.find({
+const { items: branches } = await store.space.location.find({
   index: "locations",
   limit: 20,
 });
@@ -30,10 +30,10 @@ if (service?.item.type === "booking_service" && branch) {
   if (slot) {
     calendar.selectSlot({ slot });
     console.log(slot.date_text, slot.time_text, slot.is_multi_day, slot.spots, formatPrice(slot.price, "en"));
-    console.log(slot.supplements.map((supplement) => [supplement.service_key, supplement.amount]));
+    console.log(slot.addons.map((addon) => [addon.service_key, addon.amount]));
     await calendar.addToCart({ slot });
   }
 }
 
-const checkout = arky.commerce.checkoutFlow({ buyer });
-console.log(checkout.cart === arky.commerce.cart({ buyer }), checkout.cart.booking_lines.get().length);
+const checkout = store.commerce.checkoutFlow({ party });
+console.log(checkout.cart === store.commerce.cart({ party }), checkout.cart.booking_lines.get().length);

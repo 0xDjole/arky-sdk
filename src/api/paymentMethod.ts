@@ -2,25 +2,25 @@ import type { ApiConfig } from "../services/clientTypes";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
 import type {
-  CancelPaymentMethodSetupParams,
-  FindPaymentMethodsParams,
-  GetPaymentMethodParams,
-  PaymentMethod,
-  PaymentMethodSetupStart,
-  RequestPaymentMethodSetupParams,
-  RevokePaymentMethodParams,
+  CancelSavedCardSetupParams,
+  FindSavedCardsParams,
+  GetSavedCardParams,
+  RequestSavedCardSetupParams,
+  RevokeSavedCardParams,
+  SavedCard,
+  SavedCardSetupStart,
 } from "../types/payment";
 import { requireId } from "../utils/ids";
 import { spacePath, spaceRecordPath } from "./paths";
 
-const collection = "payment-methods";
+const collection = "saved-cards";
 
-export const createPaymentMethodApi = (apiConfig: ApiConfig) => {
-  const methodPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
+export const createSavedCardApi = (apiConfig: ApiConfig) => {
+  const cardPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
 
   return {
-    find(params: FindPaymentMethodsParams, options?: RequestOptions): Promise<PaginatedResponse<PaymentMethod>> {
-      return apiConfig.httpClient.get<PaginatedResponse<PaymentMethod>>(spacePath(params.space_id, collection), {
+    find(params: FindSavedCardsParams, options?: RequestOptions): Promise<PaginatedResponse<SavedCard>> {
+      return apiConfig.httpClient.get<PaginatedResponse<SavedCard>>(spacePath(params.space_id, collection), {
         ...options,
         params: {
           identity_id: params.identity_id,
@@ -33,13 +33,13 @@ export const createPaymentMethodApi = (apiConfig: ApiConfig) => {
       });
     },
 
-    get(params: GetPaymentMethodParams, options?: RequestOptions): Promise<PaymentMethod> {
-      return apiConfig.httpClient.get<PaymentMethod>(methodPath(params.space_id, params.id), options);
+    get(params: GetSavedCardParams, options?: RequestOptions): Promise<SavedCard> {
+      return apiConfig.httpClient.get<SavedCard>(cardPath(params.space_id, params.id), options);
     },
 
-    requestSetup(params: RequestPaymentMethodSetupParams, options?: RequestOptions): Promise<PaymentMethod> {
-      requireId(params.id, "payment method");
-      return apiConfig.httpClient.post<PaymentMethod>(
+    requestSetup(params: RequestSavedCardSetupParams, options?: RequestOptions): Promise<SavedCard> {
+      requireId(params.id, "saved card");
+      return apiConfig.httpClient.post<SavedCard>(
         spacePath(params.space_id, `${collection}/setup`),
         {
           id: params.id,
@@ -53,33 +53,33 @@ export const createPaymentMethodApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    startSetup(params: GetPaymentMethodParams, options?: RequestOptions): Promise<PaymentMethodSetupStart> {
-      return apiConfig.httpClient.post<PaymentMethodSetupStart>(
-        `${methodPath(params.space_id, params.id)}/setup/start`,
+    startSetup(params: GetSavedCardParams, options?: RequestOptions): Promise<SavedCardSetupStart> {
+      return apiConfig.httpClient.post<SavedCardSetupStart>(
+        `${cardPath(params.space_id, params.id)}/setup/start`,
         undefined,
         options,
       );
     },
 
-    completeSetup(params: GetPaymentMethodParams, options?: RequestOptions): Promise<PaymentMethod> {
-      return apiConfig.httpClient.post<PaymentMethod>(
-        `${methodPath(params.space_id, params.id)}/setup/complete`,
+    completeSetup(params: GetSavedCardParams, options?: RequestOptions): Promise<SavedCard> {
+      return apiConfig.httpClient.post<SavedCard>(
+        `${cardPath(params.space_id, params.id)}/setup/complete`,
         undefined,
         options,
       );
     },
 
-    cancelSetup(params: CancelPaymentMethodSetupParams, options?: RequestOptions): Promise<PaymentMethod> {
-      return apiConfig.httpClient.post<PaymentMethod>(
-        `${methodPath(params.space_id, params.id)}/setup/cancel`,
+    cancelSetup(params: CancelSavedCardSetupParams, options?: RequestOptions): Promise<SavedCard> {
+      return apiConfig.httpClient.post<SavedCard>(
+        `${cardPath(params.space_id, params.id)}/setup/cancel`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    revoke(params: RevokePaymentMethodParams, options?: RequestOptions): Promise<PaymentMethod> {
-      return apiConfig.httpClient.post<PaymentMethod>(
-        `${methodPath(params.space_id, params.id)}/revoke`,
+    revoke(params: RevokeSavedCardParams, options?: RequestOptions): Promise<SavedCard> {
+      return apiConfig.httpClient.post<SavedCard>(
+        `${cardPath(params.space_id, params.id)}/revoke`,
         { expected_updated_at: params.expected_updated_at },
         options,
       );

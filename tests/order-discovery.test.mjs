@@ -69,10 +69,10 @@ test("staff query Orders and order booking lines and read invoices of several Or
   await invoices.find({ space_id: SPACE_ID, document_at_from: 1_700_000_000_000, document_at_to: 1_700_086_400_000, limit: 20 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${SPACE_ID}/orders/query`, {}, { index: "orders", statuses: ["confirmed"], product_ids: [ids.product] }],
-    ["POST", `/v1/spaces/${SPACE_ID}/orders/booking-items/query`, {}, { index: "order_booking_lines", location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 }],
-    ["GET", `/v1/spaces/${SPACE_ID}/order-invoices`, { order_ids: JSON.stringify([ids.order, otherOrder]) }, null],
-    ["GET", `/v1/spaces/${SPACE_ID}/order-invoices`, { number: "2026-00042" }, null],
-    ["GET", `/v1/spaces/${SPACE_ID}/order-invoices`, { document_at_from: "1700000000000", document_at_to: "1700086400000", limit: "20" }, null],
+    ["POST", `/v1/spaces/${SPACE_ID}/orders/booking-lines/query`, {}, { index: "order_booking_lines", location_id: branch, not_invoiced: true, statuses: ["attended"], limit: 50 }],
+    ["GET", `/v1/spaces/${SPACE_ID}/order-invoices/by-filter`, { order_ids: JSON.stringify([ids.order, otherOrder]) }, null],
+    ["GET", `/v1/spaces/${SPACE_ID}/order-invoices/by-filter`, { number: "2026-00042" }, null],
+    ["GET", `/v1/spaces/${SPACE_ID}/order-invoices/by-filter`, { document_at_from: "1700000000000", document_at_to: "1700086400000", limit: "20" }, null],
   ]);
   for (const removed of ["findBookingLines", "invoice"]) assert.equal(removed in admin, false, removed);
 });
@@ -87,7 +87,7 @@ test("staff read a booking line's reminder outcomes and the products an Order's 
   const token = factoryOrderToken;
   assert.deepEqual(await shop.commerce.order.findProducts({ space_id: SPACE_ID, order_id: ids.order, ids: [ids.product] }, { order_token: token }), products);
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
-    ["GET", `/v1/spaces/${SPACE_ID}/orders/${ids.order}/booking-items/${ids.line}/reminders`, {}],
+    ["GET", `/v1/spaces/${SPACE_ID}/orders/${ids.order}/booking-lines/${ids.line}/reminders`, {}],
     ["GET", `/v1/spaces/${SPACE_ID}/orders/${ids.order}/products`, { ids: JSON.stringify([ids.product, ids.variant]) }],
     ["GET", `/v1/spaces/${SPACE_ID}/orders/${ids.order}/products`, { ids: JSON.stringify([ids.product]) }],
   ]);

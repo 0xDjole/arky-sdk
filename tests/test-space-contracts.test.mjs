@@ -46,7 +46,7 @@ test("simulated Stripe and Monri logins connect with a keyless call, and their c
   const stripeOption = { id: optionId, space_id: spaceId, key: "card", status: "active", type: { type: "stripe", provider_id: providerId, provider_status: "active", provider_updated_at: 2, account_id: "acct_arky", environment: "test", publishable_key: "pk_test_arky_space", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: { type: "none" } }, saved_card_terms: terms }, created_at: 1, updated_at: 2 };
   const monriOption = { ...stripeOption, type: { type: "monri", provider_id: providerId, provider_status: "active", provider_updated_at: 2, environment: "test", saved_card_terms: terms } };
   const calls = recordFetch(context, (call) => call.path.includes("/space-providers/")
-    ? (call.path.endsWith("/simulated-stripe") ? stripeLogin : monriLogin)
+    ? (call.path.endsWith("/stripe") ? stripeLogin : monriLogin)
     : (call.path.endsWith("/stripe") ? stripeOption : monriOption));
   const providers = admin().space.provider;
   const options = admin().space.paymentOption;
@@ -57,8 +57,8 @@ test("simulated Stripe and Monri logins connect with a keyless call, and their c
   assert.deepEqual(await options.createStripe(params), stripeOption);
   assert.deepEqual(await options.createMonri(params), monriOption);
   assert.deepEqual(requests(calls), [
-    ["POST", `/v1/spaces/${spaceId}/space-providers/simulated-stripe`, {}, { id: providerId }],
-    ["POST", `/v1/spaces/${spaceId}/space-providers/simulated-monri`, {}, { id: providerId }],
+    ["POST", `/v1/spaces/${spaceId}/space-providers/stripe`, {}, { type: "simulated", id: providerId }],
+    ["POST", `/v1/spaces/${spaceId}/space-providers/monri`, {}, { type: "simulated", id: providerId }],
     ["POST", `/v1/spaces/${spaceId}/payment-options/stripe`, {}, { provider_id: providerId, ...body }],
     ["POST", `/v1/spaces/${spaceId}/payment-options/monri`, {}, { provider_id: providerId, ...body }],
   ]);
@@ -77,7 +77,7 @@ test("SimulatedResend connects with a keyless call that names the login and its 
   const params = { space_id: spaceId, id: providerId, domains: ["shop.example.test"] };
   assert.deepEqual(await api.connectSimulatedResend(params), connection);
   assert.deepEqual(requests(calls), [
-    ["POST", `/v1/spaces/${spaceId}/space-providers/simulated-resend`, {}, { id: providerId, domains: ["shop.example.test"] }],
+    ["POST", `/v1/spaces/${spaceId}/space-providers/resend`, {}, { type: "simulated", id: providerId, domains: ["shop.example.test"] }],
   ]);
   await assert.rejects(async () => api.connectSimulatedResend({ ...params, id: "resend" }), TypeError);
   await assert.rejects(async () => api.connectSimulatedResend({ ...params, space_id: "shop" }), TypeError);

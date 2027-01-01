@@ -369,7 +369,7 @@ interface MutationInput {
   request?: RequestOptions;
 }
 
-interface ClientContext {
+interface StorefrontContext {
   client: object;
   queryClient: QueryClient;
   locale(): string;
@@ -404,7 +404,7 @@ function readBoundSpaceId(client: object): string | undefined {
 const scopeIds = new WeakMap<AbortSignal, string>();
 let nextScopeId = 0;
 
-function clientContext(client: object, queryClient: QueryClient): ClientContext {
+function clientContext(client: object, queryClient: QueryClient): StorefrontContext {
   const current: unknown = Reflect.get(client, Symbol.for("arky.requestLifetime"));
   const lifetime = (boundOnly = false): AbortSignal | undefined => typeof current === "function" ? current(boundOnly) : undefined;
   const tracked = new WeakMap<AbortSignal, WeakSet<QueryKey>>();
@@ -458,7 +458,7 @@ function methodType(dotted: string, name: string): ArkyMethodType {
   return declared ?? (name.startsWith("get") || name.startsWith("find") ? "read" : "write");
 }
 
-function keyRequest(request: RequestOptions | undefined, context: ClientContext): ArkyKeyRequest | null {
+function keyRequest(request: RequestOptions | undefined, context: StorefrontContext): ArkyKeyRequest | null {
   const keyed: ArkyKeyRequest = {};
   const scope = context.scope();
   if (scope) keyed.scope = scope;
@@ -580,7 +580,7 @@ export function useLive(
   useLiveEffect(client, queryClient, spaceId, topics, queryKeys, enabled);
 }
 
-function readHooks(send: Send, path: readonly string[], name: string, dotted: string, context: ClientContext): object {
+function readHooks(send: Send, path: readonly string[], name: string, dotted: string, context: StorefrontContext): object {
   const key = (params?: unknown, request?: RequestOptions): QueryKey => {
     const keyed = keyRequest(request, context);
     return context.track(keyed ? ["arky", ...path, name, params, keyed] : ["arky", ...path, name, params]);
@@ -697,7 +697,7 @@ function methodHooks(
   path: readonly string[],
   name: string,
   queryClient: QueryClient,
-  context: ClientContext,
+  context: StorefrontContext,
 ): object {
   const dotted = [...path, name].join(".");
   const send: Send = methodsWithoutParams.has(dotted)
@@ -745,7 +745,7 @@ function mirror(
   group: object,
   path: readonly string[],
   queryClient: QueryClient,
-  context: ClientContext,
+  context: StorefrontContext,
   ancestors: Set<object> = new Set<object>(),
 ): Hooks {
   const hooks: Hooks = { key: (): QueryKey => ["arky", ...path] };

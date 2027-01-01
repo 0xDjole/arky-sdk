@@ -28,7 +28,7 @@ const productLine = {
   type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 },
 };
 
-const scope = { buyer: { type: "identity" } };
+const scope = { party: { type: "identity" } };
 
 function checkoutCart() {
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
@@ -79,10 +79,10 @@ test("initialize exposes the unified store facade without space switching or rem
     assert.equal(typeof facade.commerce.subscription.find, "function");
     for (const call of ["find", "findByOrder", "findByRental"]) assert.equal(typeof facade.commerce.return[call], "function", `return.${call}`);
     assert.equal(typeof facade.commerce.rental.find, "function");
-    assert.equal(typeof facade.commerce.library.findGrants, "function");
+    assert.equal(typeof facade.commerce.library.findFiles, "function");
     assert.equal(typeof facade.companies.find, "function");
     assert.equal(typeof facade.companies.location.find, "function");
-    assert.equal(typeof facade.companies.identityAccess.find, "function");
+    assert.equal(typeof facade.companies.grants.find, "function");
     assert.equal(typeof facade.support.inboxConversation.find, "function");
     assert.equal(typeof facade.support.inboxConversation.redeemInvite, "function");
     assert.equal(typeof facade.support.call.startWebrtc, "function");
@@ -106,7 +106,7 @@ test("initialize exposes the unified store facade without space switching or rem
     assert.equal(typeof facade.content.resolveFields, "function");
     assert.equal("identity" in facade, false);
     assert.equal("getProduct" in facade.commerce.catalog, false);
-    for (const call of ["createIdentity", "find", "get", "invite", "findInvites", "acceptInvite", "resendInvite", "delete"]) {
+    for (const call of ["createIdentity", "find", "findByIdentity", "invite", "findInvites", "acceptInvite", "resendInvite", "delete"]) {
       assert.equal(typeof facade.delegates[call], "function", call);
     }
     assert.equal("setStatus" in facade.delegates, false);
@@ -148,21 +148,16 @@ test("initialize exposes the unified store facade without space switching or rem
   assert.equal(store.getMarket(), "ita");
 });
 
-test("store.commerce.catalog.find forwards straight to /catalog-items/query without injecting parameters and resets stale 409 cursors once", async (context) => {
+test("store.commerce.catalog.find forwards straight to /catalog-items/query without injecting parameters and propagates stale 409 cursors without resetting to page 1", async (context) => {
   const staleError = () => errorResponse(409, "INDEX.STALE_CURSOR", "Cursor stale");
-  const page = { items: [{ id: ids.product }], cursor: null };
-  let attempt = 0;
-  const calls = recordFetch(context, () => {
-    attempt += 1;
-    if (attempt === 1) return staleError();
-    return page;
-  });
+  const calls = recordFetch(context, () => staleError());
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "ita", locale: "it", sessionStorage: visitorStorage() });
-  const result = await store.commerce.catalog.find({ index: "storefront-eu", types: ["product"], cursor: "stale-token", limit: 12 });
-  assert.deepEqual(result, page);
+  await assert.rejects(
+    store.commerce.catalog.find({ index: "storefront-eu", types: ["product"], cursor: "stale-token", limit: 12 }),
+    (error) => error.statusCode === 409 && error.code === "INDEX.STALE_CURSOR",
+  );
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", `${spaceBase}/catalog-items/query`, { index: "storefront-eu", types: ["product"], cursor: "stale-token", limit: 12 }],
-    ["POST", `${spaceBase}/catalog-items/query`, { index: "storefront-eu", types: ["product"], cursor: null, limit: 12 }],
   ]);
   for (const call of calls) {
     assert.equal("sales_channel_id" in call.body, false);
@@ -210,6 +205,8 @@ test("checkout from the space sends the reviewed cart through unified /v1/spaces
     expected_updated_at: cartRecord().updated_at,
     presentation_digest: quoteRecord().presentation_digest,
     contact_email: contact,
+    contact_name: { type: "none" },
+    purchase_order: { type: "none" },
     payment: cardPayment(),
   });
   for (const call of calls) {
@@ -236,7 +233,8 @@ test("checkout from the space sends the contact names only when the page gives t
   const accepts = calls.filter((call) => call.path === `${spaceBase}/carts/accept`);
   assert.equal(accepts.length, 2);
   assert.deepEqual(accepts[0].body.contact_name, { type: "name", first_name: "Ana", last_name: "Horvat" });
-  assert.equal("contact_name" in accepts[1].body, false);
+  assert.deepEqual(accepts[1].body.contact_name, { type: "none" });
+  assert.deepEqual(accepts[1].body.purchase_order, { type: "none" });
   assert.deepEqual(accepts[1].body.contact_email, contact);
 });
 
@@ -352,11 +350,11 @@ test("reporting the same display retries its chosen identity, variant and origin
   const shown = { id: ids.order, identity_id: ids.picked, experiment_id: ids.cart, variant_key: "b" };
   const calls = recordFetch(context, () => ({ ...shown, state: { type: "seen" } }));
   const store = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
-  await store.experiments.recordExposure(shown);
-  await store.experiments.recordExposure(shown);
+  await store.experiments.recordSighting(shown);
+  await store.experiments.recordSighting(shown);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${spaceBase}/experiments/exposures`, shown],
-    ["POST", `${spaceBase}/experiments/exposures`, shown],
+    ["POST", `${spaceBase}/experiments/sightings`, shown],
+    ["POST", `${spaceBase}/experiments/sightings`, shown],
   ]);
 });
 
@@ -364,8 +362,8 @@ test("unified order, payment, record and cart types are emitted cleanly without 
   const directory = new URL("../dist/", import.meta.url);
   const names = (await readdir(directory)).filter((name) => name.endsWith(".d.ts"));
   const declarations = (await Promise.all(names.map((name) => readFile(new URL(name, directory), "utf8")))).join("\n");
-  for (const name of ["Order", "Payment", "OrderPayments", "CollectionRecord", "Return", "ClientReturn", "Subscription", "ClientCart", "ClientCheckoutAcceptance", "ClientPaymentMethod"]) {
+  for (const name of ["Order", "Payment", "PaymentsByOrder", "CollectionRecord", "Return", "StorefrontReturn", "Subscription", "StorefrontCart", "StorefrontCheckoutAcceptance", "StorefrontSavedCard"]) {
     assert.match(declarations, new RegExp(`interface ${name}\\b|type ${name}\\b`), name);
   }
-  assert.equal(/\b(?:interface|type)\s+(?:ClientOrder|ClientPayment|ClientOrderPayments|ClientRecord|ClientSubscription)\b/.test(declarations), false);
+  assert.equal(/\b(?:interface|type)\s+(?:StorefrontOrder|StorefrontPayment|StorefrontOrderPayments|StorefrontRecord|StorefrontSubscription)\b/.test(declarations), false);
 });

@@ -11,7 +11,7 @@ export interface ExperimentVariant {
   space_id: string;
   experiment_id: string;
   key: string;
-  allocation_bps: number;
+  basis_points: number;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -31,7 +31,7 @@ export interface Experiment {
 
 export interface ExperimentVariantResult {
   variant_key: string;
-  allocation_bps: number;
+  basis_points: number;
   eligible_people: number;
   converted_people: number;
   observed_conversion_rate: number | null;
@@ -121,7 +121,7 @@ export interface UseExperimentsParams {
   keys: string[];
 }
 
-export interface RecordExperimentExposureParams {
+export interface RecordExperimentSightingParams {
   space_id: string;
   id: string;
   identity_id: string;
@@ -131,19 +131,19 @@ export interface RecordExperimentExposureParams {
 
 export type ExperimentEligibility =
   | { type: "eligible" }
-  | { type: "excluded_by_merge"; excluded_at: EpochMilliseconds }
-  | { type: "displaced_by_merge"; excluded_at: EpochMilliseconds };
+  | { type: "excluded_by_merge" }
+  | { type: "displaced_by_merge" };
 
-export type ExperimentAssignmentState = { type: "seen" } | { type: "converted"; action_id: string };
+export type ExperimentSightingState = { type: "seen" } | { type: "converted"; converted_at: EpochMilliseconds };
 
-export interface ExperimentAssignment {
+export interface ExperimentSighting {
   id: string;
   space_id: string;
   experiment_id: string;
   experiment_variant_id: string;
   identity_id: string;
   eligibility: ExperimentEligibility;
-  state: ExperimentAssignmentState;
+  state: ExperimentSightingState;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }

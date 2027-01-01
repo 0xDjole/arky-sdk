@@ -11,7 +11,7 @@ import {
   type ArkyPlacedCheckout,
   type ArkySetContactParams,
   type AutomationUnsubscribeResponse,
-  type ClientPaymentMethodSetupStart,
+  type StorefrontSavedCardSetupStart,
   type ContentFields,
   type EmailContact,
   type JoinFreeSubscriptionParams,
@@ -48,7 +48,7 @@ const apiError = new ArkyApiError({ message: "Refused", code: "GENERAL.CONFLICT"
 const flowError = new CheckoutFlowError("refused", "Refused", apiError);
 const joinError = new SubscriptionJoinError("not_free", "Not free");
 
-export type ClientFlowContracts = [
+export type StorefrontFlowContracts = [
   Assert<Equal<typeof apiError.statusCode, number>>,
   Assert<Missing<ArkyApiError, "requestId">>,
   Assert<Missing<RequestErrorContext, "request_id">>,
@@ -67,8 +67,8 @@ export type ClientFlowContracts = [
   Assert<RequiredField<ArkySetContactParams, "contact_email">>,
   Assert<OptionalField<ArkySetContactParams, "contact_name">>,
   Assert<Equal<ArkySetContactParams["contact_name"], { type: "none" } | { type: "name"; first_name: string; last_name: string } | undefined>>,
-  Assert<Equal<ArkyPlacedCheckout["payment_method_id"], string | null>>,
-  Assert<Equal<ArkyPlacedCheckout["payment_method_setup"], ClientPaymentMethodSetupStart | null>>,
+  Assert<Equal<ArkyPlacedCheckout["saved_card_id"], string | null>>,
+  Assert<Equal<ArkyPlacedCheckout["payment_method_setup"], StorefrontSavedCardSetupStart | null>>,
   Assert<RequiredField<ArkyPlacedCheckout, "payment_method_setup">>,
   Assert<RequiredField<JoinFreeSubscriptionParams, "language">>,
   Assert<Equal<JoinFreeSubscriptionParams["language"], string>>,

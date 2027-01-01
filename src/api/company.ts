@@ -3,31 +3,31 @@ import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type { AccessDetail } from "../types/access";
 import type {
-  ClientCompany,
-  ClientCompanyIdentityAccess,
-  ClientCreateCompanyLocationParams,
-  ClientUpdateCompanyLocationParams,
-  ClientUpdateCompanyParams,
-  ClientCompanyLocation,
-  ClientFindCompanyAssignableAccessParams,
-  ClientFindCompanyIdentityAccessParams,
-  ClientFindCompanyLocationsParams,
-  ClientGetCompanyAccessParams,
+  StorefrontCompany,
+  StorefrontCompanyGrant,
+  StorefrontCreateCompanyLocationParams,
+  StorefrontUpdateCompanyLocationParams,
+  StorefrontUpdateCompanyParams,
+  StorefrontCompanyLocation,
+  StorefrontFindCompanyAssignableAccessParams,
+  StorefrontFindCompanyGrantsParams,
+  StorefrontFindCompanyLocationsParams,
+  StorefrontGetCompanyAccessParams,
   Company,
   CompanyFindParams,
-  CompanyIdentityAccess,
-  CompanyIdentityAccessFindParams,
+  CompanyGrant,
+  CompanyGrantFindParams,
   CompanyLocation,
   CompanyLocationFindParams,
-  CompanyUserAccess,
-  CreateCompanyIdentityAccessParams,
+  OwnCompanyAccess,
+  CreateCompanyGrantParams,
   CreateCompanyLocationParams,
   CreateCompanyParams,
-  DeleteCompanyIdentityAccessParams,
+  DeleteCompanyGrantParams,
   DeleteCompanyLocationParams,
   DeleteCompanyParams,
   GetCompanyByKeyParams,
-  GetCompanyIdentityAccessParams,
+  GetCompanyGrantParams,
   GetCompanyLocationByKeyParams,
   GetCompanyLocationParams,
   GetCompanyParams,
@@ -36,7 +36,7 @@ import type {
   SetCompanyPurchasingParams,
   SetCompanyTaxParams,
   SubmitCompanyTaxRegistrationParams,
-  UpdateCompanyIdentityAccessParams,
+  UpdateCompanyGrantParams,
   UpdateCompanyLocationParams,
   UpdateCompanyParams,
 } from "../types/company";
@@ -90,38 +90,38 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
     );
   },
 
-  getAccess(params: ClientGetCompanyAccessParams, options?: RequestOptions): Promise<CompanyUserAccess> {
-    return apiConfig.httpClient.get<CompanyUserAccess>(
+  getAccess(params: StorefrontGetCompanyAccessParams, options?: RequestOptions): Promise<OwnCompanyAccess> {
+    return apiConfig.httpClient.get<OwnCompanyAccess>(
       spacePath(params.space_id, `companies/${segment(params.id)}/access`),
       options,
     );
   },
 
-  findMemberships(
-    params: ClientFindCompanyIdentityAccessParams,
+  findGrants(
+    params: StorefrontFindCompanyGrantsParams,
     options?: RequestOptions,
-  ): Promise<PaginatedResponse<ClientCompanyIdentityAccess>> {
+  ): Promise<PaginatedResponse<StorefrontCompanyGrant>> {
     const { space_id, limit, cursor } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<ClientCompanyIdentityAccess>>(
-      spacePath(space_id, "company-identity-access/me"),
+    return apiConfig.httpClient.get<PaginatedResponse<StorefrontCompanyGrant>>(
+      spacePath(space_id, "company-grants/me"),
       { ...options, params: { limit, cursor } },
     );
   },
 
   findLocations(
-    params: ClientFindCompanyLocationsParams,
+    params: StorefrontFindCompanyLocationsParams,
     options?: RequestOptions,
-  ): Promise<PaginatedResponse<ClientCompanyLocation>> {
+  ): Promise<PaginatedResponse<StorefrontCompanyLocation>> {
     const { space_id, company_id, limit, cursor } = params;
     const path = spaceRecordPath(space_id, "companies", requireId(company_id, "company"));
-    return apiConfig.httpClient.get<PaginatedResponse<ClientCompanyLocation>>(`${path}/locations`, {
+    return apiConfig.httpClient.get<PaginatedResponse<StorefrontCompanyLocation>>(`${path}/locations`, {
       ...options,
       params: { limit, cursor },
     });
   },
 
   findAssignableAccess(
-    params: ClientFindCompanyAssignableAccessParams,
+    params: StorefrontFindCompanyAssignableAccessParams,
     options?: RequestOptions,
   ): Promise<PaginatedResponse<AccessDetail>> {
     const { space_id, id, ...query } = params;
@@ -142,9 +142,9 @@ export const createCompanyApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.put<Company>(spaceRecordPath(space_id, "companies", id), body, options);
   },
 
-  updateForMember(params: ClientUpdateCompanyParams, options?: RequestOptions): Promise<ClientCompany> {
+  updateOwn(params: StorefrontUpdateCompanyParams, options?: RequestOptions): Promise<StorefrontCompany> {
     const { space_id, id, expected_updated_at, legal_name, contact, billing_address } = params;
-    return apiConfig.httpClient.put<ClientCompany>(
+    return apiConfig.httpClient.put<StorefrontCompany>(
       spaceRecordPath(space_id, "companies", id),
       { expected_updated_at, legal_name, contact, billing_address },
       options,
@@ -189,15 +189,15 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<CompanyLocation>(spacePath(space_id, "company-locations"), body, options);
     },
 
-    createForMember(params: ClientCreateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
+    createOwn(params: StorefrontCreateCompanyLocationParams, options?: RequestOptions): Promise<StorefrontCompanyLocation> {
       requireId(params.id, "company location");
       const { space_id, ...body } = params;
-      return apiConfig.httpClient.post<ClientCompanyLocation>(spacePath(space_id, "company-locations"), body, options);
+      return apiConfig.httpClient.post<StorefrontCompanyLocation>(spacePath(space_id, "company-locations"), body, options);
     },
 
-    updateForMember(params: ClientUpdateCompanyLocationParams, options?: RequestOptions): Promise<ClientCompanyLocation> {
+    updateOwn(params: StorefrontUpdateCompanyLocationParams, options?: RequestOptions): Promise<StorefrontCompanyLocation> {
       const { space_id, id, expected_updated_at, legal_name, contact, shipping_address, billing_address, status } = params;
-      return apiConfig.httpClient.put<ClientCompanyLocation>(
+      return apiConfig.httpClient.put<StorefrontCompanyLocation>(
         locationPath(space_id, id),
         { expected_updated_at, legal_name, contact, shipping_address, billing_address, status },
         options,
@@ -220,54 +220,54 @@ export const createCompanyLocationApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createCompanyIdentityAccessApi = (apiConfig: ApiConfig) => ({
+export const createCompanyGrantApi = (apiConfig: ApiConfig) => ({
   find(
-    params: CompanyIdentityAccessFindParams,
+    params: CompanyGrantFindParams,
     options?: RequestOptions,
-  ): Promise<PaginatedResponse<CompanyIdentityAccess>> {
+  ): Promise<PaginatedResponse<CompanyGrant>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<CompanyIdentityAccess>>(
-      spacePath(space_id, "company-identity-access/query"),
+    return apiConfig.httpClient.post<PaginatedResponse<CompanyGrant>>(
+      spacePath(space_id, "company-grants/query"),
       body,
       options,
     );
   },
 
-  get(params: GetCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
-    return apiConfig.httpClient.get<CompanyIdentityAccess>(
-      spaceRecordPath(params.space_id, "company-identity-access", params.id),
+  get(params: GetCompanyGrantParams, options?: RequestOptions): Promise<CompanyGrant> {
+    return apiConfig.httpClient.get<CompanyGrant>(
+      spaceRecordPath(params.space_id, "company-grants", params.id),
       options,
     );
   },
 
-  create(params: CreateCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
-    requireId(params.id, "company identity access");
+  create(params: CreateCompanyGrantParams, options?: RequestOptions): Promise<CompanyGrant> {
+    requireId(params.id, "company grant");
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyIdentityAccess>(spacePath(space_id, "company-identity-access"), body, options);
+    return apiConfig.httpClient.post<CompanyGrant>(spacePath(space_id, "company-grants"), body, options);
   },
 
-  resendInvite(params: ResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
+  resendInvite(params: ResendCompanyInviteParams, options?: RequestOptions): Promise<CompanyGrant> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.post<CompanyIdentityAccess>(
-      `${spaceRecordPath(space_id, "company-identity-access", id)}/resend-invite`,
+    return apiConfig.httpClient.post<CompanyGrant>(
+      `${spaceRecordPath(space_id, "company-grants", id)}/resend-invite`,
       body,
       options,
     );
   },
 
-  update(params: UpdateCompanyIdentityAccessParams, options?: RequestOptions): Promise<CompanyIdentityAccess> {
+  update(params: UpdateCompanyGrantParams, options?: RequestOptions): Promise<CompanyGrant> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<CompanyIdentityAccess>(
-      spaceRecordPath(space_id, "company-identity-access", id),
+    return apiConfig.httpClient.put<CompanyGrant>(
+      spaceRecordPath(space_id, "company-grants", id),
       body,
       options,
     );
   },
 
-  delete(params: DeleteCompanyIdentityAccessParams, options?: RequestOptions): Promise<DeletedResponse> {
+  delete(params: DeleteCompanyGrantParams, options?: RequestOptions): Promise<DeletedResponse> {
     return apiConfig.httpClient.delete<DeletedResponse>(
-      spaceRecordPath(params.space_id, "company-identity-access", params.id),
+      spaceRecordPath(params.space_id, "company-grants", params.id),
       { ...options, params: { expected_updated_at: params.expected_updated_at } },
     );
   },

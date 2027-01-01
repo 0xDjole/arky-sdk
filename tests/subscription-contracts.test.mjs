@@ -122,11 +122,11 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
   });
   await admin.commerce.subscription.resume({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10 });
   await admin.commerce.subscription.skipNext({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
-  await admin.commerce.subscription.selectPaymentMethod({
+  await admin.commerce.subscription.selectSavedCard({
     space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
-    payment_method_id: paymentMethodId,
+    saved_card_id: paymentMethodId,
   });
   await admin.commerce.subscription.reviewSwitch({
     policy: operatorPolicy,
@@ -172,7 +172,7 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/pause`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/resume`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/skip-next`,
-      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/payment-method`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/saved-card`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch/review`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/review-terms`,
@@ -188,9 +188,9 @@ test("admin subscription lifecycle and history/orders hit exact endpoints", asyn
   assert.deepEqual(calls[9].body, { policy: operatorPolicy, expected_updated_at: 10, access_id: accessId, price_id: priceId });
   assert.deepEqual(calls[10].body.policy, operatorPolicy);
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/schedule-end")).body, { expected_updated_at: 10, end_at: 2_000_000 });
-  assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/payment-method")).body, {
+  assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/saved-card")).body, {
     expected_updated_at: 10,
-    payment_method_id: paymentMethodId,
+    saved_card_id: paymentMethodId,
   });
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/review-terms")).body, termsBody);
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/change-terms")).body, termsBody);
@@ -262,11 +262,11 @@ test("client subscription lifecycle ensures session and calls client routes clea
   });
   await client.commerce.subscription.resume({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10 });
   await client.commerce.subscription.skipNext({ space_id: spaceId, id: subscriptionId, expected_updated_at: 10, occurrence_index: 1 });
-  await client.commerce.subscription.selectPaymentMethod({
+  await client.commerce.subscription.selectSavedCard({
     space_id: spaceId,
     id: subscriptionId,
     expected_updated_at: 10,
-    payment_method_id: paymentMethodId,
+    saved_card_id: paymentMethodId,
   });
   await client.commerce.subscription.reviewSwitch({
     policy: buyerPolicy,
@@ -318,7 +318,7 @@ test("client subscription lifecycle ensures session and calls client routes clea
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/pause`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/resume`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/skip-next`,
-      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/payment-method`,
+      `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/saved-card`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch/review`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch`,
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/review-terms`,
@@ -329,9 +329,9 @@ test("client subscription lifecycle ensures session and calls client routes clea
       `POST /v1/spaces/${spaceId}/subscriptions/${subscriptionId}/switch-delivery-options/${deliveryId}`,
     ],
   );
-  assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/payment-method")).body, {
+  assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/saved-card")).body, {
     expected_updated_at: 10,
-    payment_method_id: paymentMethodId,
+    saved_card_id: paymentMethodId,
   });
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/review-terms")).body, ownTermsBody);
   assert.deepEqual(calls.find((c) => c.url.pathname.endsWith("/change-terms")).body, ownTermsBody);

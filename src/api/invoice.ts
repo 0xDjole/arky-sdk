@@ -3,18 +3,18 @@ import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
 import type {
   AttachOutsideInvoiceParams,
-  ConfirmInvoiceNumbersParams,
+  ConfirmInvoiceCountersParams,
   CreateOutsideCreditNoteParams,
   DeleteOutsideCreditNoteParams,
   DetachOutsideInvoiceParams,
-  FindInvoiceNumbersParams,
+  FindInvoiceCountersParams,
   FindOrderInvoicesParams,
   FindUnissuedOrderInvoicesParams,
   UnissuedOrderInvoice,
   GetOrderInvoiceParams,
   OrderInvoice,
   OrderInvoiceFindParams,
-  InvoiceNumbers,
+  InvoiceCounter,
   IssueOrderInvoiceParams,
   ReissuedOrderInvoice,
   ReissueOrderInvoiceParams,
@@ -43,7 +43,7 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
         );
       }
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<OrderInvoice>>(spacePath(space_id, collection), {
+      return apiConfig.httpClient.get<PaginatedResponse<OrderInvoice>>(spacePath(space_id, `${collection}/by-filter`), {
         ...options,
         params: query,
       });
@@ -67,7 +67,7 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
     issue(params: IssueOrderInvoiceParams, options?: RequestOptions): Promise<OrderInvoice> {
       return apiConfig.httpClient.post<OrderInvoice>(
         spacePath(params.space_id, collection),
-        { order_id: params.order_id, buyer: params.buyer, memo: params.memo },
+        { order_id: params.order_id, party: params.party, memo: params.memo },
         options,
       );
     },
@@ -82,7 +82,7 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
           reversal_id: params.reversal_id,
           new_invoice_id: params.new_invoice_id,
           reason: params.reason,
-          buyer: params.buyer,
+          party: params.party,
           memo: params.memo,
           void_order_credit_ids: params.void_order_credit_ids,
         },
@@ -97,6 +97,7 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
           order_id: params.order_id,
           expected_updated_at: params.expected_updated_at,
           number: params.number,
+          issued_on: params.issued_on,
           document: params.document,
         },
         options,
@@ -115,7 +116,13 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
       requireId(params.id, "credit note");
       return apiConfig.httpClient.post<OrderInvoice>(
         `${invoicePath(params.space_id, params.order_invoice_id)}/credit-notes`,
-        { id: params.id, order_credit_id: params.order_credit_id, number: params.number, document: params.document },
+        {
+          id: params.id,
+          order_credit_id: params.order_credit_id,
+          number: params.number,
+          issued_on: params.issued_on,
+          document: params.document,
+        },
         options,
       );
     },
@@ -129,17 +136,17 @@ export const createOrderInvoiceApi = (apiConfig: ApiConfig) => {
   };
 };
 
-export const createInvoiceNumbersApi = (apiConfig: ApiConfig) => ({
-  find(params: FindInvoiceNumbersParams, options?: RequestOptions): Promise<PaginatedResponse<InvoiceNumbers>> {
+export const createInvoiceCountersApi = (apiConfig: ApiConfig) => ({
+  find(params: FindInvoiceCountersParams, options?: RequestOptions): Promise<PaginatedResponse<InvoiceCounter>> {
     const { space_id, ...query } = params;
-    return apiConfig.httpClient.get<PaginatedResponse<InvoiceNumbers>>(spacePath(space_id, "invoice-counters"), {
+    return apiConfig.httpClient.get<PaginatedResponse<InvoiceCounter>>(spacePath(space_id, "invoice-counters"), {
       ...options,
       params: query,
     });
   },
 
-  confirm(params: ConfirmInvoiceNumbersParams, options?: RequestOptions): Promise<InvoiceNumbers> {
-    return apiConfig.httpClient.post<InvoiceNumbers>(
+  confirm(params: ConfirmInvoiceCountersParams, options?: RequestOptions): Promise<InvoiceCounter> {
+    return apiConfig.httpClient.post<InvoiceCounter>(
       `${spacePath(params.space_id, "invoice-counters")}/confirm`,
       { target: params.target, expected_updated_at: params.expected_updated_at, next_number: params.next_number },
       options,

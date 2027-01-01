@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { childFields, collectionFieldInput, createArky, topLevelFields } from "../dist/index.js";
+import { childFields, createArky, topLevelFields } from "../dist/index.js";
 import { fixedIdFactories } from "./helpers/arky-fixtures.mjs";
 
 const SPACE_ID = "7a3f9e21-5c84-4d06-b2e9-0f1d6c8a4b73";
@@ -8,17 +8,7 @@ const COLLECTION_ID = "2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5e6a";
 const RECORD_ID = "3d5f7b9c-1e2a-4b4d-8f6c-8e0a2c4e6f7b";
 const HEADING_ID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
 const headingFields = [{ id: HEADING_ID, parent: { type: "top_level" }, key: "heading", label: { en: "Heading" }, type: { type: "localized_text", required: true, languages: ["en"] } }];
-function storedFieldType(type) {
-  switch (type.type) {
-    case "object":
-      return { type: "object", required: type.required, fields: { type: "none" } };
-    case "text":
-      return { type: "text", required: type.required, length: { type: "none" }, pattern: { type: "none" } };
-    default:
-      return type;
-  }
-}
-const storedFields = (fields) => fields.map((field, position) => ({ ...field, type: storedFieldType(field.type), space_id: SPACE_ID, collection_id: COLLECTION_ID, position, created_at: 1, updated_at: 1 }));
+const storedFields = (fields) => fields.map((field, position) => ({ ...field, space_id: SPACE_ID, collection_id: COLLECTION_ID, position, created_at: 1, updated_at: 1 }));
 const storefrontIdentity = { spaceId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" };
 
 function admin() {
@@ -67,7 +57,7 @@ test("Collection writes carry the app-picked id, one flat list of fields and tag
   assert.deepEqual(created, collection);
   assert.deepEqual(topLevelFields(created.fields).map((field) => field.key), ["heading", "billing", "product"]);
   assert.deepEqual(childFields(created.fields, billing).map((field) => field.key), ["city"]);
-  assert.deepEqual(created.fields.map(collectionFieldInput), fields);
+  assert.deepEqual(created.fields.map(({ id, parent, key, label, type }) => ({ id, parent, key, label, type })), fields);
   const updated = await api.update({ space_id: SPACE_ID, id: COLLECTION_ID, expected_updated_at: 1, status: { type: "archived" } });
   assert.deepEqual(updated.status, { type: "archived" });
   await api.getByKey({ space_id: SPACE_ID, key: "guides/all" });
@@ -154,8 +144,8 @@ test("a record is read by its key within its collection without x-arky routing h
   assert.deepEqual(await client.content.collectionRecord.getByKey({ space_id: storefrontIdentity.spaceId, collection_id: COLLECTION_ID, key: "guide" }), record);
   assert.deepEqual(await client.content.collectionRecord.getByKey({ space_id: SPACE_ID, collection_id: COLLECTION_ID, key: "guide" }), record);
   assert.deepEqual(calls.map(({ url }) => [url.pathname, Object.fromEntries(url.searchParams)]), [
-    [`/v1/spaces/${storefrontIdentity.spaceId}/collection-records/by-key/guide`, { collection_id: COLLECTION_ID }],
-    [`/v1/spaces/${SPACE_ID}/collection-records/by-key/guide`, { collection_id: COLLECTION_ID }],
+    [`/v1/spaces/${storefrontIdentity.spaceId}/records/by-key/guide`, { collection_id: COLLECTION_ID }],
+    [`/v1/spaces/${SPACE_ID}/records/by-key/guide`, { collection_id: COLLECTION_ID }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.has("x-arky-locale"), false);
@@ -181,8 +171,8 @@ test("Record writes use the app-picked id, send the required key and Field[] wit
   await api.create({ space_id: SPACE_ID, id: RECORD_ID, collection_id: COLLECTION_ID, key: "guide", fields });
   assert.deepEqual(calls[0].body, { id: RECORD_ID, collection_id: COLLECTION_ID, key: "guide", fields });
   assert.deepEqual((await api.update({ space_id: SPACE_ID, id: RECORD_ID, expected_updated_at: 1, status: { type: "draft" } })).status, { type: "draft" });
-  assert.equal(calls[1].method, "PATCH");
-  assert.equal(calls[1].url.pathname, `/v1/spaces/${SPACE_ID}/collection-records/${RECORD_ID}`);
+  assert.equal(calls[1].method, "PUT");
+  assert.equal(calls[1].url.pathname, `/v1/spaces/${SPACE_ID}/records/${RECORD_ID}`);
   assert.deepEqual(calls[1].body, { expected_updated_at: 1, status: { type: "draft" } });
   assert.deepEqual(await admin().content.collection.findRecords({ space_id: SPACE_ID, id: COLLECTION_ID, limit: 10 }), { items: [record], cursor: null });
   assert.equal(calls[2].url.pathname, `/v1/spaces/${SPACE_ID}/collections/${COLLECTION_ID}/records`);

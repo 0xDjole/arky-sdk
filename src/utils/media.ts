@@ -40,7 +40,8 @@ export function getImageUrl(media: Media | null | undefined, size: MediaImageSiz
   if (!media) return null;
   switch (media.type.type) {
     case "public_image":
-      return media.type[size].url ?? null;
+      if (size === "original") return media.type.original.url ?? null;
+      return media.type.sizes.find((entry) => entry.type === size)?.image.url ?? null;
     case "public_video":
     case "public_audio":
     case "public_pdf":

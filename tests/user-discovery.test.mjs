@@ -152,6 +152,6 @@ test('Identity record query asks for people who have a contact, an order or a va
   const any_present = ['contact', 'order', { collection_id: COLLECTION_ID, link_field_id: PERSON_FIELD_ID, field_id: BIRTH_FIELD_ID }];
   assert.deepEqual(await client.identities.findRecords({ space_id: SPACE_ID, index: 'patients', any_present, limit: 20 }), answer);
   assert.deepEqual(calls, [
-    { path: `/v1/spaces/${SPACE_ID}/identity-records/query`, method: 'POST', body: { index: 'patients', any_present, limit: 20 } },
+    { path: `/v1/spaces/${SPACE_ID}/identities/records/query`, method: 'POST', body: { index: 'patients', any_present, limit: 20 } },
   ]);
 });

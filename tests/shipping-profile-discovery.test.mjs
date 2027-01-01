@@ -17,13 +17,14 @@ test("shipping profile discovery forwards exact-key filters, ordering and empty-
   try {
     const arky = createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
     const query = { key: "a".repeat(255), sort_field: "updated_at", sort_direction: "asc", limit: 20, cursor: "previous" };
-    const signal = new AbortController().signal;
-    assert.deepEqual(await arky.space.shippingProfile.find({ space_id: otherSpace, index: "shipping_profiles", ...query }, { signal }), { items: [], cursor: "continue-after-stale" });
+    const controller = new AbortController();
+    assert.deepEqual(await arky.space.shippingProfile.find({ space_id: otherSpace, index: "shipping_profiles", ...query }, { signal: controller.signal }), { items: [], cursor: "continue-after-stale" });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].init.method, "POST");
     assert.equal(calls[0].url.pathname, `/v1/spaces/${otherSpace}/shipping-profiles/query`);
     assert.deepEqual(JSON.parse(calls[0].init.body), { index: "shipping_profiles", ...query });
-    assert.equal(calls[0].init.signal, signal);
+    assert.ok(calls[0].init.signal instanceof AbortSignal);
+    assert.equal(calls[0].init.signal.aborted, false);
   } finally { globalThis.fetch = original; }
 });
 

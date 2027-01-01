@@ -7,9 +7,9 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "read_indexes",
   "parent_read_indexes",
   "own_orders",
-  "network_spaces",
+  "networks",
   "create_own_standard_space",
-  "standard_space_default_access",
+  "standard_space_everyone_access",
   "create_dependent_identity",
   "apply_promotions",
   "get_product",
@@ -31,9 +31,9 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "call_recordings",
   "company_admin",
   "company_profile",
-  "company_addresses",
+  "company_locations",
   "company_access_grants",
-  "company_payment_methods",
+  "company_saved_cards",
   "company_place_orders",
   "company_join_subscriptions",
   "company_digital_products",
@@ -42,7 +42,7 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
 ];
 
 const networkOnlyHeldByAdmin: readonly AccessRuleTypeName[] = [
-  "usage_billing",
+  "standard_space_usage",
   "standard_spaces",
   "standard_space_access_grants",
 ];
@@ -84,10 +84,10 @@ function areaOfName(type: AccessRuleTypeName): AccessRuleTypeName {
     case "booking_services_by_key":
       return "booking_services";
     case "book_services_except":
-    case "book_selected_services":
+    case "book_services_by_id":
       return "book_services";
     case "change_own_bookings_except":
-    case "change_own_selected_bookings":
+    case "change_own_bookings_by_service":
       return "change_own_bookings";
     case "layouts_by_id":
     case "layouts_by_key":
@@ -145,9 +145,9 @@ function isAreaWide(permission: AccessRuleType): boolean {
     case "booking_services_by_id":
     case "booking_services_by_key":
     case "book_services_except":
-    case "book_selected_services":
+    case "book_services_by_id":
     case "change_own_bookings_except":
-    case "change_own_selected_bookings":
+    case "change_own_bookings_by_service":
     case "layouts_by_id":
     case "layouts_by_key":
     case "fulfillment_at_locations":
@@ -164,8 +164,9 @@ function isAreaWide(permission: AccessRuleType): boolean {
     case "company_own_subscriptions":
       return false;
     case "collections":
+      return true;
     case "create_records":
-      return permission.fields.type === "all";
+      return permission.conditions.length === 0;
     case "book_services":
       return permission.conditions.length === 0;
     case "catalog":
@@ -204,12 +205,12 @@ function locationScopes(access: SpaceAccess, type: "fulfillment" | "inventory"):
     if (type === "fulfillment") {
       if (permission.type === "fulfillment") return [{ type: "all" }];
       if (permission.type === "fulfillment_at_locations") {
-        return [{ type: "selected", location_ids: permission.location_ids }];
+        return [{ type: "by_id", location_ids: permission.location_ids }];
       }
     } else {
       if (permission.type === "inventory") return [{ type: "all" }];
       if (permission.type === "inventory_at_locations") {
-        return [{ type: "selected", location_ids: permission.location_ids }];
+        return [{ type: "by_id", location_ids: permission.location_ids }];
       }
     }
     return [];

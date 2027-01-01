@@ -44,7 +44,7 @@ const visitInput = { id: ids.line, price_id: ids.price, type: visitType };
 const visit = {
   ...visitInput,
   record_ids: [ids.submission],
-  type: { ...visitType, session: { type: "none" }, allow_overbook: false },
+  type: { ...visitType, pass_session: { type: "none" }, allow_overbook: false },
 };
 const coffee = {
   id: factoryId(7),
@@ -67,7 +67,14 @@ test("a client booking line names its branch, its guests and one pick for each r
     line: { ...visitInput, type: { ...visitType, booking_type: { type: "main" } } },
   });
   assert.deepEqual(calls.map((call) => [call.method, call.path]), [["POST", `${clientBase}/carts/${ids.cart}/lines`]]);
-  assert.deepEqual(calls[0].body, { expected_updated_at: 1_700_000_000_002, line: visitInput }, "a key the line doesn't have never reaches the wire");
+  assert.deepEqual(calls[0].body, {
+    expected_updated_at: 1_700_000_000_002,
+    line: {
+      ...visitInput,
+      record_ids: [],
+      type: { ...visitType, pass_session: { type: "none" }, allow_overbook: false },
+    },
+  }, "a key the line doesn't have never reaches the wire");
 });
 
 test("a booking line without its branch, its rules' picks or a real resource is refused before any request", async (context) => {
@@ -119,7 +126,7 @@ test("a store cart with a booking and its picks saves them unchanged when it sav
   assert.ok(saved, "the quantity change saves the cart's lines");
   assert.deepEqual(saved.body.lines, [
     { id: coffee.id, price_id: ids.price, record_ids: [], type: { type: "product", variant_id: ids.variant, quantity: 2 } },
-    { ...visitInput, record_ids: [ids.submission], type: { ...visitType, session: { type: "none" } } },
+    { ...visitInput, record_ids: [ids.submission], type: { ...visitType, pass_session: { type: "none" }, allow_overbook: false } },
   ]);
   assert.equal(cart.booking_lines.get().length, 1);
   assert.equal(cart.item_count.get(), 3);

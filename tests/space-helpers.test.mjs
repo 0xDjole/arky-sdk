@@ -189,7 +189,7 @@ test("content.load resolves field media and reads fields in the call's locale", 
     ],
   });
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/website`) return website;
+    if (call.path === `/v1/spaces/${ids.space}/records/by-key/website`) return website;
     if (call.path === `/v1/spaces/${ids.space}/media/by-ids`) return call.body.ids.map((id) => media(id));
     throw new Error(`Unexpected request ${call.path}`);
   });
@@ -249,8 +249,8 @@ test("content.load and loadRecords never swallow a failed read", async (context)
         : page([contentRecord({ key: "one", fields: [field(3000, "cover", { type: "media", media_id: mediaId(1) })] })], "next");
     }
     if (call.path === `/v1/spaces/${ids.space}/media/by-ids`) return failMedia ? errorResponse(503, "GENERAL.UNAVAILABLE", "Media is down") : call.body.ids.map((id) => media(id));
-    if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
-    if (call.path === `/v1/spaces/${ids.space}/collection-records/by-key/absent`) return errorResponse(404, "RECORD.NOT_FOUND", "Record not found");
+    if (call.path === `/v1/spaces/${ids.space}/records/by-key/broken`) return errorResponse(500, "GENERAL.INTERNAL", "Boom");
+    if (call.path === `/v1/spaces/${ids.space}/records/by-key/absent`) return errorResponse(404, "RECORD.NOT_FOUND", "Record not found");
     throw new Error(`Unexpected request ${call.path}`);
   });
   const api = client();
@@ -293,7 +293,7 @@ test("content.loadLinked reads the records of a whole page of items in one reque
   const nameField = (index, value) => field(index, "name", { type: "localized_text", value: { en: value, it: `${value} (it)` } });
   const cover = field(4000, "cover", { type: "media", media_id: mediaId(1) });
   const calls = recordFetch(context, (call) => {
-    if (call.path === `/v1/spaces/${ids.space}/collection-records/linked`) {
+    if (call.path === `/v1/spaces/${ids.space}/records/linked`) {
       return [
         { target_id: ids.product, records: [contentRecord({ key: "green-tea", fields: [nameField(4001, "Green tea"), cover] })] },
         { target_id: ids.otherProduct, records: [contentRecord({ id: ids.otherLine, key: "black-tea", fields: [nameField(4002, "Black tea"), cover] })] },
@@ -312,7 +312,7 @@ test("content.loadLinked reads the records of a whole page of items in one reque
   assert.equal(linked[ids.product][0].media("cover").id, mediaId(1));
   assert.deepEqual(linked[ids.variant], []);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/spaces/${ids.space}/collection-records/linked`, { collection_id: ids.form, link_field_id: linkFieldId, target_ids }],
+    ["POST", `/v1/spaces/${ids.space}/records/linked`, { collection_id: ids.form, link_field_id: linkFieldId, target_ids }],
     ["POST", `/v1/spaces/${ids.space}/media/by-ids`, { ids: [mediaId(1)] }],
   ]);
   const plain = await client().content.loadLinked({ space_id: ids.space, collection_id: ids.form, link_field_id: linkFieldId, target_ids, locale: "en" });

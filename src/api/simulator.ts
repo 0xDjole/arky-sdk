@@ -75,7 +75,7 @@ export const createSpaceSimulatorApi = (apiConfig: ApiConfig) => {
       start(params: StartSimulatedCallParams, options?: RequestOptions): Promise<SimulatedCall> {
         return apiConfig.httpClient.post<SimulatedCall>(
           spacePath(params.space_id, "simulator/calls"),
-          { to: params.to, from: params.from },
+          { to: params.to, ...(params.from !== undefined ? { from: params.from } : {}) },
           options,
         );
       },
@@ -90,7 +90,10 @@ export const createSpaceSimulatorApi = (apiConfig: ApiConfig) => {
       setStatus(params: SetSimulatedCallStatusParams, options?: RequestOptions): Promise<SimulatedCall> {
         return apiConfig.httpClient.post<SimulatedCall>(
           spacePath(params.space_id, `simulator/calls/${segment(params.call_sid)}/status`),
-          { status: params.status, duration_seconds: params.duration_seconds },
+          {
+            status: params.status,
+            ...(params.duration_seconds !== undefined ? { duration_seconds: params.duration_seconds } : {}),
+          },
           options,
         );
       },

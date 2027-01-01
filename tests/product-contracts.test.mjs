@@ -14,13 +14,13 @@ test("a product is its key and status, a variant what is sold, and both are writ
   const variantBody = {
     key: "250g",
     sku: { type: "text", text: "CL-250" },
-    barcode: { type: "text", text: "3871234567890" },
+    barcodes: [{ type: "piece", code: "3871234567890" }],
     fulfillment: { type: "none" },
     tax_category_id: taxCategory,
     document_item: { type: "none" },
     position: 0,
   };
-  const change = { ...variantBody, sku: { type: "none" }, barcode: { type: "none" }, position: 1, status: { type: "active" } };
+  const change = { ...variantBody, sku: { type: "none" }, barcodes: [], position: 1, status: { type: "active" } };
   await api.product.create({ space_id: space, id: product, key: "classic" });
   await api.productVariant.create({ space_id: space, id: variant, product_id: product, ...variantBody });
   await api.productVariant.update({ space_id: space, id: variant, expected_updated_at: 5, ...change });
@@ -34,16 +34,16 @@ test("a product is its key and status, a variant what is sold, and both are writ
 test("a product import sends up to a thousand app-picked rows in one call and answers each row's outcome", async (context) => {
   const other = "8e3b1f52-6c94-4d07-a2e8-5b1d9c7f3a46";
   const rows = [
-    { id: product, key: "classic", status: { type: "draft" } },
+    { id: product, key: "classic", position: 0, status: { type: "draft" }, revision: { type: "new" }, variants: [], prices: [] },
     {
-      id: other, key: "seasonal",
+      id: other, key: "seasonal", position: 1, status: { type: "active" }, revision: { type: "new" }, variants: [],
       prices: [{
         price_list_id: ids.priceList, market_id: "05d89014-66bc-483b-8f1c-213c4dfa6ea4",
         prices: [{
           variant_id: variant,
           price: {
-            id: "8563594b-b589-4774-9666-72d225c2eb22", amount: 250, compare_at: { type: "none" },
-            changes: [], schedule: { type: "always" }, status: { type: "active" },
+            id: "8563594b-b589-4774-9666-72d225c2eb22",
+            changes: [], status: { type: "active" }, revision: { type: "new" },
           },
         }],
       }],
@@ -52,6 +52,7 @@ test("a product import sends up to a thousand app-picked rows in one call and an
   const result = {
     rows_total: 2,
     products_created: 1,
+    products_updated: 0,
     rows_existing: 0,
     rows_failed: 1,
     rows: [
@@ -72,7 +73,10 @@ test("staff list one product's variants, and a physical variant says how much on
     type: "physical_grams",
     shipping_profile_id: "1b3d5f7a-9c2e-4a6b-8d0f-2e4a6c8e0b1d",
     inventory_requirements: [{ inventory_item_id: "5a8d2f61-3b7e-4c09-9f14-6d2b8e0a4c73", quantity: 1 }],
-    allow_backorder: false,
+    without_stock: {
+      type: "limited",
+      limits: [{ type: "quantity", max_quantity: 5 }, { type: "until", until: 1_800_000_000_000 }],
+    },
     grams_per_unit: 250,
   };
   const create = {
@@ -80,7 +84,7 @@ test("staff list one product's variants, and a physical variant says how much on
     product_id: product,
     key: "250g",
     sku: { type: "none" },
-    barcode: { type: "none" },
+    barcodes: [],
     fulfillment: physical,
     tax_category_id: taxCategory,
     document_item: { type: "none" },

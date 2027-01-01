@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
-import type { CollectionField, CollectionFieldInput, CollectionRecordField, CollectionRecordFieldInput } from "./field";
-import type { OptionalLocalizedText, RetentionPolicy, SortDirection, When } from "./common";
+import type { CollectionField, CollectionFieldDto, CollectionRecordField, CollectionRecordFieldInput } from "./field";
+import type { Actor, LocalizedText, OptionalLocalizedText, RetentionPolicy, SelectOption, SortDirection, When } from "./common";
 import type { CollectionAction } from "./permission";
 import type { ApiErrorResponse } from "./apiError";
 
@@ -12,7 +12,7 @@ export type CollectionStatus =
 
 export type CollectionEditableStatus = Exclude<CollectionStatus, { type: "deleting" }>;
 
-export type CollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
+export type CollectionAudit = { type: "none" } | { type: "writes" } | { type: "reads_and_writes" };
 
 export interface Collection {
   id: string;
@@ -29,7 +29,7 @@ export interface Collection {
   updated_at: EpochMilliseconds;
 }
 
-export type ClientCollection = Omit<Collection, "status" | "audit" | "retention" | "access">;
+export type StorefrontCollection = Omit<Collection, "status" | "audit" | "retention" | "access">;
 
 export type ChallengeWidget = { type: "turnstile"; site_key: string };
 
@@ -44,28 +44,50 @@ export type CollectionCleanup =
   | { type: "stopped_at_record"; record_id: string; blocked_by: CollectionCleanupReference[] }
   | { type: "stopped_at_collection"; blocked_by: CollectionCleanupReference[] };
 
-export type DraftTarget =
-  | { type: "new" }
-  | { type: "update"; record_id: string; base_updated_at: EpochMilliseconds };
+export type AskedField =
+  | { type: "question"; field_id: string; label: LocalizedText }
+  | { type: "choice"; field_id: string; label: LocalizedText; chosen: SelectOption[] };
 
 export type CollectionRecordStatus =
   | { type: "active"; unpublish: When }
-  | { type: "draft"; target: DraftTarget }
-  | { type: "scheduled"; publish_at: EpochMilliseconds; unpublish: When; target: DraftTarget }
+  | { type: "draft" }
+  | { type: "scheduled"; publish_at: EpochMilliseconds; unpublish: When }
+  | { type: "scheduled_failed"; publish_at: EpochMilliseconds; unpublish: When }
+  | { type: "draft_update"; record_id: string }
+  | {
+      type: "scheduled_update";
+      record_id: string;
+      publish_at: EpochMilliseconds;
+      unpublish: When;
+    }
+  | {
+      type: "scheduled_update_failed";
+      record_id: string;
+      publish_at: EpochMilliseconds;
+      unpublish: When;
+    }
   | { type: "archived" }
   | { type: "deleting" }
-  | { type: "final"; finalized_at: EpochMilliseconds; retain_until: When }
+  | { type: "final"; finalized_at: EpochMilliseconds; finalized_by: Actor; asked: AskedField[] }
   | {
       type: "withdrawn";
       finalized_at: EpochMilliseconds;
       withdrawn_at: EpochMilliseconds;
-      retain_until: When;
+      finalized_by: Actor;
+      asked: AskedField[];
     };
 
 export type CollectionRecordEditableStatus =
-  | { type: "active"; unpublish?: When }
-  | { type: "draft"; target?: DraftTarget }
-  | { type: "scheduled"; publish_at: EpochMilliseconds; unpublish?: When; target?: DraftTarget }
+  | { type: "active"; unpublish: When }
+  | { type: "draft" }
+  | { type: "scheduled"; publish_at: EpochMilliseconds; unpublish: When }
+  | { type: "draft_update"; record_id: string }
+  | {
+      type: "scheduled_update";
+      record_id: string;
+      publish_at: EpochMilliseconds;
+      unpublish: When;
+    }
   | { type: "archived" }
   | { type: "final" }
   | { type: "withdrawn" };
@@ -114,6 +136,12 @@ export interface MediaImage {
 
 export type MediaImageSize = "original" | "thumbnail" | "small" | "medium" | "large";
 
+export type ImageSize =
+  | { type: "thumbnail"; image: MediaImage }
+  | { type: "small"; image: MediaImage }
+  | { type: "medium"; image: MediaImage }
+  | { type: "large"; image: MediaImage };
+
 export type MediaFocalPoint =
   | { type: "center" }
   | { type: "point"; x_permille: number; y_permille: number };
@@ -126,10 +154,7 @@ export type MediaType =
       focal_point: MediaFocalPoint;
       format: ImageFormat;
       original: MediaImage;
-      thumbnail: MediaImage;
-      small: MediaImage;
-      medium: MediaImage;
-      large: MediaImage;
+      sizes: ImageSize[];
     }
   | {
       type: "public_video";
@@ -154,10 +179,7 @@ export type MediaType =
       focal_point: MediaFocalPoint;
       format: ImageFormat;
       original: MediaImage;
-      thumbnail: MediaImage;
-      small: MediaImage;
-      medium: MediaImage;
-      large: MediaImage;
+      sizes: ImageSize[];
     }
   | { type: "private_space_video"; format: VideoFormat; original: MediaFile }
   | { type: "private_space_audio"; format: AudioFormat; original: MediaFile }
@@ -169,10 +191,7 @@ export type MediaType =
       focal_point: MediaFocalPoint;
       format: ImageFormat;
       original: MediaImage;
-      thumbnail: MediaImage;
-      small: MediaImage;
-      medium: MediaImage;
-      large: MediaImage;
+      sizes: ImageSize[];
     }
   | { type: "private_identity_video"; identity_id: string; format: VideoFormat; original: MediaFile }
   | { type: "private_identity_audio"; identity_id: string; format: AudioFormat; original: MediaFile }
@@ -222,10 +241,10 @@ export interface CreateCollectionParams {
   space_id: string;
   id: string;
   key: string;
-  fields: CollectionFieldInput[];
-  audit?: CollectionAudit;
-  retention?: RetentionPolicy;
-  status?: CollectionEditableStatus;
+  fields: CollectionFieldDto[];
+  audit: CollectionAudit;
+  retention: RetentionPolicy;
+  status: CollectionEditableStatus;
 }
 
 export interface UpdateCollectionParams {
@@ -233,22 +252,10 @@ export interface UpdateCollectionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
-  fields?: CollectionFieldInput[];
+  fields?: CollectionFieldDto[];
   audit?: CollectionAudit;
   retention?: RetentionPolicy;
   status?: CollectionEditableStatus;
-}
-
-export interface BackfillCollectionRetentionParams {
-  space_id: string;
-  id: string;
-  limit?: number;
-  cursor?: string | null;
-}
-
-export interface BackfillCollectionRetentionResult {
-  updated: number;
-  cursor: string | null;
 }
 
 export interface DeleteCollectionParams {
@@ -310,7 +317,7 @@ export interface CreateCollectionRecordParams {
   challenge_token?: string;
 }
 
-export type ClientCreateCollectionRecordParams = Omit<CreateCollectionRecordParams, "status"> & {
+export type StorefrontCreateCollectionRecordParams = Omit<CreateCollectionRecordParams, "status"> & {
   status?: Extract<CollectionRecordCreateStatus, { type: "active" | "draft" }>;
 };
 
@@ -352,11 +359,11 @@ export interface UpdateCollectionRecordParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   fields?: CollectionRecordFieldInput[];
-  clear_field_ids?: string[];
+  clear_value_ids?: string[];
   status?: CollectionRecordEditableStatus;
 }
 
-export type ClientUpdateCollectionRecordParams = Omit<UpdateCollectionRecordParams, "status"> & {
+export type StorefrontUpdateCollectionRecordParams = Omit<UpdateCollectionRecordParams, "status"> & {
   status?: Extract<CollectionRecordEditableStatus, { type: "active" }>;
 };
 

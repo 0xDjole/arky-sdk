@@ -32,7 +32,7 @@ function marketServer(context, respond = () => { throw new Error("Unexpected req
     if (call.path === `${clientBase}/carts`) {
       return {
         type: "created",
-        cart: cartRecord({ id: call.body.id, buyer: call.body.buyer, market_id: call.body.market_id }),
+        cart: cartRecord({ id: call.body.id, party: call.body.party, market_id: call.body.market_id }),
         recovery_token: `token-${call.body.id}`,
       };
     }
@@ -45,10 +45,10 @@ test("an initialized client's cart names the context market's id, read once per 
   const calls = marketServer(context);
   const api = storefront(storage);
   const companyLocationBuyer = { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } };
-  await api.commerce.cart({ buyer: user }).create({ id: ids.cart });
-  await api.commerce.cart({ buyer: companyLocationBuyer }).create({ id: ids.otherCart });
+  await api.commerce.cart({ party: user }).create({ id: ids.cart });
+  await api.commerce.cart({ party: companyLocationBuyer }).create({ id: ids.otherCart });
   api.setContext({ market: "at" });
-  await api.commerce.cart({ buyer: user }).create({ id: ids.thirdCart });
+  await api.commerce.cart({ party: user }).create({ id: ids.thirdCart });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body?.market_id ?? null, call.headers.get("x-arky-market")]), [
     ["GET", `${clientBase}/markets/by-key/de`, null, null],
     ["POST", `${clientBase}/carts`, germany, null],
@@ -72,16 +72,16 @@ test("two concurrent carts share one market read, and a failed read is tried aga
       if (refuse) return errorResponse(503, "GENERAL.UNAVAILABLE", "Unavailable");
       return marketRecord("de", { id: germany });
     }
-    return { type: "created", cart: cartRecord({ id: call.body.id, buyer: call.body.buyer, market_id: call.body.market_id }), recovery_token: "token" };
+    return { type: "created", cart: cartRecord({ id: call.body.id, party: call.body.party, market_id: call.body.market_id }), recovery_token: "token" };
   }, { answerMarkets: false });
   const api = storefront(visitorStorage());
-  await assert.rejects(api.commerce.cart({ buyer: user }).create({ id: ids.cart }), (error) => error.statusCode === 503);
+  await assert.rejects(api.commerce.cart({ party: user }).create({ id: ids.cart }), (error) => error.statusCode === 503);
   assert.equal(calls.filter((call) => call.path === `${clientBase}/carts`).length, 0);
   refuse = false;
   reads = 0;
   await Promise.all([
-    api.commerce.cart({ buyer: user }).create({ id: ids.cart }),
-    api.commerce.cart({ buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } }).create({ id: ids.otherCart }),
+    api.commerce.cart({ party: user }).create({ id: ids.cart }),
+    api.commerce.cart({ party: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } }).create({ id: ids.otherCart }),
   ]);
   assert.equal(reads, 1);
 });
@@ -89,13 +89,13 @@ test("two concurrent carts share one market read, and a failed read is tried aga
 test("a market read that answers another key, or a cart created in another market, is never selected", async (context) => {
   const storage = visitorStorage();
   recordFetch(context, () => marketRecord("other"), { answerMarkets: false });
-  await assert.rejects(storefront(storage).commerce.cart({ buyer: user }).create({ id: ids.cart }), (error) => error instanceof CartError && error.code === "answer_mismatch");
+  await assert.rejects(storefront(storage).commerce.cart({ party: user }).create({ id: ids.cart }), (error) => error instanceof CartError && error.code === "answer_mismatch");
   context.mock.restoreAll();
   recordFetch(context, (call) => {
     if (call.path.startsWith(`${clientBase}/markets/by-key/`)) return marketRecord("de", { id: germany });
     return { type: "created", cart: cartRecord({ id: call.body.id, market_id: austria }), recovery_token: "token" };
   }, { answerMarkets: false });
-  await assert.rejects(storefront(storage).commerce.cart({ buyer: user }).create({ id: ids.cart }), /different market/);
+  await assert.rejects(storefront(storage).commerce.cart({ party: user }).create({ id: ids.cart }), /different market/);
   assert.deepEqual(storage.keys("arky:selected-cart:v3:"), []);
   assert.deepEqual(storage.keys("arky:cart-token:v1:"), []);
 });
@@ -103,7 +103,7 @@ test("a market read that answers another key, or a cart created in another marke
 test("without a market in context, create refuses before sending, since a cart names its market", async (context) => {
   const calls = marketServer(context);
   const api = storefront(visitorStorage(), { market: undefined });
-  await assert.rejects(api.commerce.cart({ buyer: user }).create({ id: ids.cart }), (error) => error instanceof CartError && error.code === "not_ready");
+  await assert.rejects(api.commerce.cart({ party: user }).create({ id: ids.cart }), (error) => error instanceof CartError && error.code === "not_ready");
   assert.equal(calls.length, 0);
 });
 
@@ -113,20 +113,20 @@ test("a reorder builds its cart in the passed market", async (context) => {
     return { cart: { type: "created", cart: cartRecord({ id: call.body.id, market_id: call.body.market_id }), recovery_token: "token" }, left_out: [] };
   });
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
-  await client.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany });
+  await client.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, party: user, market_id: germany });
   assert.deepEqual(calls.at(-1).query, { sales_channel_id: ids.channel, market_id: germany });
-  assert.deepEqual(calls.at(-1).body, { id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany });
+  assert.deepEqual(calls.at(-1).body, { id: ids.otherCart, order_id: ids.order, party: user, market_id: germany, place_of_sale: { type: "none" } });
 });
 
 test("a reorder with an API token names its channel, market and language in the query, and the Server's refusal comes back", async (context) => {
   const calls = recordFetch(context, () => errorResponse(403, "GENERAL.FORBIDDEN", "Forbidden"));
   const client = createArky({ apiUrl, apiToken: `arky_api_${"a".repeat(42)}A` });
   await assert.rejects(
-    client.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany, language: "de" }),
+    client.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, order_id: ids.order, party: user, market_id: germany, language: "de" }),
     (error) => error.statusCode === 403 && error.code === "GENERAL.FORBIDDEN",
   );
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
-    ["POST", `${clientBase}/carts/reorder`, { sales_channel_id: ids.channel, market_id: germany, language: "de" }, { id: ids.otherCart, order_id: ids.order, buyer: user, market_id: germany }],
+    ["POST", `${clientBase}/carts/reorder`, { sales_channel_id: ids.channel, market_id: germany, language: "de" }, { id: ids.otherCart, order_id: ids.order, party: user, market_id: germany, place_of_sale: { type: "none" } }],
   ]);
 });
 
@@ -135,15 +135,15 @@ test("the current cart of one market is another market's empty slot, and a merge
   const records = new Map();
   const calls = marketServer(context, (call) => records.get(call.path.split("/").at(-1)));
   const api = storefront(storage);
-  await api.commerce.cart({ buyer: user }).create({ id: ids.cart });
+  await api.commerce.cart({ party: user }).create({ id: ids.cart });
   records.set(ids.cart, cartRecord({ id: ids.cart, market_id: germany }));
-  assert.equal((await api.commerce.cart({ buyer: user }).load()).id, ids.cart);
+  assert.equal((await api.commerce.cart({ party: user }).load()).id, ids.cart);
   api.setContext({ market: "at" });
-  assert.equal(await api.commerce.cart({ buyer: user }).load(), null);
+  assert.equal(await api.commerce.cart({ party: user }).load(), null);
   api.setContext({ market: "de" });
   records.set(ids.cart, cartRecord({ id: ids.cart, market_id: germany, status: { type: "merged", target_cart_id: ids.otherCart } }));
   records.set(ids.otherCart, cartRecord({ id: ids.otherCart, market_id: austria }));
-  assert.equal(await api.commerce.cart({ buyer: user }).load(), null);
+  assert.equal(await api.commerce.cart({ party: user }).load(), null);
   assert.deepEqual(storage.keys("arky:selected-cart:v3:"), []);
   assert.equal(calls.filter((call) => call.path === `${clientBase}/carts/${ids.otherCart}`).length, 1);
 });
@@ -169,7 +169,7 @@ test("a cart update names the market it moves to and carries each line with its 
 test("the space makes its cart in the current market through the same read", async (context) => {
   const calls = marketServer(context);
   const arky = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "de", sessionStorage: visitorStorage() });
-  const scope = { buyer: user };
+  const scope = { party: user };
   const german = arky.commerce.cart(scope);
   const created = await german.create({ id: ids.cart });
   assert.equal(created.market_id, germany);
@@ -220,9 +220,9 @@ test("a client cart names its place of sale only when the page names one, on cre
     return cartRecord({ updated_at: 1_700_000_000_002, place_of_sale: call.body.place_of_sale ?? { type: "none" } });
   });
   const api = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
-  await api.commerce.cart.create({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.cart, buyer: user, market_id: germany, place_of_sale: place });
-  await api.commerce.cart.create({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, buyer: user, market_id: germany });
-  await api.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.thirdCart, order_id: ids.order, buyer: user, market_id: germany, place_of_sale: { type: "none" } });
+  await api.commerce.cart.create({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.cart, party: user, market_id: germany, place_of_sale: place });
+  await api.commerce.cart.create({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.otherCart, party: user, market_id: germany });
+  await api.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.thirdCart, order_id: ids.order, party: user, market_id: germany, place_of_sale: { type: "none" } });
   await api.commerce.cart.update({ space_id: ids.space, id: ids.cart, expected_updated_at: 1_700_000_000_001, place_of_sale: place });
   const writes = calls.filter((call) => call.method !== "GET");
   assert.deepEqual(writes.map((call) => [call.method, call.path]), [
@@ -232,9 +232,9 @@ test("a client cart names its place of sale only when the page names one, on cre
     ["PUT", `${clientBase}/carts/${ids.cart}`],
   ]);
   assert.deepEqual(writes[0].query, { sales_channel_id: ids.channel, market_id: germany });
-  assert.deepEqual(writes[0].body, { id: ids.cart, buyer: user, market_id: germany, place_of_sale: place });
-  assert.equal("place_of_sale" in writes[1].body, false, "a cart that names no place takes the Server's default");
+  assert.deepEqual(writes[0].body, { id: ids.cart, party: user, market_id: germany, place_of_sale: place });
+  assert.deepEqual(writes[1].body, { id: ids.otherCart, party: user, market_id: germany, place_of_sale: { type: "none" } });
   assert.deepEqual(writes[2].query, { sales_channel_id: ids.channel, market_id: germany });
-  assert.deepEqual(writes[2].body, { id: ids.thirdCart, order_id: ids.order, buyer: user, market_id: germany, place_of_sale: { type: "none" } });
+  assert.deepEqual(writes[2].body, { id: ids.thirdCart, order_id: ids.order, party: user, market_id: germany, place_of_sale: { type: "none" } });
   assert.deepEqual(writes[3].body, { expected_updated_at: 1_700_000_000_001, place_of_sale: place });
 });

@@ -45,7 +45,7 @@ test("a space's automation keeps the app's id, key, nodes, and switch", async (c
     { key: "alert", type: { type: "send_email", recipients: [{ type: "access", access_id: access, language: "en" }, { type: "fixed_email", email: "owner@example.test", language: "bs" }], email, next: { type: "end" } } },
   ];
   const reminderNodes = [
-    { key: "reminder", type: { type: "order_booking_line_reminder", before: 86400, services: { type: "all" }, exit_on: [], reentry: "always", node_key: "sms" } },
+    { key: "reminder", type: { type: "order_booking_line_reminder", before: 86400, filters: [], exit_on: [], reentry: "always", node_key: "sms" } },
     { key: "sms", type: { type: "send_phone", recipients: [{ type: "subject" }], phone: { default_language: "en", content: { en: phone } }, next: { type: "end" } } },
   ];
   const saved = { id: automationId, space_id: space, key: "new-order-alert", type: "flow", status: { type: "active", since: 1 }, nodes: [], created_at: 1, updated_at: 2 };
@@ -95,7 +95,7 @@ test("phone wording lists Viber, WhatsApp and SMS in the order they are tried, a
     { type: "sms", text: "See you at {{booking.starts_at}}" },
   ];
   const nodes = [
-    { key: "reminder", type: { type: "order_booking_line_reminder", before: 86400, services: { type: "all" }, exit_on: [], reentry: "always", node_key: "sms" } },
+    { key: "reminder", type: { type: "order_booking_line_reminder", before: 86400, filters: [], exit_on: [], reentry: "always", node_key: "sms" } },
     { key: "sms", type: { type: "send_phone", recipients: [{ type: "subject" }], phone: { default_language: "bs", content: { bs: { channels } } }, next: { type: "end" } } },
   ];
   const preview = { type: "phone", language: "bs", channels: [{ type: "viber", text: "See you at 10:00" }, { type: "whats_app", text: "See you at 10:00" }, { type: "sms", text: "See you at 10:00" }] };
@@ -121,7 +121,7 @@ test("a booking reminder is sent under the automation node it names", async (con
     sent_at: 1_700_000_000_000,
   }));
   assert.deepEqual(
-    await client.automation.sendBookingReminder({ space_id: space, order_id: order, order_booking_item_id: item, automation_node_id: automationId }),
+    await client.automation.sendBookingReminder({ space_id: space, order_id: order, order_booking_line_id: item, automation_node_id: automationId }),
     {
       automation_id: phoneAutomationId,
       automation_node_id: automationId,
@@ -130,7 +130,7 @@ test("a booking reminder is sent under the automation node it names", async (con
     },
   );
   assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
-    ["POST", `/v1/spaces/${space}/orders/${order}/booking-items/${item}/reminder`, { automation_node_id: automationId }],
+    ["POST", `/v1/spaces/${space}/orders/${order}/booking-lines/${item}/reminder`, { automation_node_id: automationId }],
   ]);
 });
 
@@ -166,8 +166,8 @@ test("a Network space's sign-in wording lives in its own automations, as every s
   assert.equal("network" in client, false);
 });
 
-test("an automation can be run on demand without a wait boolean, returning a run or function output", async (context) => {
-  const runAnswer = { output: { ok: true }, outputs: { step1: { status: 200 } } };
+test("an automation can be run on demand without a wait boolean, returning no_output, output, or run", async (context) => {
+  const runAnswer = { type: "output", json: { ok: true, outputs: { step1: { status: 200 } } } };
   const { client, calls } = setup(context, () => runAnswer);
   const result = await client.automation.run({
     space_id: space,

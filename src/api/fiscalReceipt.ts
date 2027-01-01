@@ -38,7 +38,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
       options?: RequestOptions,
     ): Promise<PaginatedResponse<FiscalReceiptDetail>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<FiscalReceiptDetail>>(spacePath(space_id, collection), {
+      return apiConfig.httpClient.get<PaginatedResponse<FiscalReceiptDetail>>(spacePath(space_id, `${collection}/by-order`), {
         ...options,
         params: query,
       });
@@ -66,7 +66,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
           reason: params.reason,
           then: params.then,
           cashier_name: params.cashier_name,
-          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
+          cashier_tax_id: params.cashier_tax_id,
         },
         options,
       );
@@ -80,7 +80,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    deliver(params: DeliverFiscalReceiptParams, options?: RequestOptions): Promise<FiscalReceiptDetail> {
+    resendToTaxOffice(params: DeliverFiscalReceiptParams, options?: RequestOptions): Promise<FiscalReceiptDetail> {
       return apiConfig.httpClient.post<FiscalReceiptDetail>(
         `${receiptPath(params.space_id, params.fiscal_receipt_id)}/deliver`,
         { expected_updated_at: params.expected_updated_at },
@@ -94,7 +94,7 @@ export const createFiscalReceiptApi = (apiConfig: ApiConfig) => {
         {
           fiscal_device_id: params.fiscal_device_id,
           cashier_name: params.cashier_name,
-          ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
+          cashier_tax_id: params.cashier_tax_id,
         },
         options,
       );

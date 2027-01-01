@@ -1,5 +1,5 @@
 import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
-import type { Currency, DataResidency, SortDirection, SpaceRetention, TaxMode, When } from "./common";
+import type { Currency, DataResidency, SortDirection, SpaceRetention, TaxMode, TestStoreDelivery, When } from "./common";
 import type { QueryMode } from "./content";
 import type { IndexRecordQuery } from "./lookup";
 
@@ -75,6 +75,7 @@ export type SpaceType =
       network_space_id: string;
       standard_space_id: string;
       status: TestSpaceStatus;
+      test_delivery: TestStoreDelivery;
     };
 
 export type SpaceTypeName = SpaceType["type"];
@@ -115,7 +116,16 @@ export interface Space {
   type: SpaceType;
   network_people_scope: NetworkPeopleScope;
   effective_residency: DataResidency;
-  retention: SpaceRetention;
+  retention: SpaceRetention[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
+export interface SpaceSummary {
+  id: string;
+  key: string;
+  type: SpaceType;
+  retention: SpaceRetention[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -124,7 +134,7 @@ export interface SpaceRead extends Space {
   owner_email?: string;
 }
 
-export type NetworkSpace = Space;
+export type NetworkSpace = SpaceSummary;
 
 export type PlanLimit = { type: "unlimited" } | { type: "max"; count: number };
 
@@ -134,9 +144,9 @@ export type FeatureType =
   | "booking_services"
   | "products"
   | "booking_resources"
-  | "subscription_access"
+  | "sellable_accesses"
   | "media"
-  | "team_seats"
+  | "space_grants"
   | "automations"
   | "webhooks"
   | "inboxes"
@@ -156,7 +166,32 @@ export type MonthFeatureType =
 
 export type DayFeatureType = "phone_messages_day";
 
-export type PlanFeatures = Record<FeatureType | MonthFeatureType | DayFeatureType, PlanLimit>;
+export type PlanFeature =
+  | { type: "collections"; limit: PlanLimit }
+  | { type: "records"; limit: PlanLimit }
+  | { type: "booking_services"; limit: PlanLimit }
+  | { type: "products"; limit: PlanLimit }
+  | { type: "booking_resources"; limit: PlanLimit }
+  | { type: "sellable_accesses"; limit: PlanLimit }
+  | { type: "media"; limit: PlanLimit }
+  | { type: "space_grants"; limit: PlanLimit }
+  | { type: "automations"; limit: PlanLimit }
+  | { type: "webhooks"; limit: PlanLimit }
+  | { type: "inboxes"; limit: PlanLimit }
+  | { type: "identity_batches"; limit: PlanLimit }
+  | { type: "test_spaces"; limit: PlanLimit }
+  | { type: "space_locations"; limit: PlanLimit }
+  | { type: "agent_seconds_month"; limit: PlanLimit }
+  | { type: "ai_spend_nanodollars_month"; limit: PlanLimit }
+  | { type: "transcriptions_month"; limit: PlanLimit }
+  | { type: "call_seconds_month"; limit: PlanLimit }
+  | { type: "sms_month"; limit: PlanLimit }
+  | { type: "viber_messages_month"; limit: PlanLimit }
+  | { type: "whatsapp_messages_month"; limit: PlanLimit }
+  | { type: "phone_messages_day"; limit: PlanLimit }
+  | { type: "emails_month"; limit: PlanLimit };
+
+export type PlanFeatures = PlanFeature[];
 
 export type SpaceUsageAllowance =
   | { type: "limited"; limit: number }
@@ -205,6 +240,7 @@ export type CreateSpaceType =
       owner: CreateSpaceOwner;
       network_access_ids: string[];
       initial_plan?: InitialPlan;
+      residency: DataResidency;
     }
   | { type: "standard_test"; standard_space_id: string };
 
@@ -225,6 +261,7 @@ export interface CreateSpaceParams {
   id: string;
   type: CreateSpaceType;
   key: string;
+  retention: SpaceRetention[];
   market: CreateSpaceMarketInput;
   sales_channel: CreateSpaceSalesChannelInput;
 }
@@ -264,6 +301,8 @@ export interface CreateNetworkSpaceParams {
   id: string;
   type: "isolated_network" | "shared_network" | "hybrid_network";
   key: string;
+  residency: DataResidency;
+  retention: SpaceRetention[];
   market: CreateSpaceMarketInput;
   sales_channel: CreateSpaceSalesChannelInput;
   owner: CreateNetworkSpaceOwner;
@@ -280,7 +319,7 @@ export interface UpdateSpaceParams {
   expected_updated_at: EpochMilliseconds;
   key?: string;
   residency?: DataResidency;
-  retention?: SpaceRetention;
+  retention?: SpaceRetention[];
 }
 
 export interface ArchiveSpaceParams {
@@ -408,11 +447,24 @@ export interface ResumeSpaceParams {
   expected_updated_at: EpochMilliseconds;
 }
 
+export interface TransferSpaceOwnershipParams {
+  space_id: string;
+  target_identity_id: string;
+  expected_updated_at: EpochMilliseconds;
+}
+
+export interface SetTestDeliveryParams {
+  space_id: string;
+  test_delivery: TestStoreDelivery;
+  expected_updated_at: EpochMilliseconds;
+}
+
 export interface RequestSpaceDeletionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   confirmation: string;
-  acknowledge_open_disputes?: boolean;
+  acknowledge_open_disputes: boolean;
+  acknowledge_retained_records: boolean;
 }
 
 export interface FindTestSpacesParams { space_id: string; limit?: number; cursor?: string | null }

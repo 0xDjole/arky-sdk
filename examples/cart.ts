@@ -1,15 +1,15 @@
 import { recordField } from "arky-sdk";
-import { arky, buyer, productTexts } from "./setup.js";
+import { store, party, productTexts } from "./setup.js";
 
-export const cart = arky.commerce.cart({ buyer });
+export const cart = store.commerce.cart({ party });
 
 cart.item_count.subscribe((count) => console.log("items in the cart", count));
 cart.status.subscribe((status) => {
   if (status.error) console.log("show the CMS text for", status.error.code);
 });
 
-const product = await arky.commerce.product.getByKey({ key: "house-blend" });
-const variant = await arky.commerce.productVariant.get({
+const product = await store.commerce.product.getByKey({ key: "house-blend" });
+const variant = await store.commerce.productVariant.get({
   product_id: product.id,
   id: "0195f7c2-6a4b-7d8e-9f01-23456789abcd",
   include_price: true,
@@ -30,7 +30,7 @@ if (line) {
 
 const quote = await cart.quote();
 const products = quote.lines.flatMap((quoted) => (quoted.type === "product" ? [quoted] : []));
-const texts = await arky.content.loadLinked({
+const texts = await store.content.loadLinked({
   ...productTexts,
   target_ids: products.map((quoted) => quoted.product_id),
 });
@@ -45,7 +45,7 @@ console.log(rows, quote.totals.total, quote.currency);
 const question = cart.forms.get().find(({ form, answered }) => form.type === "required_every_time" && !answered);
 if (question) {
   const answerId = crypto.randomUUID();
-  await arky.content.collectionRecord.create({
+  await store.content.collectionRecord.create({
     id: answerId,
     collection_id: question.form.collection_id,
     key: answerId,

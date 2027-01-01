@@ -1,5 +1,6 @@
 import type { QueryParams } from "../utils/queryParams";
 import type { ArkyApiError } from "./apiError";
+import type { RefusalCode } from "./refusalCodes";
 
 export interface TokenSet {
   id?: string;
@@ -34,6 +35,7 @@ export interface RequestErrorContext {
 export interface AdminRequestOptions<T = unknown> {
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  timeoutMs?: number;
   onSuccess?: (ctx: RequestSuccessContext<T>) => void | Promise<void>;
   onError?: (ctx: RequestErrorContext) => void | Promise<void>;
 }
@@ -44,7 +46,7 @@ export interface RequestOptions<T = unknown> extends AdminRequestOptions<T> {
   market?: string;
 }
 
-export type ClientRequestOptions<T = unknown> = RequestOptions<T>;
+export type StorefrontRequestOptions<T = unknown> = RequestOptions<T>;
 
 export type TransportOptions<T = unknown> = RequestOptions<T> & { params?: QueryParams };
 
@@ -77,11 +79,12 @@ export interface HttpClientConfig {
   assertTarget?: (path: string) => void;
   onRefused?: (error: ArkyApiError) => void;
   redirect?: RequestRedirect;
+  timeoutMs?: number;
 }
 
 export interface ServerError {
   message: string;
-  error: string;
+  error: RefusalCode;
   statusCode: number;
   validationErrors: Array<{ field: string; error: string }>;
 }

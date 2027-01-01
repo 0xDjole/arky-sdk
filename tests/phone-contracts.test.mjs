@@ -19,14 +19,14 @@ test("a space's Twilio login carries no sender, and its SMS number and SMS name 
   await api.replaceTwilioAuthToken({ space_id: spaceId, id: loginId, expected_updated_at: 2, auth_token: "twilio-next" });
   await api.connectSmsNumber({ space_id: spaceId, id: lineId, provider_id: loginId, number: "+38761000111" });
   await api.connectSmsName({ space_id: spaceId, id: ids.picked, provider_id: loginId, name: "Clinic" });
-  await api.setStatus({ space_id: spaceId, id: loginId, expected_updated_at: 4, status: "disabled" });
+  await api.setStatus({ space_id: spaceId, id: loginId, expected_updated_at: 4, status: { type: "disabled" } });
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/twilio`, { id: loginId, account_sid: `AC${"1".repeat(32)}`, auth_token: "twilio-token" }],
-    ["POST", `${base}/twilio/${loginId}/replace-auth-token`, { expected_updated_at: 2, auth_token: "twilio-next" }],
+    ["POST", `${base}/twilio`, { type: "real", id: loginId, account_sid: `AC${"1".repeat(32)}`, auth_token: "twilio-token" }],
+    ["PUT", `${base}/twilio/${loginId}/secret`, { expected_updated_at: 2, auth_token: "twilio-next" }],
     ["POST", `${base}/sms-number`, { id: lineId, provider_id: loginId, number: "+38761000111" }],
     ["POST", `${base}/sms-name`, { id: ids.picked, provider_id: loginId, name: "Clinic" }],
-    ["PUT", `${base}/${loginId}/status`, { expected_updated_at: 4, status: "disabled" }],
+    ["PUT", `${base}/${loginId}/status`, { expected_updated_at: 4, status: { type: "disabled" } }],
   ]);
   for (const removed of ["connectNetworkTwilio", "setSmsSender"]) assert.equal(removed in api, false, removed);
   await assert.rejects(async () => api.connectSmsNumber({ space_id: spaceId, id: lineId, provider_id: "twilio", number: "+38761000111" }), TypeError);
@@ -40,21 +40,19 @@ test("a test space connects its simulated Twilio and ElevenLabs keylessly, a spa
   const api = admin().space.provider;
   await api.connectSimulatedTwilio({ space_id: spaceId, id: loginId });
   await api.connectElevenLabs({ space_id: spaceId, id: loginId, api_key: "sk_elevenlabs", region: "eu" });
-  assert.deepEqual(await api.connectSimulatedElevenLabs({ space_id: spaceId, id: loginId }), login);
   assert.deepEqual(await api.connectSimulatedElevenLabs({ space_id: spaceId, id: loginId, region: "eu" }), login);
   await api.setUpElevenLabsAgain({ space_id: spaceId, id: loginId, expected_updated_at: 2 });
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/simulated-twilio`, { id: loginId }],
-    ["POST", `${base}/elevenlabs`, { id: loginId, api_key: "sk_elevenlabs", region: "eu" }],
-    ["POST", `${base}/simulated-elevenlabs`, { id: loginId }],
-    ["POST", `${base}/simulated-elevenlabs`, { id: loginId, region: "eu" }],
+    ["POST", `${base}/twilio`, { type: "simulated", id: loginId }],
+    ["POST", `${base}/elevenlabs`, { type: "real", id: loginId, api_key: "sk_elevenlabs", region: "eu" }],
+    ["POST", `${base}/elevenlabs`, { type: "simulated", id: loginId, region: "eu" }],
     ["POST", `${base}/${loginId}/elevenlabs-setup`, { expected_updated_at: 2 }],
   ]);
   await assert.rejects(async () => api.connectSimulatedTwilio({ space_id: spaceId, id: "simulated" }), TypeError);
   await assert.rejects(async () => api.connectElevenLabs({ space_id: spaceId, id: "own", api_key: "k", region: "eu" }), TypeError);
-  await assert.rejects(async () => api.connectSimulatedElevenLabs({ space_id: spaceId, id: "simulated" }), TypeError);
-  assert.equal(calls.length, 5);
+  await assert.rejects(async () => api.connectSimulatedElevenLabs({ space_id: spaceId, id: "simulated", region: "eu" }), TypeError);
+  assert.equal(calls.length, 4);
 });
 
 test("members who save inbox flows list the space's own logins and its parent's by id, type and status", async (context) => {
@@ -117,16 +115,16 @@ test("a phone line an inbox or an access still names is refused with the holder 
 test("a space connects its own Anthropic key, and a test space the simulated Anthropic with no key", async (context) => {
   const own = { id: loginId, space_id: spaceId, type: { type: "anthropic" }, status: "active", created_at: 1, updated_at: 2 };
   const simulated = { ...own, type: { type: "simulated_anthropic" } };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-anthropic") ? simulated : own);
+  const calls = recordFetch(context, (call) => call.path.endsWith("/anthropic") && call.body?.type === "simulated" ? simulated : own);
   const api = admin().space.provider;
   assert.deepEqual(await api.connectAnthropic({ space_id: spaceId, id: loginId, api_key: "sk-ant-own" }), own);
   assert.deepEqual(await api.connectSimulatedAnthropic({ space_id: spaceId, id: loginId }), simulated);
   assert.deepEqual(await api.replaceAnthropicKey({ space_id: spaceId, id: loginId, expected_updated_at: 2, api_key: "sk-ant-next" }), own);
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/anthropic`, { id: loginId, api_key: "sk-ant-own" }],
-    ["POST", `${base}/simulated-anthropic`, { id: loginId }],
-    ["POST", `${base}/anthropic/${loginId}/replace-api-key`, { expected_updated_at: 2, api_key: "sk-ant-next" }],
+    ["POST", `${base}/anthropic`, { type: "real", id: loginId, api_key: "sk-ant-own" }],
+    ["POST", `${base}/anthropic`, { type: "simulated", id: loginId }],
+    ["PUT", `${base}/anthropic/${loginId}/secret`, { expected_updated_at: 2, api_key: "sk-ant-next" }],
   ]);
   await assert.rejects(async () => api.connectAnthropic({ space_id: spaceId, id: "own", api_key: "k" }), TypeError);
   await assert.rejects(async () => api.connectSimulatedAnthropic({ space_id: spaceId, id: "simulated" }), TypeError);
@@ -171,7 +169,7 @@ test("a space connects its own Infobip login and a test space its simulated Info
     updated_at: 5,
   };
   const calls = recordFetch(context, (call) => {
-    if (call.path.endsWith("/simulated-infobip")) return simulated;
+    if (call.path.endsWith("/infobip") && call.body?.type === "simulated") return simulated;
     if (call.path.includes("/phone-numbers")) return readyLine;
     return own;
   });
@@ -183,8 +181,8 @@ test("a space connects its own Infobip login and a test space its simulated Info
       base_url: "https://example.api.infobip.com",
       api_key: "ib-key",
       webhook_secret: "ib-secret",
-      calls_configuration_id: "calls-cfg-1",
-      sip_trunk_id: "sip-trunk-1",
+      calls: { type: "configured", calls_configuration_id: "calls-cfg-1", sip_trunk_id: "sip-trunk-1" },
+      region: "eu_residency",
     }),
     own,
   );
@@ -195,7 +193,7 @@ test("a space connects its own Infobip login and a test space its simulated Info
       space_id: spaceId,
       id: loginId,
       expected_updated_at: 2,
-      calls_configuration_id: "calls-cfg-2",
+      calls: { type: "configured", calls_configuration_id: "calls-cfg-2", sip_trunk_id: "sip-trunk-2" },
     }),
     own,
   );
@@ -207,24 +205,24 @@ test("a space connects its own Infobip login and a test space its simulated Info
       "POST",
       `${base}/infobip`,
       {
+        type: "real",
         id: loginId,
         base_url: "https://example.api.infobip.com",
         api_key: "ib-key",
         webhook_secret: "ib-secret",
-        calls_configuration_id: "calls-cfg-1",
-        sip_trunk_id: "sip-trunk-1",
+        calls: { type: "configured", calls_configuration_id: "calls-cfg-1", sip_trunk_id: "sip-trunk-1" },
+        region: "eu_residency",
       },
     ],
-    ["POST", `${base}/simulated-infobip`, { id: loginId }],
-    ["PUT", `${base}/${loginId}/infobip-keys`, { expected_updated_at: 2, api_key: "ib-next", webhook_secret: null }],
+    ["POST", `${base}/infobip`, { type: "simulated", id: loginId }],
+    ["PUT", `${base}/infobip/${loginId}/secret`, { expected_updated_at: 2, api_key: "ib-next", webhook_secret: null }],
     [
       "PUT",
       `${base}/${loginId}/infobip-config`,
       {
         expected_updated_at: 2,
         base_url: null,
-        calls_configuration_id: "calls-cfg-2",
-        sip_trunk_id: null,
+        calls: { type: "configured", calls_configuration_id: "calls-cfg-2", sip_trunk_id: "sip-trunk-2" },
       },
     ],
     ["POST", `${base}/sms-number`, { id: lineId, provider_id: loginId, number: "+38761000111" }],
@@ -238,8 +236,8 @@ test("a space connects its own Infobip login and a test space its simulated Info
         base_url: "https://example.api.infobip.com",
         api_key: "k",
         webhook_secret: "s",
-        calls_configuration_id: "c",
-        sip_trunk_id: "t",
+        calls: { type: "none" },
+        region: "standard",
       }),
     TypeError,
   );
@@ -250,16 +248,16 @@ test("a space connects its own Infobip login and a test space its simulated Info
 test("a space connects its own DeepSeek key, and a test space the simulated DeepSeek with no key", async (context) => {
   const own = { id: loginId, space_id: spaceId, type: { type: "deepseek" }, status: "active", created_at: 1, updated_at: 2 };
   const simulated = { ...own, type: { type: "simulated_deepseek" } };
-  const calls = recordFetch(context, (call) => call.path.endsWith("/simulated-deepseek") ? simulated : own);
+  const calls = recordFetch(context, (call) => call.path.endsWith("/deepseek") && call.body?.type === "simulated" ? simulated : own);
   const api = admin().space.provider;
   assert.deepEqual(await api.connectDeepSeek({ space_id: spaceId, id: loginId, api_key: "sk-example-own" }), own);
   assert.deepEqual(await api.connectSimulatedDeepSeek({ space_id: spaceId, id: loginId }), simulated);
   assert.deepEqual(await api.replaceDeepSeekKey({ space_id: spaceId, id: loginId, expected_updated_at: 2, api_key: "sk-example-next" }), own);
   const base = `/v1/spaces/${spaceId}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${base}/deepseek`, { id: loginId, api_key: "sk-example-own" }],
-    ["POST", `${base}/simulated-deepseek`, { id: loginId }],
-    ["POST", `${base}/deepseek/${loginId}/replace-api-key`, { expected_updated_at: 2, api_key: "sk-example-next" }],
+    ["POST", `${base}/deepseek`, { type: "real", id: loginId, api_key: "sk-example-own" }],
+    ["POST", `${base}/deepseek`, { type: "simulated", id: loginId }],
+    ["PUT", `${base}/deepseek/${loginId}/secret`, { expected_updated_at: 2, api_key: "sk-example-next" }],
   ]);
   await assert.rejects(async () => api.connectDeepSeek({ space_id: spaceId, id: "own", api_key: "k" }), TypeError);
   await assert.rejects(async () => api.connectSimulatedDeepSeek({ space_id: spaceId, id: "simulated" }), TypeError);

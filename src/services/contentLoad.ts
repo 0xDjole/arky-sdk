@@ -16,12 +16,12 @@ import type {
   LoadedContent,
   ResolvedContentFields,
 } from "../types/contentView";
-import type { ClientCollectionRecordFindParams } from "../types/lookup";
+import type { StorefrontCollectionRecordFindParams } from "../types/lookup";
 import { ArkyError } from "../types/apiError";
 import { collectFieldReferences, selectLocalizedText } from "../utils/fields";
 
 type CollectionPage = Omit<FindCollectionRecordPageParams, "space_id" | "id"> & { collection_id: string };
-type IndexPage = ClientCollectionRecordFindParams;
+type IndexPage = StorefrontCollectionRecordFindParams;
 
 export interface ContentReads {
   getRecord(params: { id: string }, options?: RequestOptions): Promise<CollectionRecord>;

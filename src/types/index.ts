@@ -51,8 +51,10 @@ export type * from "./cart";
 export { cartBookingLines, cartLinesOfType, cartProductLines, cartSubscriptionLines } from "./cart";
 export type * from "./order";
 export {
+  isOrderBookingConfirmed,
+  isOrderLinePending,
+  orderBookingAddonLines,
   orderBookingLines,
-  orderBookingSupplementLines,
   orderLinesOfType,
   orderProductLines,
   orderRentalLines,
@@ -72,12 +74,20 @@ export { MonriCheckoutError } from "./monriCheckout";
 export type * from "./embeddedCheckout";
 export type {
   ApiErrorResponse,
+  ArkyApiErrorCode,
   ArkyApiErrorDetails,
   ArkyErrorInfo,
   ArkyNetworkErrorCode,
   ArkyNetworkErrorDetails,
 } from "./apiError";
-export { ArkyError, ArkyApiError, ArkyNetworkError, isArkyApiError, isIndexCursorConflict } from "./apiError";
+export {
+  ArkyError,
+  ArkyApiError,
+  ArkyNetworkError,
+  isArkyApiError,
+  isIndexCursorConflict,
+  isRefusalCode,
+} from "./apiError";
 export type * from "./live";
 export type * from "./job";
 export type * from "./contentView";
@@ -89,3 +99,4 @@ export { FulfillmentSelectionError } from "./fulfillmentSelection";
 export type * from "./fiscalDevice";
 export type * from "./fiscalReceipt";
 export type * from "./delegate";
+export * from "./refusalCodes";

@@ -8,8 +8,13 @@ export type ProductLookupField = "key" | "status" | "created_at" | "updated_at";
 
 type EmbeddingDimensions = 256 | 512 | 1024 | 1536;
 
+export type EmbeddedField =
+  | { type: "key" }
+  | { type: "field"; field_id: string }
+  | ({ type: "linked" } & IndexLinkedField);
+
 export type EmbeddingConfig = {
-  fields: string[];
+  fields: EmbeddedField[];
   provider_id: string;
 } & (
   | { model: "text-embedding-3-large"; dimensions: EmbeddingDimensions | 3072 }
@@ -17,6 +22,15 @@ export type EmbeddingConfig = {
 );
 
 export type IndexEmbedding = { type: "none" } | { type: "embedded"; config: EmbeddingConfig };
+
+export type IndexTexts =
+  | { type: "none" }
+  | { type: "all" }
+  | { type: "fields"; fields: IndexLinkedField[] };
+
+export type IndexReplacement =
+  | { type: "none" }
+  | { type: "replaces"; index_id: string };
 
 export type IndexLanguage = { type: "all" } | { type: "language"; language: string };
 
@@ -69,8 +83,8 @@ export type ListSource =
   | "access_offerings"
   | "inboxes"
   | "access"
-  | "access_grants"
-  | "default_access_grants"
+  | "space_grants"
+  | "everyone_access_grants"
   | "audit_logs"
   | "jobs"
   | "automations"
@@ -80,25 +94,25 @@ export type ListSource =
   | "experiments"
   | "layouts"
   | "standard_spaces"
-  | "network_spaces";
+  | "networks";
 
 export type RecordAggregateMetric =
   | { type: "count" }
   | { type: "average"; field_id: string };
 
 export type IndexType =
-  | { type: "product_search"; fields: string[]; links: IndexLink[]; embedding: IndexEmbedding }
+  | { type: "product_search"; texts: IndexTexts; links: IndexLink[]; embedding: IndexEmbedding }
   | {
       type: "catalog_item_search";
       sales_channel_id: string;
       market_id: string;
       price_list_id: string;
       language: IndexLanguage;
-      fields: string[];
+      texts: IndexTexts;
       links: IndexLink[];
       embedding: IndexEmbedding;
     }
-  | { type: "record_search"; collection_id: string; sort_field_ids?: string[]; embedding: IndexEmbedding }
+  | { type: "record_search"; collection_id: string; sort_field_ids: string[]; embedding: IndexEmbedding }
   | {
       type: "record_aggregate";
       collection_id: string;
@@ -145,28 +159,27 @@ export type IndexType =
     }
   | {
       type: "identity_record_search";
-      identity_scope: IdentityScope;
       identity_index_id: string;
       record_lookup_id: string;
     }
   | { type: "platform_identity_search" }
   | { type: "platform_space_search" }
   | { type: "space_search" }
-  | { type: "space_identity_access_search" }
+  | { type: "space_grant_search" }
   | { type: "identity_space_grant_search" }
-  | { type: "own_identity_access_search" }
+  | { type: "own_space_grant_search" }
   | { type: "message_search" }
   | { type: "suppression_search" }
   | { type: "action_search" }
   | { type: "subscription_search" }
   | { type: "company_search" }
   | { type: "company_location_search" }
-  | { type: "company_identity_access_search" }
+  | { type: "company_grant_search" }
   | { type: "collection_search" }
   | { type: "media_search" }
   | { type: "product_variant_search" }
-  | { type: "digital_library_grant_search" }
-  | { type: "digital_library_asset_search" }
+  | { type: "digital_purchase_search" }
+  | { type: "digital_library_file_search" }
   | { type: "booking_offering_search" }
   | { type: "promotion_search" }
   | { type: "promotion_code_search" }
@@ -190,12 +203,10 @@ export type IndexType =
 
 export type IndexTypeName = IndexType["type"];
 
-export type IndexReplacement = { type: "none" } | { type: "replaces"; index_id: string };
-
 export type IndexCleanup =
-  | { type: "waiting"; attempt: number }
+  | { type: "waiting" }
   | { type: "claimed"; claim_id: string; attempt: number }
-  | { type: "exhausted"; attempt: number }
+  | { type: "exhausted" }
   | { type: "complete" };
 
 export type IndexFailure =
@@ -205,28 +216,18 @@ export type IndexFailure =
   | { type: "attempts_exhausted" }
   | { type: "internal_error" };
 
-export interface IndexBuildPoint {
-  id: string;
-  revision: number;
-}
-
-export type IndexBuildCursor =
-  | { type: "start" }
-  | { type: "after"; key: string }
-  | { type: "confirm"; next: OptionalText; points: IndexBuildPoint[] }
-  | { type: "done" };
-
 export type IndexStatus =
-  | { type: "queued"; replaces: IndexReplacement; attempt: number }
+  | { type: "queued"; attempt: number }
+  | { type: "finding_end"; claim_id: string; attempt: number }
   | {
-      type: "building";
-      replaces: IndexReplacement;
+      type: "copying";
       claim_id: string;
-      upper_bound: OptionalText;
-      cursor: IndexBuildCursor;
+      upper_bound: string;
+      after: OptionalText;
       processed: number;
       attempt: number;
     }
+  | { type: "copied"; claim_id: string; processed: number; attempt: number }
   | { type: "ready" }
   | { type: "failed"; reason: IndexFailure; cleanup: IndexCleanup }
   | { type: "removing"; cleanup: IndexCleanup };
@@ -261,12 +262,11 @@ export type IndexTarget =
   | "identities"
   | "identity_records"
   | "access"
-  | "access_grants"
   | "access_offerings"
   | "subscriptions"
   | "companies"
   | "company_locations"
-  | "company_identity_access"
+  | "company_grants"
   | "carts"
   | "orders"
   | "order_booking_lines"
@@ -286,8 +286,8 @@ export type IndexTarget =
   | "messages"
   | "suppressions"
   | "actions"
-  | "digital_library_grants"
-  | "digital_library_assets"
+  | "digital_purchases"
+  | "digital_library_files"
   | "locations"
   | "markets"
   | "sales_channels"
@@ -308,10 +308,10 @@ export type IndexTarget =
   | "layouts"
   | "platform_spaces"
   | "platform_identities"
-  | "identity_access"
-  | "default_access_grants"
+  | "space_grants"
+  | "everyone_access_grants"
   | "standard_spaces"
-  | "network_spaces";
+  | "networks";
 
 export interface CreateIndexParams {
   space_id: string;
@@ -377,11 +377,24 @@ export interface CollectionQueryParams {
   cursor?: string | null;
 }
 
+export type RecordStatusFilter =
+  | "draft"
+  | "scheduled"
+  | "scheduled_failed"
+  | "active"
+  | "draft_update"
+  | "scheduled_update"
+  | "scheduled_update_failed"
+  | "archived"
+  | "final"
+  | "withdrawn"
+  | "deleting";
+
 export interface CollectionRecordSearchParams {
   identity_key?: string;
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
-  status?: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
+  status?: RecordStatusFilter;
   filters?: FieldQuery[];
   sort_field?: "key" | "status" | "created_at" | "updated_at" | (string & {});
   sort_direction?: SortDirection;
@@ -413,7 +426,7 @@ export type CollectionRecordFindParams = {
   index: string;
 } & CollectionRecordQueryParams;
 
-export type ClientCollectionRecordFindParams =
+export type StorefrontCollectionRecordFindParams =
   | ({ collection_id: string; index: string } & Omit<CollectionRecordSearchParams, "status">)
   | ({ collection_id: string; index: string } & LookupQueryParams);
 
@@ -422,7 +435,7 @@ export interface ProductSearchQueryParams {
   mode?: "keyword" | "semantic" | "hybrid";
   status?: "active" | "draft" | "archived";
   records?: IndexRecordQuery[];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
+  sort_field?: "key" | "position" | "status" | "created_at" | "updated_at";
   sort_direction?: SortDirection;
   created_at_from?: EpochMilliseconds;
   created_at_to?: EpochMilliseconds;
@@ -433,6 +446,19 @@ export interface ProductSearchQueryParams {
 export type ProductQueryParams = LookupQueryParams | ProductSearchQueryParams;
 
 export interface BookingServiceQueryParams {
+  status?: "draft" | "active" | "archived";
+  sort_field?: "key" | "position" | "status" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  query?: string;
+  mode?: "keyword" | "semantic" | "hybrid";
+  records?: IndexRecordQuery[];
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface StorefrontBookingServiceQueryParams {
   sales_channel_id?: string;
   market_id?: string;
   price_list_id?: string;
@@ -447,6 +473,18 @@ export interface BookingServiceQueryParams {
 }
 
 export interface BookingResourceQueryParams {
+  query?: string;
+  status?: "draft" | "active" | "archived" | "deleting";
+  records?: IndexRecordQuery[];
+  sort_field?: "key" | "position" | "status" | "created_at" | "updated_at";
+  sort_direction?: SortDirection;
+  created_at_from?: EpochMilliseconds;
+  created_at_to?: EpochMilliseconds;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface StorefrontBookingResourceQueryParams {
   sales_channel_id?: string;
   market_id?: string;
   price_list_id?: string;
@@ -455,12 +493,7 @@ export interface BookingResourceQueryParams {
   booking_offering_id?: string;
   query?: string;
   mode?: "keyword" | "semantic" | "hybrid";
-  status?: "draft" | "active" | "archived" | "deleting";
   records?: IndexRecordQuery[];
-  sort_field?: "key" | "status" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
-  created_at_from?: EpochMilliseconds;
-  created_at_to?: EpochMilliseconds;
   limit?: number;
   cursor?: string | null;
 }
@@ -583,7 +616,7 @@ export interface MeFindBookingsParams {
   cursor?: string | null;
 }
 
-export interface MeFindMembershipsParams {
+export interface MeFindSpaceGrantsParams {
   index: string;
   limit?: number;
   cursor?: string | null;

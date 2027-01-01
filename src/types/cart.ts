@@ -7,6 +7,7 @@ import type {
   EmailContact,
   OptionalAddress,
   OptionalEmailContact,
+  OptionalPhone,
   OptionalText,
   PlaceOfSale,
   PostalAddress,
@@ -22,13 +23,13 @@ import type { DeliveryEstimate } from "./shipping";
 import type { PaymentTerms } from "./company";
 import type {
   CheckoutPaymentAction,
-  ClientPaymentMethodSetupStart,
-  PaymentMethodSetupStart,
+  StorefrontSavedCardSetupStart,
+  SavedCardSetupStart,
 } from "./payment";
-import type { AcceptedPrice, BookingPriceUnit } from "./price";
+import type { AcceptedPrice, BookingPriceUnit, LowestBefore } from "./price";
 import type { AccessForm } from "./permission";
 import type {
-  ClientSubscriptionStart,
+  StorefrontSubscriptionStart,
   SubscriptionDeliveryTerms,
   SubscriptionOccurrence,
   SubscriptionProductChoice,
@@ -40,11 +41,11 @@ import type {
   SwitchAdjustment,
 } from "./subscription";
 import type {
-  BookingSupplementPrice,
+  BookingAddonPrice,
+  CartDiscount,
   DeliveryMoney,
   DeliveryTiming,
   LineMoney,
-  OrderContact,
   OrderDiscount,
   OrderLineFulfillment,
   OrderLinePrice,
@@ -55,12 +56,18 @@ import type {
 import type { BookingPick, BookingPlan, ProductReference } from "./product";
 import type { DocumentItem } from "./invoice";
 
-export type { ClientSubscriptionStart } from "./subscription";
-export type CartBuyer =
+export type { StorefrontSubscriptionStart } from "./subscription";
+export type CartParty =
   | { type: "identity" }
   | { type: "company"; company_id: string; purchase_order: PurchaseOrder }
   | { type: "company_location"; company_location_id: string; purchase_order: PurchaseOrder }
   | { type: "company_location_selection"; company_id: string; purchase_order: PurchaseOrder };
+
+export interface CartContact {
+  email: OptionalEmailContact;
+  name: ContactName;
+  phone: OptionalPhone;
+}
 
 export type CartStatus =
   | { type: "active" }
@@ -71,7 +78,7 @@ export type CartStatus =
   | { type: "expired" };
 
 export type CartOrigin =
-  | { type: "client"; session_id: string }
+  | { type: "session"; session_id: string }
   | { type: "reorder"; session_id: string; order_id: string }
   | { type: "space" }
   | { type: "agent_call"; step_id: string; conversation_message_id: string; verified: boolean }
@@ -92,7 +99,7 @@ export type CartDeliveryDestinationInput =
   | { type: "delivery"; address: PostalAddressInput }
   | { type: "pickup"; location_id: string };
 
-export type CartShipping = { type: "unselected" } | { type: "selected"; shipping_rate_id: string };
+export type CartShipping = { type: "unselected" } | { type: "selected"; shipping_method_id: string };
 
 export interface CartSubscriptionDelivery {
   id: string;
@@ -117,7 +124,7 @@ export type CartLineType =
       requested_interval: TimeRange;
       guests: number;
       picks: BookingPick[];
-      session: CartBookingSession;
+      pass_session: CartBookingSession;
       allow_overbook: boolean;
     }
   | {
@@ -149,7 +156,7 @@ export type CartLineTypeInput =
       requested_interval: TimeRange;
       guests: number;
       picks?: BookingPick[];
-      session?: CartBookingSession;
+      pass_session?: CartBookingSession;
       allow_overbook?: boolean;
     }
   | {
@@ -199,14 +206,36 @@ export interface CartDeliveryInput {
 
 export type CartSupersession = { type: "none" } | { type: "supersedes"; cart_id: string };
 
+export interface CartOfferBookingAddon {
+  rule_id: string;
+  booking_offering_id: string;
+  price_id: string;
+  unit_price: number;
+}
+
+export interface CartOfferDelivery {
+  cart_delivery_id: string;
+  shipping_method_id: string;
+  shipping_rate_id: string;
+  price: number;
+}
+
 export type CartOfferLine =
   | { type: "item"; cart_line_id: string; base_unit_price: number; rebate_per_unit: number }
+  | {
+      type: "booking";
+      cart_line_id: string;
+      base_unit_price: number;
+      rebate_per_unit: number;
+      addons: CartOfferBookingAddon[];
+    }
   | { type: "subscription"; cart_line_id: string; terms: SubscriptionSnapshot; rebate_per_unit: number };
 
 export interface CartOfferReview {
   contact: OptionalEmailContact;
   reviewed_at: EpochMilliseconds;
   lines: CartOfferLine[];
+  deliveries: CartOfferDelivery[];
   supersession: CartSupersession;
 }
 
@@ -225,16 +254,17 @@ export interface Cart {
   id: string;
   space_id: string;
   identity_id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   sales_channel_id: string;
   market_id: string;
   place_of_sale: PlaceOfSale;
   origin: CartOrigin;
   lines: CartLine[];
   deliveries: CartDelivery[];
-  contact: OrderContact;
+  contact: CartContact;
   billing_address: OptionalAddress;
   promotion_code_ids: string[];
+  discount: CartDiscount;
   offer: CartOffer;
   status: CartStatus;
   created_at: EpochMilliseconds;
@@ -256,73 +286,82 @@ export interface ReorderedCart {
   left_out: ReorderLeftOutLine[];
 }
 
-export type ClientCartOrigin =
-  | { type: "client" }
+export type StorefrontCartOrigin =
+  | { type: "session" }
   | { type: "reorder"; order_id: string }
   | { type: "space" }
   | { type: "agent_call" }
   | { type: "agent_chat" };
 
-export type ClientCartLineType =
+export type StorefrontCartLineType =
   | Extract<CartLineType, { type: "product" }>
   | Omit<Extract<CartLineType, { type: "booking" }>, "allow_overbook">
-  | (Omit<Extract<CartLineType, { type: "subscription" }>, "start"> & { start: ClientSubscriptionStart });
+  | (Omit<Extract<CartLineType, { type: "subscription" }>, "start"> & { start: StorefrontSubscriptionStart });
 
-export interface ClientCartLine {
+export interface StorefrontCartLine {
   id: string;
   price_id: string;
   record_ids: string[];
-  type: ClientCartLineType;
+  type: StorefrontCartLineType;
 }
 
-export type ClientCartOfferLine =
+export type StorefrontCartOfferLine =
   | { type: "item"; cart_line_id: string; base_unit_price: number; rebate_per_unit: number }
+  | {
+      type: "booking";
+      cart_line_id: string;
+      base_unit_price: number;
+      rebate_per_unit: number;
+      addons: CartOfferBookingAddon[];
+    }
   | { type: "subscription"; cart_line_id: string; terms: SubscriptionSelfSnapshot; rebate_per_unit: number };
 
-export interface ClientCartOfferReview {
+export interface StorefrontCartOfferReview {
   contact: OptionalEmailContact;
   reviewed_at: EpochMilliseconds;
-  lines: ClientCartOfferLine[];
+  lines: StorefrontCartOfferLine[];
+  deliveries: CartOfferDelivery[];
   supersession: CartSupersession;
 }
 
-export type ClientCartOffer =
+export type StorefrontCartOffer =
   | { type: "none" }
-  | { type: "reviewed"; review: ClientCartOfferReview }
+  | { type: "reviewed"; review: StorefrontCartOfferReview }
   | {
       type: "sent";
-      review: ClientCartOfferReview;
+      review: StorefrontCartOfferReview;
       at: EpochMilliseconds;
       expires: When;
       note: OptionalText;
     };
 
-export interface ClientCart {
+export interface StorefrontCart {
   id: string;
   space_id: string;
   identity_id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   sales_channel_id: string;
   market_id: string;
   place_of_sale: PlaceOfSale;
-  origin: ClientCartOrigin;
-  lines: ClientCartLine[];
+  origin: StorefrontCartOrigin;
+  lines: StorefrontCartLine[];
   deliveries: CartDelivery[];
-  contact: OrderContact;
+  contact: CartContact;
   billing_address: OptionalAddress;
   promotion_code_ids: string[];
-  offer: ClientCartOffer;
+  discount: CartDiscount;
+  offer: StorefrontCartOffer;
   status: CartStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type ClientCreatedCart =
-  | { type: "created"; cart: ClientCart; recovery_token: string }
-  | { type: "existing"; cart: ClientCart };
+export type StorefrontCreatedCart =
+  | { type: "created"; cart: StorefrontCart; recovery_token: string }
+  | { type: "existing"; cart: StorefrontCart };
 
-export interface ClientReorderedCart {
-  cart: ClientCreatedCart;
+export interface StorefrontReorderedCart {
+  cart: StorefrontCreatedCart;
   left_out: ReorderLeftOutLine[];
 }
 
@@ -375,12 +414,13 @@ export interface QuoteUntaxedRun {
   span: UnitSpan;
   unit_price: number;
   discounts: OrderDiscount[];
+  desk_discount: number;
   waiting_for: QuoteTaxWait;
 }
 
 export type QuoteMoney =
   | { type: "taxed"; money: LineMoney }
-  | { type: "awaiting_tax"; unit_price: number; discounts: OrderDiscount[]; waiting_for: QuoteTaxWait };
+  | { type: "awaiting_tax"; unit_price: number; discounts: OrderDiscount[]; desk_discount: number; waiting_for: QuoteTaxWait };
 
 export interface QuoteLineTotals {
   subtotal: number;
@@ -406,6 +446,7 @@ export interface QuoteProductLine {
   sku: OptionalText;
   price: OrderLinePrice;
   compare_at: number | null;
+  lowest_before: LowestBefore;
   fulfillment: OrderLineFulfillment;
   grant_draws: ProductGrantDraw[];
   allocations: ProductAllocation[];
@@ -418,11 +459,11 @@ export type QuoteBookingAvailability =
   | { type: "history"; plan: BookingPlan }
   | { type: "unavailable"; code: string };
 
-export interface QuoteBookingSupplement {
+export interface QuoteBookingAddon {
   rule_id: string;
   booking_offering_id: string;
   booking_service_id: string;
-  price: BookingSupplementPrice;
+  price: BookingAddonPrice;
   price_unit: BookingPriceUnit;
   billed_quantity: number;
   document_item: DocumentItem;
@@ -442,12 +483,12 @@ export interface QuoteBookingLine {
   price: AcceptedPrice;
   price_unit: BookingPriceUnit;
   billed_quantity: number;
-  supplements: QuoteBookingSupplement[];
+  addons: QuoteBookingAddon[];
   document_item: DocumentItem;
   money: QuoteMoney;
   totals: QuoteLineTotals;
   availability: QuoteBookingAvailability;
-  session: CartBookingSession;
+  pass_session: CartBookingSession;
 }
 
 export type QuoteSubscriptionEntitlementLine =
@@ -499,6 +540,10 @@ export type QuoteSubscriptionFee =
 
 export interface QuoteSubscriptionLine {
   line_id: string;
+  access_offering_id: string;
+  access_plan_id: string;
+  access_id: string;
+  price: AcceptedPrice;
   record_ids: string[];
   forms: QuoteForm[];
   switch: SwitchAdjustment;
@@ -563,6 +608,7 @@ export type QuoteBlocker =
   | { type: "units_without_delivery"; goods: CartGoods; quantity: number }
   | { type: "billing_address_required" }
   | { type: "shipping_required"; delivery_id: string }
+  | { type: "line_unavailable"; line_id: string; code: string }
   | { type: "booking_unavailable"; line_id: string; code: string }
   | { type: "booking_session"; line_id: string; code: string }
   | { type: "tax_unavailable"; line_id: string; code: string }
@@ -602,9 +648,10 @@ export type QuoteBlocker =
   | { type: "subscription_document_unavailable"; line_id: string; access_rule_id: string; code: string }
   | { type: "delivery_document_unavailable"; delivery_id: string; code: string }
   | { type: "documents_unavailable"; code: string }
-  | { type: "fiscal_buyer_tax_id_required" }
+  | { type: "fiscal_party_tax_id_required" }
   | { type: "insufficient_stock"; line_id: string; available_quantity: number }
-  | { type: "order_too_large" };
+  | { type: "order_too_large" }
+  | { type: "company_credit_limit_exceeded"; company_id: string; limit: number; available: number };
 
 export interface QuoteTotals {
   subtotal: number;
@@ -612,6 +659,7 @@ export interface QuoteTotals {
   discount: number;
   tax: number;
   total: number;
+  due_now: number;
 }
 
 export type QuotePromotionCodeState = "applied" | "stopped" | "not_applied";
@@ -627,7 +675,7 @@ export interface CartQuote {
   cart_id: string | null;
   space_id: string;
   identity_id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   market_id: string;
   place_of_sale: PlaceOfSale;
   sales_channel_id: string;
@@ -639,6 +687,7 @@ export interface CartQuote {
   shipping_choices: QuoteShippingChoice[];
   promotions: OrderPromotion[];
   promotion_codes: QuotePromotionCode[];
+  discount: CartDiscount;
   billing_address: OptionalAddress;
   totals: QuoteTotals;
   payment_option_ids: string[];
@@ -649,13 +698,16 @@ export interface CartQuote {
   presentation_digest: string;
 }
 
-export interface ClientQuoteSubscriptionLine {
+export interface StorefrontQuoteSubscriptionLine {
   line_id: string;
+  access_offering_id: string;
+  access_plan_id: string;
+  access_id: string;
   record_ids: string[];
   forms: QuoteForm[];
   switch: SwitchAdjustment;
   subscription: SubscriptionSelfSnapshot;
-  start: ClientSubscriptionStart;
+  start: StorefrontSubscriptionStart;
   occurrence: SubscriptionOccurrence;
   items: QuoteSubscriptionEntitlementLine[];
   fee: QuoteSubscriptionFee;
@@ -665,27 +717,28 @@ export interface ClientQuoteSubscriptionLine {
   rental_change: QuoteRentalChange | null;
 }
 
-export type ClientQuoteLine =
+export type StorefrontQuoteLine =
   | ({ type: "product" } & QuoteProductLine)
   | ({ type: "booking" } & QuoteBookingLine)
-  | ({ type: "subscription" } & ClientQuoteSubscriptionLine);
+  | ({ type: "subscription" } & StorefrontQuoteSubscriptionLine);
 
-export interface ClientCartQuote {
+export interface StorefrontCartQuote {
   cart_id: string | null;
   space_id: string;
   identity_id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   market_id: string;
   place_of_sale: PlaceOfSale;
   sales_channel_id: string;
   currency: Currency;
   tax_mode: TaxMode;
   language: string;
-  lines: ClientQuoteLine[];
+  lines: StorefrontQuoteLine[];
   deliveries: QuoteDelivery[];
   shipping_choices: QuoteShippingChoice[];
   promotions: OrderPromotion[];
   promotion_codes: QuotePromotionCode[];
+  discount: CartDiscount;
   billing_address: OptionalAddress;
   totals: QuoteTotals;
   payment_option_ids: string[];
@@ -719,12 +772,13 @@ export interface CheckoutCartInput {
   contact_phone?: string | null;
   contact_name?: ContactName;
   payment: CheckoutPaymentChoice;
+  purchase_order?: PurchaseOrder;
   cashier_name?: string | null;
   cashier_tax_id?: string | null;
   confirmation?: CartConfirmationProof | null;
 }
 
-export interface ClientCheckoutCartInput {
+export interface StorefrontCheckoutCartInput {
   order_token: string;
   order_id: string;
   cart_id: string;
@@ -735,6 +789,7 @@ export interface ClientCheckoutCartInput {
   contact_email: EmailContact | null;
   contact_phone?: string | null;
   contact_name?: ContactName;
+  purchase_order?: PurchaseOrder;
   payment: CheckoutPaymentChoice;
   confirmation?: CartConfirmationProof | null;
 }
@@ -752,6 +807,7 @@ export interface CheckoutCartOnAccountInput {
   payment_option_id: string;
   terms: PaymentTerms;
   reason: string;
+  purchase_order?: PurchaseOrder;
   cashier_name?: string | null;
   cashier_tax_id?: string | null;
   confirmation?: CartConfirmationProof | null;
@@ -765,13 +821,13 @@ export type CheckoutAcceptance =
       cart_id: string;
       payment_id: string | null;
       payment_action: CheckoutPaymentAction;
-      payment_method_id: string | null;
-      payment_method_setup: PaymentMethodSetupStart | null;
+      saved_card_id: string | null;
+      payment_method_setup: SavedCardSetupStart | null;
       sign_in: CheckoutSignIn;
     }
   | { type: "already_subscribed"; grant_id: string };
 
-export type ClientCheckoutAcceptance =
+export type StorefrontCheckoutAcceptance =
   | {
       type: "placed";
       order_id: string;
@@ -779,8 +835,8 @@ export type ClientCheckoutAcceptance =
       cart_id: string;
       payment_id: string | null;
       payment_action: CheckoutPaymentAction;
-      payment_method_id: string | null;
-      payment_method_setup: ClientPaymentMethodSetupStart | null;
+      saved_card_id: string | null;
+      payment_method_setup: StorefrontSavedCardSetupStart | null;
       sign_in: CheckoutSignIn;
     }
   | { type: "already_subscribed"; grant_id: string };
@@ -793,7 +849,7 @@ export interface CreateCartParams {
   space_id: string;
   id: string;
   identity_id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   sales_channel_id: string;
   market_id: string;
   place_of_sale?: PlaceOfSale;
@@ -807,10 +863,11 @@ export interface UpdateCartParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  buyer?: CartBuyer;
+  party?: CartParty;
   sales_channel_id?: string;
   market_id?: string;
   place_of_sale?: PlaceOfSale;
+  contact?: CartContact;
   lines?: CartLineInput[];
   deliveries?: CartDeliveryInput[];
   billing_address?: PostalAddressInput | null;
@@ -871,6 +928,13 @@ export interface SelectCartShippingMethodParams {
   shipping_method_id: string;
 }
 
+export interface SetCartDiscountParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
+  discount: CartDiscount;
+}
+
 export interface SetCartFutureDeliveriesParams {
   space_id: string;
   id: string;
@@ -899,7 +963,7 @@ export interface QuotePurchaseParams {
   space_id: string;
   language: string;
   identity_id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   sales_channel_id: string;
   market_id: string;
   place_of_sale?: PlaceOfSale;
@@ -948,114 +1012,126 @@ export interface CheckoutCartOnAccountParams extends CheckoutCartOnAccountInput 
   space_id: string;
 }
 
-export interface ClientCartTarget {
+export interface StorefrontCartTarget {
   space_id: string;
   id: string;
   token?: string | null;
   market_id?: string;
 }
 
-export interface ClientCreateCartParams {
+export interface StorefrontCreateCartParams {
   space_id: string;
   sales_channel_id: string;
   market_id: string;
   language?: string;
   id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   place_of_sale?: PlaceOfSale;
 }
 
-export interface ClientCurrentCartParams {
-  buyer?: CartBuyer;
+export interface StorefrontCurrentCartParams {
+  party?: CartParty;
 }
 
-export interface ClientGetCurrentCartParams extends ClientCurrentCartParams {
+export interface StorefrontGetCurrentCartParams extends StorefrontCurrentCartParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
 }
 
-export interface ClientGetCartParams {
+export interface StorefrontGetCartParams {
   space_id: string;
   id: string;
   token?: string | null;
 }
 
-export interface ClientGetCartOrderParams {
+export interface StorefrontOpenCarts {
+  carts: StorefrontCart[];
+}
+
+export interface StorefrontFindOpenCartsParams {
+  space_id: string;
+  sales_channel_id: string;
+  market_id?: string;
+  language?: string;
+}
+
+export interface StorefrontGetCartOrderParams {
   space_id: string;
   id: string;
 }
 
-export interface ClientUpdateCartParams extends ClientCartTarget {
+export interface StorefrontUpdateCartParams extends StorefrontCartTarget {
   expected_updated_at: EpochMilliseconds;
-  buyer?: CartBuyer;
+  party?: CartParty;
   market_id?: string;
   place_of_sale?: PlaceOfSale;
+  contact?: CartContact;
   lines?: CartLineInput[];
   deliveries?: CartDeliveryInput[];
   billing_address?: PostalAddressInput | null;
   promotion_codes?: string[];
 }
 
-export interface ClientAddCartLineParams extends ClientCartTarget {
+export interface StorefrontAddCartLineParams extends StorefrontCartTarget {
   expected_updated_at: EpochMilliseconds;
   line: CartLineInput;
 }
 
-export interface ClientRemoveCartLineParams extends ClientCartTarget {
+export interface StorefrontRemoveCartLineParams extends StorefrontCartTarget {
   expected_updated_at: EpochMilliseconds;
   cart_line_id: string;
 }
 
-export interface ClientClearCartParams extends ClientCartTarget {
+export interface StorefrontClearCartParams extends StorefrontCartTarget {
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface ClientSelectCartShippingMethodParams extends ClientCartTarget {
+export interface StorefrontSelectCartShippingMethodParams extends StorefrontCartTarget {
   expected_updated_at: EpochMilliseconds;
   shipping_method_id: string;
 }
 
-export interface ClientSetCartFutureDeliveriesParams extends ClientCartTarget {
+export interface StorefrontSetCartFutureDeliveriesParams extends StorefrontCartTarget {
   expected_updated_at: EpochMilliseconds;
   subscriptions: CartSubscriptionDeliveries[];
 }
 
-export interface ClientQuoteCartFutureDeliveriesParams extends ClientCartTarget {
+export interface StorefrontQuoteCartFutureDeliveriesParams extends StorefrontCartTarget {
   language: string;
   subscriptions: SubscriptionDeliveryChoices[];
 }
 
-export type ClientQuoteCartParams = ClientCartTarget & {
+export type StorefrontQuoteCartParams = StorefrontCartTarget & {
   language: string;
   contact_email?: string;
   contact_phone?: string;
 };
 
-export interface ClientCheckoutCartParams extends ClientCheckoutCartInput {
+export interface StorefrontCheckoutCartParams extends StorefrontCheckoutCartInput {
   space_id: string;
   token?: string | null;
-  scope?: ClientCurrentCartParams;
+  scope?: StorefrontCurrentCartParams;
 }
 
-export interface ClientKeptCheckoutParams {
+export interface StorefrontKeptCheckoutParams {
   space_id: string;
   market_id?: string;
-  scope?: ClientCurrentCartParams;
+  scope?: StorefrontCurrentCartParams;
 }
 
-export interface ClientReorderParams {
+export interface StorefrontReorderParams {
   space_id: string;
   sales_channel_id: string;
   market_id: string;
   language?: string;
   id: string;
   order_id: string;
-  buyer: CartBuyer;
+  party: CartParty;
   place_of_sale?: PlaceOfSale;
 }
 
-export type FindClientCartOffersParams = (
+export type FindStorefrontCartOffersParams = (
   | { company_id: string; company_location_id?: never }
   | { company_id?: never; company_location_id: string }
 ) & {
@@ -1065,12 +1141,12 @@ export type FindClientCartOffersParams = (
 };
 
 export type CartLineOfType<
-  L extends CartLine | ClientCartLine,
+  L extends CartLine | StorefrontCartLine,
   T extends CartLineType["type"],
 > = L & { type: Extract<L["type"], { type: T }> };
 
 export function cartLinesOfType<
-  L extends CartLine | ClientCartLine,
+  L extends CartLine | StorefrontCartLine,
   T extends CartLineType["type"],
 >(cart: { lines: readonly L[] } | null, type: T): CartLineOfType<L, T>[] {
   return (cart?.lines ?? []).filter(
@@ -1078,19 +1154,19 @@ export function cartLinesOfType<
   );
 }
 
-export function cartProductLines<L extends CartLine | ClientCartLine>(
+export function cartProductLines<L extends CartLine | StorefrontCartLine>(
   cart: { lines: readonly L[] } | null,
 ) {
   return cartLinesOfType(cart, "product");
 }
 
-export function cartBookingLines<L extends CartLine | ClientCartLine>(
+export function cartBookingLines<L extends CartLine | StorefrontCartLine>(
   cart: { lines: readonly L[] } | null,
 ) {
   return cartLinesOfType(cart, "booking");
 }
 
-export function cartSubscriptionLines<L extends CartLine | ClientCartLine>(
+export function cartSubscriptionLines<L extends CartLine | StorefrontCartLine>(
   cart: { lines: readonly L[] } | null,
 ) {
   return cartLinesOfType(cart, "subscription");

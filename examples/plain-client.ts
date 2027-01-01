@@ -53,7 +53,7 @@ const created = await arky.commerce.cart.create({
   sales_channel_id: salesChannelId,
   market_id: market.id,
   id: crypto.randomUUID(),
-  buyer: { type: "identity" },
+  party: { type: "identity" },
 });
 const cart = await arky.commerce.cart.addLine({
   space_id: spaceId,

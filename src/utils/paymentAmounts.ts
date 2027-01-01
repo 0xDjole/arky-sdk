@@ -12,7 +12,8 @@ function paid(payment: Payment): number {
   const type = payment.type;
   switch (type.type) {
     case "stripe_checkout":
-      return type.status.type === "paid" ? type.status.amount : 0;
+      if (type.status.type === "paid") return type.status.amount;
+      return type.status.type === "confirmed_made" ? payment.money.amount : 0;
     case "stripe_card":
       if (type.status.type === "paid") return type.status.amount;
       return type.status.type === "confirmed_made" ? payment.money.amount : 0;
@@ -31,7 +32,7 @@ const PENDING_STRIPE_REFUND_STATUSES: readonly string[] = [
   "requested",
   "sending",
   "unknown_before_id",
-  "unknown_before_id_exhausted",
+  "gave_up",
   "unknown",
   "pending",
 ];

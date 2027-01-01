@@ -2,7 +2,8 @@ import { isOrderToken, retainOrderToken } from "../utils/orderToken";
 import { reportHookFailure } from "./createHttpClient";
 import { oneContext } from "./sessionLock";
 import type { RequestOptions, RequestSuccessContext } from "../types/httpClient";
-import type { CheckoutSavePaymentMethod, ClientCartQuote, ClientCheckoutAcceptance } from "../types/cart";
+import type { PurchaseOrder } from "../types/common";
+import type { CheckoutSavePaymentMethod, StorefrontCartQuote, StorefrontCheckoutAcceptance } from "../types/cart";
 import type { CartConfirmationProof } from "../types/checkoutPolicy";
 import type { CartCheckoutRequest, CartCheckoutSubmission, CartCheckoutTransport } from "../types/cartCheckout";
 import { CartPresentationChangedError } from "../types/cartCheckout";
@@ -193,6 +194,16 @@ function checkoutConfirmation(value: unknown): CartConfirmationProof | null | un
   };
 }
 
+function checkoutPurchaseOrder(value: unknown): PurchaseOrder | null {
+  if (value === undefined) return { type: "none" };
+  if (!isRecord(value)) return null;
+  if (value.type === "none" && Object.keys(value).length === 1) return { type: "none" };
+  if (value.type === "number" && Object.keys(value).length === 2 && text(value.number, 1024)) {
+    return { type: "number", number: value.number };
+  }
+  return null;
+}
+
 export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
   if (isRecord(input) && !isOrderToken(input.order_token)) {
     throw new TypeError("order_token must be arky_ot_ and 32 random bytes in canonical base64url");
@@ -202,6 +213,7 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
   const contact = isRecord(input) ? contactEmail(input.contact_email) : undefined;
   const name = isRecord(input) ? input.contact_name : undefined;
   const phone = isRecord(input) ? input.contact_phone : undefined;
+  const purchaseOrder = isRecord(input) ? checkoutPurchaseOrder(input.purchase_order) : null;
   if (
     !isRecord(input) ||
     !isCanonicalId(input.order_id) ||
@@ -214,13 +226,14 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     contact === undefined ||
     !isCheckoutContactPhone(phone) ||
     !isCheckoutContactName(name) ||
+    purchaseOrder === null ||
     "contact_first_name" in input ||
     "contact_last_name" in input ||
     !payment ||
     confirmation === false
   ) {
     throw new TypeError(
-      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the page's language, the contact email and language or null, an E.164 contact phone or none, a contact name that is none or complete, how the order is paid, and the cart confirmation proof or none",
+      "Cart checkout needs the app's order id, the cart id, the cart's updated_at, the reviewed presentation, the page's language, the contact email and language or null, an E.164 contact phone or none, a contact name that is none or complete, a purchase order or none, how the order is paid, and the cart confirmation proof or none",
     );
   }
   return {
@@ -232,7 +245,8 @@ export function cartCheckoutRequest(input: unknown): CartCheckoutRequest {
     language: input.language,
     contact_email: contact,
     ...(phone !== undefined ? { contact_phone: phone } : {}),
-    ...(name !== undefined ? { contact_name: name } : {}),
+    contact_name: name ?? { type: "none" },
+    purchase_order: purchaseOrder,
     payment,
     ...(confirmation !== undefined ? { confirmation } : {}),
   };
@@ -261,7 +275,7 @@ function inSlot(scopes: readonly string[], key: string, slot: string | null): bo
   return scopes.some((scope) => key === slotKey(scope, slot));
 }
 
-function isCartQuote(value: unknown): value is ClientCartQuote {
+function isCartQuote(value: unknown): value is StorefrontCartQuote {
   return (
     isRecord(value) &&
     typeof value.presentation_digest === "string" &&
@@ -291,7 +305,7 @@ export function cartCheckoutPresentationChanged(error: unknown): unknown {
 export function finishCartCheckoutSubmission(
   submission: CartCheckoutSubmission,
   options?: RequestOptions,
-): ClientCheckoutAcceptance {
+): StorefrontCheckoutAcceptance {
   if (options?.onSuccess && submission.success) {
     const context = submission.success;
     Promise.resolve()
@@ -307,7 +321,7 @@ async function submit(
   options?: RequestOptions,
   onDefiniteRefusal?: () => void,
 ): Promise<CartCheckoutSubmission> {
-  let result: ClientCheckoutAcceptance;
+  let result: StorefrontCheckoutAcceptance;
   let success: RequestSuccessContext | undefined;
   try {
     result = await transport.post(request, {
@@ -368,7 +382,7 @@ export async function checkoutCart(
   input: CartCheckoutRequest,
   transport: CartCheckoutTransport<CartCheckoutRequest>,
   options?: RequestOptions,
-): Promise<ClientCheckoutAcceptance> {
+): Promise<StorefrontCheckoutAcceptance> {
   const request = cartCheckoutRequest(input);
   return finishCartCheckoutSubmission(await submit(request, transport, options), options);
 }
@@ -422,7 +436,7 @@ export async function checkoutCartWithAppIds(
   transport: CartCheckoutTransport<CartCheckoutRequest>,
   options?: RequestOptions,
   viewer?: CartCheckoutViewer,
-): Promise<ClientCheckoutAcceptance> {
+): Promise<StorefrontCheckoutAcceptance> {
   const pending = await pendingCartCheckout(scopes, slot, viewer);
   if (pending && !sameCheckout(pending, draft)) {
     throw new DurableRequestError("pending", "Recover the unfinished cart checkout before starting another one");
@@ -458,7 +472,7 @@ export async function recoverCartCheckout(
   transport: CartCheckoutTransport<CartCheckoutRequest>,
   options?: RequestOptions,
   viewer?: CartCheckoutViewer,
-): Promise<ClientCheckoutAcceptance | null> {
+): Promise<StorefrontCheckoutAcceptance | null> {
   if (skipDurableCheckout()) return null;
   for (const scope of scopes) {
     const key = slotKey(scope, slot);

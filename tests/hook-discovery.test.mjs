@@ -59,21 +59,24 @@ test("webhook automations keep scoped event types, carry the app-picked id and t
   assert.equal(calls.length, 4);
 });
 
-test("the webhook event list carries the ten subscription events and access_offering and price events", () => {
+test("the webhook event list carries the thirteen subscription events and access_offering and price events", () => {
   const subscriptionEvents = [
     "subscription.activated",
+    "subscription.renewal_upcoming",
     "subscription.paused",
     "subscription.blocked",
     "subscription.resumed",
-    "subscription.cancelled",
+    "subscription.cancellation_accepted",
+    "subscription.action_required",
+    "subscription.ended",
     "subscription.renewed",
     "subscription.payment_failed",
     "subscription.switched",
     "subscription.renewal_skipped",
     "subscription.payment_method_changed",
   ];
-  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 119);
-  for (const added of ["promotion_code.updated", "credit_note.outside_number_removed"]) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
+  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 141);
+  for (const added of ["promotion_code.updated", "credit_note.outside_number_removed", "payment_dispute.opened"]) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   assert.equal(new Set(WEBHOOK_UNIT_EVENT_TYPES).size, WEBHOOK_UNIT_EVENT_TYPES.length);
   assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), subscriptionEvents);
   for (const kept of ["access_offering.created", "access_offering.updated", "access_offering.deleted", "price.created", "price.updated", "price.deleted"]) {
@@ -115,6 +118,14 @@ test("the webhook event list carries the fiscal receipt, invoice and credit note
     "fiscal_receipt.done",
     "fiscal_receipt.refused",
     "fiscal_receipt.unknown",
+    "fiscal_receipt.deadline",
+    "fiscal_receipt.advance_open",
+    "fiscal_receipt.credit_after_receipt",
+    "fiscal_device.not_ready",
+    "fiscal_certificate.expiring",
+    "invoice.counter_held",
+    "invoice.outside_number_waiting",
+    "invoice.issue_blocked",
     "invoice.issued",
     "invoice.outside_number_removed",
     "invoice.discarded",

@@ -30,8 +30,8 @@ test("a space keeps several Resend logins, each read, rekeyed and removed by its
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", base, { limit: "10", cursor: "previous" }, null],
     ["GET", `${base}/${provider}`, {}, null],
-    ["POST", `${base}/resend`, {}, { id: provider, api_key: "re_first_key", webhook_secret: "whsec_first_secret" }],
-    ["POST", `${base}/resend/${provider}/replace-key`, {}, { expected_updated_at: 2, api_key: "re_next_key", webhook_secret: "whsec_next_secret" }],
+    ["POST", `${base}/resend`, {}, { type: "real", id: provider, api_key: "re_first_key", webhook_secret: "whsec_first_secret" }],
+    ["PUT", `${base}/resend/${provider}/secret`, {}, { expected_updated_at: 2, api_key: "re_next_key", webhook_secret: "whsec_next_secret" }],
     ["DELETE", `${base}/${provider}`, { expected_updated_at: "3" }, null],
   ]);
   await assert.rejects(async () => api.connectResend({ space_id: space, id: "resend", api_key: "re_first_key", webhook_secret: "whsec_first_secret" }), TypeError);

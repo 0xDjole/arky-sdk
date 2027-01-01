@@ -7,19 +7,9 @@ const spaceId = "4f2a9c61-7e3b-4d85-a0c9-1b6e8d3f5a27";
 const apiUrl = "https://plan3.test";
 const admin = () => createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 
-test("collections expose retention backfill and collection records expose aggregate queries", async (context) => {
-  const calls = recordFetch(context, (call) =>
-    call.path.endsWith("/backfill")
-      ? { updated: 7, cursor: null }
-      : { items: [{ group_key: "clinic", count: 3, average: "12.5" }], cursor: null },
-  );
+test("collection records expose aggregate queries", async (context) => {
+  const calls = recordFetch(context, () => ({ items: [{ group_key: "clinic", count: 3, average: "12.5" }], cursor: null }));
   const client = admin();
-  const backfill = await client.content.collection.backfillRetention({
-    space_id: spaceId,
-    id: ids.form,
-    limit: 50,
-    cursor: null,
-  });
   const agg = await client.content.collectionRecord.aggregate({
     space_id: spaceId,
     collection_id: ids.form,
@@ -27,10 +17,8 @@ test("collections expose retention backfill and collection records expose aggreg
     group_keys: ["clinic"],
     limit: 10,
   });
-  assert.deepEqual(backfill, { updated: 7, cursor: null });
   assert.deepEqual(agg, { items: [{ group_key: "clinic", count: 3, average: "12.5" }], cursor: null });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${spaceId}/collections/${ids.form}/retention/backfill`, { limit: 50, cursor: null }],
     ["POST", `/v1/spaces/${spaceId}/collections/${ids.form}/records/aggregate`, { index: "record_counts", group_keys: ["clinic"], limit: 10 }],
   ]);
 });
@@ -51,16 +39,16 @@ test("media.update forwards focal_point and space providers forward EU residency
     space_id: spaceId,
     id: ids.member,
     api_key: "ib-key",
+    webhook_secret: "ib-sec",
     base_url: "https://eu.api.infobip.com",
-    calls_configuration_id: "cfg",
-    sip_trunk_id: "sip",
+    calls: { type: "configured", calls_configuration_id: "cfg", sip_trunk_id: "sip" },
     region: "eu_residency",
   });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PATCH", `/v1/spaces/${spaceId}/media/${ids.product}`, { expected_updated_at: 1, alt: { type: "none" }, focal_point: { type: "point", x_permille: 450, y_permille: 300 } }],
-    ["POST", `/v1/spaces/${spaceId}/space-providers/openai`, { id: ids.member, api_key: "sk-test", region: "eu" }],
-    ["POST", `/v1/spaces/${spaceId}/space-providers/twilio`, { id: ids.member, account_sid: "AC123", auth_token: "tok", region: "ie1" }],
-    ["POST", `/v1/spaces/${spaceId}/space-providers/infobip`, { id: ids.member, api_key: "ib-key", base_url: "https://eu.api.infobip.com", calls_configuration_id: "cfg", sip_trunk_id: "sip", region: "eu_residency" }],
+    ["PUT", `/v1/spaces/${spaceId}/media/${ids.product}`, { expected_updated_at: 1, alt: { type: "none" }, focal_point: { type: "point", x_permille: 450, y_permille: 300 } }],
+    ["POST", `/v1/spaces/${spaceId}/space-providers/openai`, { type: "real", id: ids.member, api_key: "sk-test", region: "eu" }],
+    ["POST", `/v1/spaces/${spaceId}/space-providers/twilio`, { type: "real", id: ids.member, account_sid: "AC123", auth_token: "tok", region: "ie1" }],
+    ["POST", `/v1/spaces/${spaceId}/space-providers/infobip`, { type: "real", id: ids.member, base_url: "https://eu.api.infobip.com", api_key: "ib-key", webhook_secret: "ib-sec", calls: { type: "configured", calls_configuration_id: "cfg", sip_trunk_id: "sip" }, region: "eu_residency" }],
   ]);
 });
 
@@ -132,7 +120,7 @@ test("prices create, update, and batch send typed PriceType payloads without sta
 test("unblockEmail allows omitting email when anonymized, orders.find forwards scope, and orders.checkoutPayment posts /payments/checkout", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const client = admin();
-  await client.identities.messageSuppression.unblockEmail({
+  await client.identities.messageSuppression.releaseEmail({
     space_id: spaceId,
     id: ids.member,
     expected_updated_at: epochMilliseconds(3),

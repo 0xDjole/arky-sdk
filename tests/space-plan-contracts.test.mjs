@@ -86,7 +86,7 @@ test("a store without an active plan still reads its usage, every allowance none
     space_id: spaceId,
     items: [
       { feature: "records", count: 40, allowance: { type: "none" } },
-      { feature: "team_seats", count: 1, allowance: { type: "none" } },
+      { feature: "space_grants", count: 1, allowance: { type: "none" } },
       { feature: "emails_month", count: 0, allowance: { type: "none" } },
     ],
   };
@@ -102,7 +102,7 @@ test("the plan read names its space and answers the store's active plan, or null
     grant_id: ids.accessGrant,
     access_id: ids.access,
     end: { type: "at", at: 1_900_000_000_000 },
-    features: { team_seats: { type: "max", count: 10 }, space_locations: { type: "max", count: 3 }, booking_resources: { type: "unlimited" } },
+    features: { space_grants: { type: "max", count: 10 }, space_locations: { type: "max", count: 3 }, booking_resources: { type: "unlimited" } },
   };
   const answers = [plan, null];
   const calls = recordFetch(context, () => answers.shift());

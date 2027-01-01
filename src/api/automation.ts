@@ -14,6 +14,7 @@ import type {
   CreateAutomationParams,
   DeleteAutomationParams,
   FindAutomationStartersParams,
+  FunctionRunResult,
   GetAutomationByKeyParams,
   GetAutomationFieldsParams,
   GetAutomationParams,
@@ -22,6 +23,8 @@ import type {
   RunAutomationParams,
   RunAutomationResult,
   SendBookingReminderParams,
+  TestAutomationFunctionParams,
+  TestAutomationNodeParams,
   TestAutomationParams,
   UnsubscribeAutomationParams,
   UpdateAutomationParams,
@@ -37,6 +40,20 @@ const collection = "automations";
 
 export const createAutomationApi = (apiConfig: ApiConfig, publicHttpClient: HttpClient = apiConfig.httpClient) => {
   const automationPath = (spaceId: string, id: string) => spaceRecordPath(spaceId, collection, id);
+
+  function test(params: TestAutomationNodeParams, options?: RequestOptions): Promise<Message>;
+  function test(params: TestAutomationFunctionParams, options?: RequestOptions): Promise<FunctionRunResult>;
+  function test(params: TestAutomationParams, options?: RequestOptions): Promise<Message | FunctionRunResult> {
+    if ("node_key" in params || ("id" in params && params.id !== undefined)) {
+      requireId((params as { id?: string }).id, "test message");
+    }
+    const { space_id, automation_id, ...body } = params;
+    return apiConfig.httpClient.post<Message | FunctionRunResult>(
+      `${automationPath(space_id, automation_id)}/test`,
+      body,
+      options,
+    );
+  }
 
   return {
     find(params: AutomationFindParams, options?: RequestOptions): Promise<PaginatedResponse<Automation>> {
@@ -119,11 +136,7 @@ export const createAutomationApi = (apiConfig: ApiConfig, publicHttpClient: Http
       return apiConfig.httpClient.post<AutomationPreview>(`${automationPath(space_id, id)}/preview`, body, options);
     },
 
-    test(params: TestAutomationParams, options?: RequestOptions): Promise<Message> {
-      requireId(params.id, "test message");
-      const { space_id, automation_id, ...body } = params;
-      return apiConfig.httpClient.post<Message>(`${automationPath(space_id, automation_id)}/test`, body, options);
-    },
+    test,
 
     run(params: RunAutomationParams, options?: RequestOptions): Promise<RunAutomationResult> {
       if (params.id !== undefined) requireId(params.id, "automation run");
@@ -139,7 +152,7 @@ export const createAutomationApi = (apiConfig: ApiConfig, publicHttpClient: Http
       return apiConfig.httpClient.post<OrderBookingItemReminder>(
         spacePath(
           params.space_id,
-          `orders/${segment(params.order_id)}/booking-items/${segment(params.order_booking_item_id)}/reminder`,
+          `orders/${segment(params.order_id)}/booking-lines/${segment(params.order_booking_line_id)}/reminder`,
         ),
         { automation_node_id: params.automation_node_id },
         options,

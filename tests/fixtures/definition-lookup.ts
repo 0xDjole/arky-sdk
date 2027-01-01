@@ -26,11 +26,11 @@ type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 export type ExactDefinitions = [
   Assert<Missing<ImportProductRow, "collection_id" | "fields" | "records" | "slugs">>,
   Assert<Equal<ImportProductRow["key"], string>>,
-  Assert<Equal<ImportProductRow["prices"], ImportProductItem[] | undefined>>,
+  Assert<Equal<ImportProductRow["prices"], ImportProductItem[]>>,
   Assert<Equal<keyof ImportProductItem, "price_list_id" | "market_id" | "prices">>,
   Assert<Equal<ImportProductItem["prices"], ImportProductPrice[]>>,
   Assert<Equal<ImportProductPrice, { variant_id: string; price: ImportProductPriceFields }>>,
-  Assert<Equal<keyof ImportProductPriceFields, "id" | "pricing" | "deposit" | "changes" | "schedule" | "status">>,
+  Assert<Equal<keyof ImportProductPriceFields, "id" | "changes" | "status" | "revision">>,
   Assert<Equal<Required<ImportProductPriceFields>, ImportProductPriceFields>>,
   Assert<Equal<PublicAccessOfferingKey, GetAccessOfferingByKeyParams>>,
   Assert<Equal<Parameters<Arky["commerce"]["accessOffering"]["getByKey"]>[0], GetAccessOfferingByKeyParams>>,

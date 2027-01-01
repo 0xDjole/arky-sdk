@@ -8,6 +8,7 @@ import {
   cartRecord,
   checkoutBody,
   checkoutRequest,
+  storedCheckoutRequest,
   fixedIdFactories,
   ids,
   idSequence,
@@ -84,16 +85,17 @@ afterEach(() => {
 
 test("Cart checkout retention persists before POST and explicitly recovers the exact request after reload", async () => {
   const { storage } = browser();
+  const stored = storedCheckoutRequest(request);
   const first = capture(() => {
-    assert.deepEqual(retained(storage), request);
+    assert.deepEqual(retained(storage), stored);
     throw new TypeError("response lost");
   });
-  assert.deepEqual(await storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...request }), request);
+  assert.deepEqual(await storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...request }), stored);
   assert.equal(first.length, 0);
   await assert.rejects(storefront().commerce.cart.recoverCheckout({ space_id: ids.space }), /response lost/);
   const kept = storage.getItem(storageKey);
   const fresh = storefront();
-  assert.deepEqual(await fresh.commerce.cart.pendingCheckout({ space_id: ids.space }), request);
+  assert.deepEqual(await fresh.commerce.cart.pendingCheckout({ space_id: ids.space }), stored);
   const calls = capture(success);
   assert.deepEqual(await fresh.commerce.cart.recoverCheckout({ space_id: ids.space }), placedAcceptance());
   assert.deepEqual(calls[0].body, first[0].body);
@@ -118,7 +120,7 @@ test("a checkout sent again names the sales channel and the market of its cart, 
   const place = { sales_channel_id: ids.channel, market_id: ids.market };
   const calls = capture(lost);
   const client = storefront();
-  await client.commerce.cart.create({ space_id: ids.space, ...place, id: ids.cart, buyer: { type: "identity" } });
+  await client.commerce.cart.create({ space_id: ids.space, ...place, id: ids.cart, party: { type: "identity" } });
   const { order_id: _orderId, order_token: _orderToken, ...input } = request;
   await assert.rejects(client.commerce.cart.checkout({ space_id: ids.space, ...input }), /response lost/);
   await assert.rejects(client.commerce.cart.recoverCheckout({ space_id: ids.space }), /response lost/);
@@ -134,7 +136,7 @@ test("a shop sends a kept checkout again under its own sales channel and market"
     if (call.path === `${clientBase}/markets/by-key/hrv`) return Response.json(marketRecord("hrv"));
     throw new TypeError("response lost");
   });
-  const scope = { buyer: { type: "identity" } };
+  const scope = { party: { type: "identity" } };
   const shop = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
   await shop.arky.commerce.cart.retainCheckout({ space_id: ids.space, market_id: ids.market, ...request, scope });
   await assert.rejects(shop.commerce.cart(scope).recoverCheckout(), /response lost/);
@@ -151,11 +153,11 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
   const product = { type: "product", variant_id: ids.variant, quantity: 1 };
   const booking = { type: "booking", booking_offering_id: ids.product, location_id: ids.companyLocation, requested_interval: { from: 1, to: 2 }, guests: 1 };
   const subscription = {
-    type: "subscription", access_plan_id: ids.plan, target: { type: "self_subject" }, quantity: 1, choices: [], start: { type: "on_acceptance" },
+    type: "subscription", access_plan_id: ids.plan, target: { type: "self_party" }, quantity: 1, choices: [], start: { type: "on_acceptance" },
   };
   for (const mutate of [
-    () => cart.create({ space_id: ids.space, sales_channel_id: ids.channel, market_id: ids.market, id: ids.otherCart, buyer: { type: "identity" } }),
-    () => cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, market_id: ids.market, id: ids.otherCart, order_id: ids.otherOrder, buyer: { type: "identity" } }),
+    () => cart.create({ space_id: ids.space, sales_channel_id: ids.channel, market_id: ids.market, id: ids.otherCart, party: { type: "identity" } }),
+    () => cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, market_id: ids.market, id: ids.otherCart, order_id: ids.otherOrder, party: { type: "identity" } }),
     () => cart.update({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, promotion_codes: ["NEW"] }),
     () => cart.addLine({ ...target, line: { id: ids.otherLine, price_id: ids.price, type: product } }),
     () => cart.addLine({ ...target, line: { id: ids.otherLine, price_id: ids.price, type: booking } }),
@@ -166,7 +168,7 @@ test("an unresolved checkout blocks every cart change and a new cart until it is
     () => cart.setFutureDeliveries({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, subscriptions: [] }),
   ]) await assert.rejects(mutate(), /Recover the unfinished cart checkout/);
   assert.equal(calls.length, 0);
-  assert.deepEqual(await cart.pendingCheckout({ space_id: ids.space }), request);
+  assert.deepEqual(await cart.pendingCheckout({ space_id: ids.space }), storedCheckoutRequest(request));
   assert.deepEqual(await cart.recoverCheckout({ space_id: ids.space }), placedAcceptance());
   assert.equal(await cart.pendingCheckout({ space_id: ids.space }), null);
 });
@@ -176,7 +178,7 @@ test("checkout recovery sends the original page language as a query after a relo
   const calls = capture(success);
   const kept = { ...request, language: "bs" };
   await storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...kept });
-  assert.deepEqual(retained(storage), kept);
+  assert.deepEqual(retained(storage), storedCheckoutRequest(kept));
   assert.deepEqual(await storefront().commerce.cart.recoverCheckout({ space_id: ids.space }, { locale: "it" }), placedAcceptance());
   assert.deepEqual(calls[0].query, { language: "bs" });
   assert.deepEqual(calls[0].body, checkoutBody(request));
@@ -236,16 +238,18 @@ test("a checkout with a wrong order token names the token as what is wrong", asy
   assert.equal(storage.getItem(storageKey), null);
 });
 
-test("complete contact names are kept and posted, none and omission remain explicit", async () => {
+test("complete contact names are kept and posted, none and omission both default to none", async () => {
   for (const names of [{ contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } }, { contact_name: { type: "none" } }, {}]) {
     const { storage } = browser();
     const calls = capture(success);
     const input = { ...request, ...names };
+    const stored = storedCheckoutRequest(input);
     await storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...input });
-    assert.deepEqual(retained(storage), input);
+    assert.deepEqual(retained(storage), stored);
     assert.deepEqual(await storefront().commerce.cart.recoverCheckout({ space_id: ids.space }), placedAcceptance());
     assert.deepEqual(calls[0].body, checkoutBody(input));
-    assert.equal("contact_name" in calls[0].body, "contact_name" in names);
+    assert.deepEqual(calls[0].body.contact_name, names.contact_name ?? { type: "none" });
+    assert.deepEqual(calls[0].body.purchase_order, { type: "none" });
   }
 });
 
@@ -255,7 +259,7 @@ test("free and on-account payment choices are kept exactly as chosen", async () 
     const calls = capture(success);
     const input = { ...request, contact_email: null, payment };
     await storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...input });
-    assert.deepEqual(retained(storage), input);
+    assert.deepEqual(retained(storage), storedCheckoutRequest(input));
     assert.deepEqual(await storefront().commerce.cart.recoverCheckout({ space_id: ids.space }), placedAcceptance());
     assert.deepEqual(calls[0].body, checkoutBody(input));
   }
@@ -271,12 +275,13 @@ test("every changed checkout field stays blocked after ambiguity without another
     { contact_email: { email: "buyer@example.test", language: "bs" } },
     { payment: { type: "free" } }, { payment: { ...request.payment, payment_option_id: ids.otherPaymentOption } },
     { payment: { ...request.payment, return_url: null } },
-    { contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } }, { contact_name: { type: "none" } },
+    { contact_name: { type: "name", first_name: "Ana", last_name: "Horvat" } },
+    { purchase_order: { type: "number", number: "PO-1" } },
   ]) {
     await assert.rejects(storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...request, ...change }), /still keeps a different unresolved request/);
   }
   assert.equal(calls.length, 0);
-  assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.space }), request);
+  assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.space }), storedCheckoutRequest(request));
 });
 
 test("unavailable or corrupt durable storage fails before checkout POST, while missing Web Locks fall back cleanly", async () => {
@@ -299,8 +304,9 @@ test("unavailable or corrupt durable storage fails before checkout POST, while m
   install("navigator", {});
   install("document", {});
   const calls = capture(success);
-  assert.deepEqual(await storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...request }), request);
-  assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.space }), request);
+  const stored = storedCheckoutRequest(request);
+  assert.deepEqual(await storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...request }), stored);
+  assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.space }), stored);
   assert.deepEqual(await storefront().commerce.cart.recoverCheckout({ space_id: ids.space }), placedAcceptance());
   assert.equal(storage.getItem(storageKey), null);
   assert.equal(calls.length, 1);
@@ -355,7 +361,7 @@ test("a 503 on recovery keeps the request for the same retry", async () => {
   const { storage } = browser();
   const calls = capture(() => Response.json({ message: "Unavailable", status_code: 503 }, { status: 503 }));
   await assert.rejects(retainAndRecover(), (error) => error.statusCode === 503);
-  assert.deepEqual(retained(storage), request);
+  assert.deepEqual(retained(storage), storedCheckoutRequest(request));
   assert.equal(calls.length, 1);
   const retry = capture(success);
   assert.deepEqual(await storefront().commerce.cart.recoverCheckout({ space_id: ids.space }), placedAcceptance());
@@ -379,7 +385,7 @@ test("malformed or aborted checkout responses retain the same request", async ()
     const { storage } = browser();
     const calls = capture(response);
     await assert.rejects(retainAndRecover());
-    assert.deepEqual(retained(storage), request);
+    assert.deepEqual(retained(storage), storedCheckoutRequest(request));
     assert.equal(calls.length, 1);
   }
 });
@@ -397,7 +403,7 @@ test("a placed answer whose cart_id does not confirm this cart stays pending wit
     await assert.rejects(retainAndRecover(request, { onSuccess: () => { notified += 1; } }));
     await Promise.resolve();
     assert.equal(notified, 0);
-    assert.deepEqual(retained(storage), request);
+    assert.deepEqual(retained(storage), storedCheckoutRequest(request));
     assert.equal(calls.length, 1);
   }
 });
@@ -420,7 +426,7 @@ test("malformed checkout answers never clear the kept request", async () => {
     const { storage } = browser();
     const calls = capture(() => Response.json(body));
     await assert.rejects(retainAndRecover(), /did not return the order|did not name the subscription/);
-    assert.deepEqual(retained(storage), request);
+    assert.deepEqual(retained(storage), storedCheckoutRequest(request));
     assert.equal(calls.length, 1);
   }
 });
@@ -494,7 +500,7 @@ test("saved-method consent survives lost responses and exact recovery", async ()
   const save = { type: "save", terms: "Save this card for later subscription charges." };
   const consentRequest = { ...request, payment: { ...request.payment, save_payment_method: save } };
   await loseResponse(consentRequest);
-  assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.space }), consentRequest);
+  assert.deepEqual(await storefront().commerce.cart.pendingCheckout({ space_id: ids.space }), storedCheckoutRequest(consentRequest));
   const calls = capture(success);
   await assert.rejects(storefront().commerce.cart.retainCheckout({ space_id: ids.space, ...consentRequest, payment: { ...consentRequest.payment, save_payment_method: { type: "save", terms: "Updated exact card wording." } } }), /still keeps a different unresolved request/);
   assert.equal(calls.length, 0);
@@ -563,13 +569,19 @@ test("a phone app with neither Web Locks nor a document books on its cart and ch
     ["POST", linePath],
     ["POST", `${clientBase}/carts/accept`],
   ]);
-  assert.deepEqual(calls[0].body, { expected_updated_at: 1, line });
+  assert.deepEqual(calls[0].body, {
+    expected_updated_at: 1,
+    line: {
+      ...line,
+      type: { ...line.type, pass_session: { type: "none" }, allow_overbook: false },
+    },
+  });
 });
 
 test("each branch keeps its own checkout: a pending one blocks only its own cart and new or reordered carts in its scope", async () => {
   const { storage } = browser();
-  const branchA = { buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } };
-  const branchB = { buyer: { type: "company_location", company_location_id: ids.otherCompanyLocation, purchase_order: { type: "none" } } };
+  const branchA = { party: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } };
+  const branchB = { party: { type: "company_location", company_location_id: ids.otherCompanyLocation, purchase_order: { type: "none" } } };
   const requestA = checkoutRequest({ cart_id: ids.cart, order_id: ids.order, order_token: `arky_ot_${"A".repeat(42)}A` });
   const requestB = checkoutRequest({ cart_id: ids.otherCart, order_id: ids.otherOrder, order_token: `arky_ot_${"B".repeat(42)}A` });
   const lost = capture(() => { throw new TypeError("response lost"); });
@@ -582,7 +594,7 @@ test("each branch keeps its own checkout: a pending one blocks only its own cart
   const writes = capture((call) => {
     if (call.method === "PUT") return Response.json({ id: ids.otherCart });
     if (call.path === `${clientBase}/carts/accept`) return Response.json(placedAcceptance({ order_id: call.body.order_id, cart_id: call.body.cart_id }));
-    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "client", cart_id: ids.otherCart, identity: { type: "confirmed" } } }));
+    return Response.json(placedOrder({ id: ids.otherOrder, source: { type: "session", cart_id: ids.otherCart, identity: { type: "confirmed" } } }));
   });
   await client.commerce.cart.update({ space_id: ids.space, id: ids.otherCart, expected_updated_at: 1, promotion_codes: [] });
   await assert.rejects(client.commerce.cart.update({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, promotion_codes: [] }), (error) => error instanceof DurableRequestError && error.code === "pending");
@@ -590,12 +602,12 @@ test("each branch keeps its own checkout: a pending one blocks only its own cart
   await assert.rejects(client.commerce.cart.reorder({ space_id: ids.space, sales_channel_id: ids.channel, id: ids.thirdCart, order_id: ids.otherOrder, ...branchA }), (error) => error instanceof DurableRequestError && error.code === "pending");
   await assert.rejects(client.commerce.cart.retainCheckout({ space_id: ids.space, ...requestA, order_id: ids.otherOrder, scope: branchB }), (error) => error instanceof DurableRequestError && error.code === "pending");
   await client.commerce.cart.retainCheckout({ space_id: ids.space, ...requestB, scope: branchB });
-  assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: ids.space, scope: branchA }), requestA);
-  assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: ids.space, scope: branchB }), requestB);
+  assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: ids.space, scope: branchA }), storedCheckoutRequest(requestA));
+  assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: ids.space, scope: branchB }), storedCheckoutRequest(requestB));
   assert.equal(await client.commerce.cart.pendingCheckout({ space_id: ids.space }), null);
   assert.equal((await client.commerce.cart.recoverCheckout({ space_id: ids.space, scope: branchB })).order_id, ids.otherOrder);
   assert.equal(await client.commerce.cart.pendingCheckout({ space_id: ids.space, scope: branchB }), null);
-  assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: ids.space, scope: branchA }), requestA);
+  assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: ids.space, scope: branchA }), storedCheckoutRequest(requestA));
   assert.deepEqual(writes.map((call) => [call.method, call.path]), [
     ["PUT", `${clientBase}/carts/${ids.otherCart}`],
     ["POST", `${clientBase}/carts/accept`],
@@ -641,7 +653,7 @@ function cartStoreServer({ write, read }) {
   return capture(async (call) => {
     if (call.path.startsWith(`${clientBase}/markets/by-key/`)) return Response.json(marketRecord(decodeURIComponent(call.path.split("/").at(-1))));
     if (call.method === "POST" && call.path === `${clientBase}/carts`) {
-      return Response.json({ type: "created", cart: cartRecord({ id: call.body.id, buyer: call.body.buyer }), recovery_token: `token-${call.body.id}` });
+      return Response.json({ type: "created", cart: cartRecord({ id: call.body.id, party: call.body.party }), recovery_token: `token-${call.body.id}` });
     }
     if (call.method === "POST" && call.path === `${clientBase}/carts/${ids.cart}/lines`) {
       write.started.open();
@@ -651,7 +663,7 @@ function cartStoreServer({ write, read }) {
     if (call.method === "GET" && call.path === `${clientBase}/carts/${ids.otherCart}`) {
       read.started.open();
       await read.release.gate;
-      return Response.json(cartRecord({ id: ids.otherCart, buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } }, updated_at: 1_700_000_000_009 }));
+      return Response.json(cartRecord({ id: ids.otherCart, party: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } }, updated_at: 1_700_000_000_009 }));
     }
     throw new Error(`Unexpected request ${call.method} ${call.path}`);
   });
@@ -665,7 +677,7 @@ test("a_write_refused_busy_leaves_the_running_writes_answer_in_view", async () =
   browser();
   const write = { started: opened(), release: opened() };
   const calls = cartStoreServer({ write, read: { started: opened(), release: opened() } });
-  const cart = cartStore().commerce.cart({ buyer: { type: "identity" } });
+  const cart = cartStore().commerce.cart({ party: { type: "identity" } });
   await cart.create({ id: ids.cart });
   const first = cart.addLine(lineToAdd);
   await write.started.gate;
@@ -685,8 +697,8 @@ test("a cart write refused by another cart's running write keeps the read it rac
   const read = { started: opened(), release: opened() };
   cartStoreServer({ write, read });
   const arky = cartStore();
-  const shop = arky.commerce.cart({ buyer: { type: "identity" } });
-  const club = arky.commerce.cart({ buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } });
+  const shop = arky.commerce.cart({ party: { type: "identity" } });
+  const club = arky.commerce.cart({ party: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } });
   await shop.create({ id: ids.cart });
   await club.create({ id: ids.otherCart });
   const reading = club.load();
@@ -703,7 +715,7 @@ test("a cart write refused by another cart's running write keeps the read it rac
 
 test("a scoped branch checkout shares the scope lock with cart mutations so mutations cannot race an in-flight recovery", async () => {
   browser();
-  const branchA = { buyer: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } };
+  const branchA = { party: { type: "company_location", company_location_id: ids.companyLocation, purchase_order: { type: "none" } } };
   const accept = { started: opened(), release: opened() };
   const calls = capture(async (call) => {
     if (call.method === "POST" && call.path === `${clientBase}/carts/accept`) {

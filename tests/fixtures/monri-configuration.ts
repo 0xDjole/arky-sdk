@@ -24,7 +24,7 @@ export type MonriConfigurationContracts = [
   True<Missing<MonriOption, 'authenticity_token'>>,
   True<Same<MonriOption['provider_id'], string>>,
   True<Same<MonriOption['provider_status'], ProviderStatus>>,
-  True<Same<ProviderStatus, 'active' | 'disabled'>>,
+  True<Same<ProviderStatus, { type: 'active' } | { type: 'disabled' } | { type: 'refused'; at: EpochMilliseconds }>>,
   True<Same<MonriOption['provider_updated_at'], EpochMilliseconds>>,
   True<RequiredField<CreateCardPaymentOptionParams, 'provider_id'>>,
   True<RequiredField<CreateCardPaymentOptionParams, 'id'>>,
@@ -37,7 +37,7 @@ export type MonriConfigurationContracts = [
   True<Same<UpdatePaymentOptionParams['saved_card_terms'], SavedCardTerms | null>>,
   True<Same<PaymentOption['status'], 'active' | 'disabled'>>,
   True<Same<Parameters<Arky['space']['provider']['replaceMonriMerchantKey']>[0], ReplaceMonriMerchantKeyParams>>,
-  True<Same<ReplaceMonriMerchantKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; merchant_key: string }>>,
+  True<Same<ReplaceMonriMerchantKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; merchant_key: string; previous_secret_expires_at: EpochMilliseconds | null }>>,
   True<Same<Awaited<ReturnType<Arky['space']['provider']['replaceMonriMerchantKey']>>, Provider>>,
   True<Missing<ReplaceMonriMerchantKeyParams, 'authenticity_token' | 'environment'>>,
 ];
@@ -52,7 +52,7 @@ export const input: CreateCardPaymentOptionParams = {
 };
 export const environment: ProviderEnvironment = 'live';
 export const config: PaymentOption['type'] = {
-  type: 'monri', provider_id: 'provider', provider_status: 'active', provider_updated_at: epochMilliseconds(1),
-  environment: 'test', saved_card_terms: { type: 'disabled' },
+  type: 'monri', provider_id: 'provider', provider_status: { type: 'active' }, provider_updated_at: epochMilliseconds(1),
+  environment: 'test', saved_card_terms: { type: 'disabled' }, previous_webhook_secret: { type: 'none' },
 };
 export const filter: import('arky-sdk').FindPaymentOptionsParams = { space_id: 'space', type_name: 'monri', limit: 1 };

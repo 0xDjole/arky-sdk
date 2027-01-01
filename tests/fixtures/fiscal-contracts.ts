@@ -1,7 +1,7 @@
 import { optionalEmail, optionalPhone, optionalText } from "arky-sdk";
 import type {
   createArky,
-  CroatiaBuyer,
+  CroatiaParty,
   CroatiaItemsDocument,
   CroatiaPaymentMethod,
   CroatiaSeller,
@@ -52,7 +52,7 @@ type RequestFields = { invoiceType: "Normal"; transactionType: "Sale"; payment: 
 
 const heldDevice: FiscalDeviceReadiness = { type: "not_ready", reason: "counter_held" };
 const heldAfterRestore: FiscalDeviceReadiness = { type: "not_ready", reason: "held_after_restore" };
-const businessBuyer: CroatiaBuyer = { type: "business", oib: "12345678903" };
+const businessParty: CroatiaParty = { type: "business", oib: "12345678903" };
 const goodsAdvance: FiscalReceiptType = { type: "advance_goods", payments: [] };
 const visitAdvance: FiscalReceiptType = { type: "advance_target", target: { type: "booking", order_line_id: "7c2e9a41-5b38-4d06-8f1a-3e6b0d9c2a57" }, payments: [] };
 const writtenByHand: FiscalReceiptSettlement = { type: "written_by_hand", hand_number: "17", written_at: 5 as EpochMilliseconds };
@@ -86,14 +86,14 @@ const answered: FiscalAgentOutcome = {
   type: "tax_core_issued",
   answer: { invoice_number: "AB12CD34-AB12CD34-17", verification_url: "https://suf.purs.gov.rs/v/?vl=1", sdc_date_time: "2027-01-15T09:00:00.000+01:00", signed_by: "AB12CD34", tin: "4400000000000", total_amount: 50 },
 };
-void [heldDevice, heldAfterRestore, businessBuyer, goodsAdvance, visitAdvance, writtenByHand, plainSale, refund, saleBody, settleBody, finalBody, seller, answered];
+void [heldDevice, heldAfterRestore, businessParty, goodsAdvance, visitAdvance, writtenByHand, plainSale, refund, saleBody, settleBody, finalBody, seller, answered];
 
 export type FiscalContracts = [
   Assert<Equal<FiscalDeviceNotReadyReason, "archived" | "held_after_restore" | "not_online_capable" | "provider_missing" | "provider_disabled" | "certificate_expired" | "certificate_unreadable" | "counter_held" | "no_ready_desk_agent">>,
   Assert<Equal<Extract<FiscalDeviceReadiness, { type: "not_ready" }>, { type: "not_ready"; reason: FiscalDeviceNotReadyReason }>>,
   Assert<Equal<FiscalDeviceHeartbeat["readiness"], FiscalDeviceReadiness>>,
-  Assert<Equal<keyof CroatiaItemsDocument, "number" | "zki" | "seller" | "cashier" | "operator_tax_id" | "payment_method" | "lines" | "buyer" | "state">>,
-  Assert<Equal<CroatiaItemsDocument["operator_tax_id"], string>>,
+  Assert<Equal<keyof CroatiaItemsDocument, "number" | "zki" | "seller" | "cashier" | "cashier_tax_id" | "payment_method" | "lines" | "party" | "state">>,
+  Assert<Equal<CroatiaItemsDocument["cashier_tax_id"], string>>,
   Assert<Equal<CroatiaItemsDocument["seller"], CroatiaSeller>>,
   Assert<Equal<CroatiaSeller, { name: string; address: PostalAddress; oib: string; vat: CroatiaSellerVat }>>,
   Assert<Equal<CroatiaSellerVat, "in_vat_system" | "not_in_vat_system">>,
@@ -102,10 +102,10 @@ export type FiscalContracts = [
   Assert<Equal<CroatiaPaymentMethod, "cash" | "card" | "transaction_account" | "other">>,
   Assert<Equal<Extract<FiscalReceipt["document"], { type: "croatia_items" }>["seller"], CroatiaSeller>>,
   Assert<Equal<Extract<FiscalReceipt["document"], { type: "croatia_items" }>["payment_method"], CroatiaPaymentMethod>>,
-  Assert<Equal<CroatiaItemsDocument["buyer"], CroatiaBuyer>>,
-  Assert<Equal<CroatiaBuyer, { type: "consumer" } | { type: "business"; oib: string }>>,
-  Assert<Equal<Extract<FiscalDocument, { type: "croatia_items" }>["buyer"], CroatiaBuyer>>,
-  Assert<Equal<Extract<FiscalReceipt["document"], { type: "croatia_items" }>["buyer"], CroatiaBuyer>>,
+  Assert<Equal<CroatiaItemsDocument["party"], CroatiaParty>>,
+  Assert<Equal<CroatiaParty, { type: "consumer" } | { type: "business"; oib: string }>>,
+  Assert<Equal<Extract<FiscalDocument, { type: "croatia_items" }>["party"], CroatiaParty>>,
+  Assert<Equal<Extract<FiscalReceipt["document"], { type: "croatia_items" }>["party"], CroatiaParty>>,
 ];
 
 export type FiscalReceiptWireContracts = [
@@ -123,19 +123,19 @@ export type FiscalReceiptWireContracts = [
   Assert<Equal<Extract<FiscalDocument, { type: "fbih_printer_items" }>["state"], FbihPrinterReceiptState>>,
   Assert<Equal<Extract<FiscalDocument, { type: "fbih_printer_items" }>["lines"], FbihPrinterItemsDocument["lines"]>>,
   Assert<Equal<Extract<FiscalDocument, { type: "croatia_items" }>["state"], CroatiaItemsDocument["state"]>>,
-  Assert<Equal<TaxCoreReceiptState["type"], "requested" | "sending" | "done" | "done_on_other_device" | "refused" | "unknown" | "confirmed_not_issued">>,
+  Assert<Equal<TaxCoreReceiptState["type"], "requested" | "sending" | "done" | "confirmed_issued" | "refused" | "unknown" | "confirmed_not_issued" | "answer_disagrees">>,
   Assert<Equal<Extract<TaxCoreReceiptState, { type: "done" }>, { type: "done"; invoice_number: string; verification_url: string; signed_at: EpochMilliseconds; sdc_date_time: string }>>,
   Assert<Equal<keyof TaxCoreAnswer, "invoice_number" | "verification_url" | "sdc_date_time" | "signed_by" | "tin" | "total_amount">>,
   Assert<Equal<TaxCoreAnswer["sdc_date_time"], string>>,
   Assert<Equal<Extract<FiscalAgentOutcome, { type: "tax_core_issued" }>["answer"], TaxCoreAnswer>>,
-  Assert<Equal<Extract<TaxCoreReceiptState, { type: "done_on_other_device" }>, { type: "done_on_other_device"; invoice_number: string; issued_at: EpochMilliseconds }>>,
-  Assert<Equal<FbihPrinterReceiptState["type"], "requested" | "sending" | "done" | "written_by_hand" | "printing_after_hand" | "done_after_hand" | "print_failed_after_hand" | "done_on_other_device" | "refused" | "unknown" | "confirmed_not_issued">>,
+  Assert<Equal<Extract<TaxCoreReceiptState, { type: "confirmed_issued" }>, { type: "confirmed_issued"; invoice_number: string; issued_at: EpochMilliseconds }>>,
+  Assert<Equal<FbihPrinterReceiptState["type"], "requested" | "sending" | "done" | "written_by_hand" | "printing_after_hand" | "done_after_hand" | "print_failed_after_hand" | "confirmed_issued" | "refused" | "unknown" | "confirmed_not_issued">>,
   Assert<Equal<Extract<FbihPrinterReceiptState, { type: "written_by_hand" }>, { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds }>>,
   Assert<Equal<Extract<FbihPrinterReceiptState, { type: "printing_after_hand" }>, { type: "printing_after_hand"; hand_number: string; written_at: EpochMilliseconds; claim: ProviderOperationClaim }>>,
   Assert<Equal<Extract<FbihPrinterReceiptState, { type: "done_after_hand" }>, { type: "done_after_hand"; hand_number: string; written_at: EpochMilliseconds; receipt_number: number; printed_at: EpochMilliseconds }>>,
   Assert<Equal<Extract<FbihPrinterReceiptState, { type: "print_failed_after_hand" }>, { type: "print_failed_after_hand"; hand_number: string; written_at: EpochMilliseconds; error: ProviderEffectError }>>,
-  Assert<Equal<Extract<FbihPrinterReceiptState, { type: "done_on_other_device" }>, { type: "done_on_other_device"; receipt_number: string; issued_at: EpochMilliseconds }>>,
-  Assert<Equal<FiscalReceiptSettlement, { type: "issued_on_other_device"; number: string; issued_at: EpochMilliseconds } | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds } | { type: "not_issued" }>>,
+  Assert<Equal<Extract<FbihPrinterReceiptState, { type: "confirmed_issued" }>, { type: "confirmed_issued"; receipt_number: string; issued_at: EpochMilliseconds }>>,
+  Assert<Equal<FiscalReceiptSettlement, { type: "issued"; number: string; issued_at: EpochMilliseconds } | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds } | { type: "not_issued" }>>,
   Assert<Equal<SettleFiscalReceiptParams["outcome"], FiscalReceiptSettlement>>,
   Assert<Equal<FbihPrinterReference, { type: "none" } | { type: "printed"; receipt_number: number } | { type: "other_device"; number: string }>>,
   Assert<Equal<keyof TaxCoreInvoiceRequest, "invoiceType" | "transactionType" | "payment" | "items" | "cashier" | "buyerId" | "dateAndTimeOfIssue" | "referentDocumentNumber" | "referentDocumentDT">>,
@@ -157,7 +157,7 @@ export type FiscalReceiptWireContracts = [
   Assert<Accepts<TaxCoreInvoiceBody, { invoiceRequest: TaxCoreInvoiceRequest; advanceFinal: true; advancePaid: number; advanceTax: number }> extends false ? true : false>,
   Assert<Equal<Extract<FiscalAgentClaim["request"], { type: "tax_core" }>, { type: "tax_core"; body: TaxCoreInvoiceBody }>>,
   Assert<Equal<Extract<FiscalAgentClaim["request"], { type: "fbih_printer" }>["printer_request"]["reference"], FbihPrinterReference>>,
-  Assert<Equal<FiscalAgentClaim["buyer_present"], boolean>>,
+  Assert<Equal<FiscalAgentClaim["party_present"], boolean>>,
 ];
 
 type ReceiptApi = Arky["commerce"]["order"]["fiscalReceipt"];
@@ -179,7 +179,7 @@ export type FiscalReceiptListContracts = [
   Assert<Equal<Awaited<ReturnType<ReceiptApi["copy"]>>, FiscalReceiptDetail>>,
   Assert<Equal<Awaited<ReturnType<ReceiptApi["correct"]>>, FiscalReceiptDetail[]>>,
   Assert<Equal<Awaited<ReturnType<ReceiptApi["settle"]>>, FiscalReceiptDetail>>,
-  Assert<Equal<Awaited<ReturnType<ReceiptApi["deliver"]>>, FiscalReceiptDetail>>,
+  Assert<Equal<Awaited<ReturnType<ReceiptApi["resendToTaxOffice"]>>, FiscalReceiptDetail>>,
   Assert<Equal<Awaited<ReturnType<ReceiptApi["issue"]>>, FiscalReceiptDetail[]>>,
   Assert<Equal<FiscalAgentClaim["receipt"], FiscalReceipt>>,
   Assert<Equal<RecordedPayments["fiscal_receipts"], FiscalReceipt[]>>,

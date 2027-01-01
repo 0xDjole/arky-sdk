@@ -3,7 +3,7 @@ import type {
   CartBookingSession,
   CartLineInput,
   CartLineTypeInput,
-  ClientUpdateCartParams,
+  StorefrontUpdateCartParams,
 } from "../types/cart";
 import type { BookingPick, BookingResourcePick } from "../types/product";
 import { requireId } from "./ids";
@@ -83,8 +83,9 @@ function clientCartLineType(type: CartLineTypeInput): CartLineTypeInput {
         location_id: requireId(type.location_id, "space location"),
         requested_interval: { from: type.requested_interval.from, to: type.requested_interval.to },
         guests: type.guests,
-        ...(type.picks !== undefined ? { picks: copyBookingPicks(type.picks) } : {}),
-        ...(type.session !== undefined ? { session: copyBookingSession(type.session) } : {}),
+        picks: type.picks === undefined ? [] : copyBookingPicks(type.picks),
+        pass_session: type.pass_session === undefined ? { type: "none" } : copyBookingSession(type.pass_session),
+        allow_overbook: type.allow_overbook ?? false,
       };
     case "subscription":
       return {
@@ -93,12 +94,12 @@ function clientCartLineType(type: CartLineTypeInput): CartLineTypeInput {
         target:
           type.target.type === "space"
             ? { type: "space", space_id: requireId(type.target.space_id, "target space") }
-            : { type: "self_subject" },
+            : { type: "self_party" },
         quantity: type.quantity,
-        ...(type.minimum !== undefined ? { minimum: type.minimum } : {}),
+        minimum: type.minimum ?? { type: "from_plan" },
         choices: type.choices.map(({ access_rule_id, variant_id }) => ({ access_rule_id, variant_id })),
         start: type.start,
-        ...(type.deliveries !== undefined ? { deliveries: type.deliveries } : {}),
+        deliveries: type.deliveries === undefined ? [] : type.deliveries,
       };
     default:
       throw new TypeError("A cart line must be a product, a booking or a subscription");
@@ -109,19 +110,20 @@ export function clientCartLine(line: CartLineInput): CartLineInput {
   return {
     id: requireId(line.id, "cart line"),
     price_id: requireId(line.price_id, "price"),
-    ...(line.record_ids !== undefined ? { record_ids: [...line.record_ids] } : {}),
+    record_ids: line.record_ids === undefined ? [] : [...line.record_ids],
     type: clientCartLineType(line.type),
   };
 }
 
 export function clientCartUpdateBody(
-  input: Omit<ClientUpdateCartParams, "space_id">,
-): Omit<ClientUpdateCartParams, "space_id" | "id" | "token"> {
+  input: Omit<StorefrontUpdateCartParams, "space_id">,
+): Omit<StorefrontUpdateCartParams, "space_id" | "id" | "token"> {
   return {
     expected_updated_at: input.expected_updated_at,
-    ...(input.buyer !== undefined ? { buyer: input.buyer } : {}),
+    ...(input.party !== undefined ? { party: input.party } : {}),
     ...(input.market_id !== undefined ? { market_id: input.market_id } : {}),
     ...(input.place_of_sale !== undefined ? { place_of_sale: input.place_of_sale } : {}),
+    ...(input.contact !== undefined ? { contact: input.contact } : {}),
     ...(input.lines !== undefined ? { lines: input.lines.map(clientCartLine) } : {}),
     ...(input.deliveries !== undefined ? { deliveries: input.deliveries } : {}),
     ...(input.billing_address !== undefined ? { billing_address: input.billing_address } : {}),

@@ -6,7 +6,7 @@ import type {
   GetIdentityParams,
   IdentityRead,
   RequestOptions,
-  ClientRequestOptions,
+  StorefrontRequestOptions,
 } from "arky-sdk";
 
 type Assert<T extends true> = T;
@@ -14,10 +14,10 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 
 export type RequestOptionContracts = [
-  Assert<Equal<keyof AdminRequestOptions, "headers" | "signal" | "onSuccess" | "onError">>,
+  Assert<Equal<keyof AdminRequestOptions, "headers" | "signal" | "timeoutMs" | "onSuccess" | "onError">>,
   Assert<Missing<AdminRequestOptions, "locale" | "market" | "order_token">>,
-  Assert<Equal<keyof ClientRequestOptions, "headers" | "signal" | "onSuccess" | "onError" | "order_token" | "locale" | "market">>,
-  Assert<Equal<ClientRequestOptions, RequestOptions>>,
+  Assert<Equal<keyof StorefrontRequestOptions, "headers" | "signal" | "timeoutMs" | "onSuccess" | "onError" | "order_token" | "locale" | "market">>,
+  Assert<Equal<StorefrontRequestOptions, RequestOptions>>,
   Assert<Equal<Parameters<ArkyClient["identities"]["get"]>[1], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<ArkyClient["companies"]["location"]["create"]>[1], AdminRequestOptions | undefined>>,
   Assert<Equal<Parameters<ArkyClient["me"]["getMe"]>[0], AdminRequestOptions | undefined>>,

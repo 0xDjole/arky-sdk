@@ -1,8 +1,8 @@
 import { findField, formatMinor, formatPrice, getImageUrl } from "arky-sdk";
 import type { CatalogItem, LoadedContent } from "arky-sdk";
-import { arky, productTexts } from "./setup.js";
+import { store, productTexts } from "./setup.js";
 
-const page = await arky.commerce.catalog.find({
+const page = await store.commerce.catalog.find({
   index: "storefront-eu",
   include_price: true,
   types: ["product"],
@@ -11,7 +11,7 @@ const page = await arky.commerce.catalog.find({
 });
 
 const productIds = page.items.flatMap((item) => (item.item.type === "product" ? [item.item.product_id] : []));
-const texts = await arky.content.loadLinked({ ...productTexts, target_ids: productIds });
+const texts = await store.content.loadLinked({ ...productTexts, target_ids: productIds });
 
 function textsOf(item: CatalogItem): LoadedContent | undefined {
   return item.item.type === "product" ? texts[item.item.product_id]?.[0] : undefined;
@@ -33,8 +33,8 @@ function productRow(item: CatalogItem) {
 
 console.log(page.items.map(productRow), page.cursor);
 
-const addresses = await arky.content.collection.getByKey({ key: "product_addresses" });
-const { items: found } = await arky.content.collectionRecord.find({
+const addresses = await store.content.collection.getByKey({ key: "product_addresses" });
+const { items: found } = await store.content.collectionRecord.find({
   collection_id: addresses.id,
   index: "product-addresses",
   values: ["en", "blue-linen"],
@@ -42,8 +42,8 @@ const { items: found } = await arky.content.collectionRecord.find({
 const target = findField(found[0], "product")?.type;
 if (target?.type !== "product") throw new Error("No product has this address");
 
-const variants = await arky.commerce.productVariant.find({ product_id: target.product_id, include_price: true });
-const { [target.product_id]: productPage = [] } = await arky.content.loadLinked({
+const variants = await store.commerce.productVariant.find({ product_id: target.product_id, include_price: true });
+const { [target.product_id]: productPage = [] } = await store.content.loadLinked({
   ...productTexts,
   target_ids: [target.product_id],
 });

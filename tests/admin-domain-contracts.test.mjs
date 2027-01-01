@@ -34,16 +34,16 @@ test('removed Space feature APIs are absent and Space code login names its Space
   for (const removed of ['adminDomain', 'branding', 'commerce', 'userWorkspace', 'marketZone', 'marketPaymentOption', 'paymentTerms']) {
     assert.equal(removed in admin.space, false, removed);
   }
-  const pending = await admin.auth.requestCode({ space_id: SPACE_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
+  const pending = await admin.auth.requestCode({ space_id: SPACE_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' }, sms_only: false });
   const session = await admin.auth.verify({ space_id: SPACE_ID, session_id: pending.session_id, code: '123456' });
   assert.equal(session.type, 'signed_in');
   assert.deepEqual(admin.session, { type: 'signed_in', id: SESSION_ID, identity_id: IDENTITY_ID, identity: null, signed_in_with: { type: 'email', email: 'invited@example.test' } });
   assert.deepEqual(calls.filter((call) => call.path !== '/v1/identities/me'), [
-    { path: `/v1/spaces/${SPACE_ID}/auth/code`, method: 'POST', body: { session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } } },
+    { path: `/v1/spaces/${SPACE_ID}/auth/code`, method: 'POST', body: { session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' }, sms_only: false } },
     { path: `/v1/spaces/${SPACE_ID}/auth/verify`, method: 'POST', body: { session_id: SESSION_ID, code: '123456' } },
   ]);
   for (const spaceId of ['', 'space/one', SPACE_ID.toUpperCase()]) {
-    await assert.rejects(() => admin.auth.requestCode({ space_id: spaceId, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } }), TypeError);
+    await assert.rejects(() => admin.auth.requestCode({ space_id: spaceId, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' }, sms_only: false }), TypeError);
   }
   assert.equal(calls.filter((call) => call.path !== '/v1/identities/me').length, 2);
 });
@@ -481,7 +481,7 @@ test('an Arky client on a phone, with neither Web Locks nor a document, keeps it
   const admin = createArky({ apiUrl: 'https://api.example.test' });
   const seen = [];
   admin.onAuthStateChanged((session) => seen.push(session));
-  await admin.auth.requestCode({ space_id: SPACE_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'doctor@example.test', language: 'bs' } });
+  await admin.auth.requestCode({ space_id: SPACE_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'doctor@example.test', language: 'bs' }, sms_only: false });
   await admin.auth.verify({ space_id: SPACE_ID, session_id: SESSION_ID, code: '123456' });
   await Promise.all([admin.space.get({ id: SPACE_ID }), admin.space.get({ id: SPACE_ID })]);
   assert.equal(calls.filter((call) => call.path === '/v1/auth/refresh').length, 1);
@@ -513,7 +513,7 @@ test('getAccessToken answers the member token, the signed-in session access toke
   assert.equal(createArky({ apiUrl: 'https://api.example.test', apiToken: token }).getAccessToken(), token);
   const admin = createArky({ apiUrl: 'https://api.example.test' });
   assert.equal(admin.getAccessToken(), null);
-  const pending = await admin.auth.requestCode({ space_id: SPACE_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' } });
+  const pending = await admin.auth.requestCode({ space_id: SPACE_ID, session_id: SESSION_ID, channel: { type: 'email', email: 'invited@example.test', language: 'en' }, sms_only: false });
   await admin.auth.verify({ space_id: SPACE_ID, session_id: pending.session_id, code: '123456' });
   assert.equal(admin.getAccessToken(), 'access-1');
 });

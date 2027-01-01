@@ -73,6 +73,7 @@ export const createPaymentOptionApi = (apiConfig: ApiConfig) => {
         expected_updated_at: params.expected_updated_at,
         status: params.status,
         saved_card_terms: params.saved_card_terms,
+        pays_within: params.pays_within,
       }, options);
     },
   };

@@ -1,13 +1,4 @@
-import type { CatalogAccess, CatalogAccessPriceList, CatalogItemType } from "../types/price";
-
-export function preferredCatalogPriceList(
-  access: Pick<CatalogAccess, "price_lists"> | null | undefined,
-  itemType: CatalogItemType,
-): CatalogAccessPriceList | null {
-  if (!access) return null;
-  const matching = access.price_lists.filter((candidate) => candidate.item_type === itemType);
-  return matching.find((candidate) => candidate.level.type === "buy") ?? matching[0] ?? null;
-}
+import type { CatalogAccess, CatalogItemType } from "../types/price";
 
 export function canBrowseCatalog(
   access: Pick<CatalogAccess, "browse" | "price_lists"> | null | undefined,

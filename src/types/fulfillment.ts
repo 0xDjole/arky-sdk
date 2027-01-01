@@ -1,9 +1,10 @@
 import type { CalendarMonth, EpochMilliseconds } from "./time";
 import type {
-  CommerceParty,
+  DeliveryDestination,
   EmailContact,
   Money,
   OptionalText,
+  Party,
   PlaceOfSale,
   PostalAddress,
   SortDirection,
@@ -21,41 +22,65 @@ export interface Tracking {
   url: OptionalText;
 }
 
+export type FulfillmentDestination =
+  | { type: "address"; address: PostalAddress }
+  | { type: "erased"; country: string };
+
 export type FulfillmentType =
   | {
-      type: "order_delivery";
+      type: "automatic_delivery";
+      order_id: string;
+      order_delivery_id: string;
+      timing: DeliveryTiming;
+      destination: DeliveryDestination;
+      trackings: Tracking[];
+    }
+  | {
+      type: "manual_delivery";
+      order_id: string;
+      order_delivery_id: string;
+      timing: DeliveryTiming;
+      destination: DeliveryDestination;
+      trackings: Tracking[];
+    }
+  | {
+      type: "pickup";
       order_id: string;
       order_delivery_id: string;
       timing: DeliveryTiming;
     }
   | {
-      type: "rental_replacement";
-      predecessor_inventory_unit_id: string;
+      type: "replacement_delivery";
       predecessor_fulfillment_line_id: string;
-      predecessor_unit_index: number;
+      overlap_authorized: boolean;
+      destination: FulfillmentDestination;
+      trackings: Tracking[];
+    }
+  | {
+      type: "replacement_pickup";
+      predecessor_fulfillment_line_id: string;
       overlap_authorized: boolean;
     };
 
-export type ManualDeliveryLocation = { type: "unassigned" } | { type: "assigned"; location_id: string };
-
-export type FulfillmentDestination =
-  | { type: "address"; address: PostalAddress }
-  | { type: "erased"; country: string };
-
-export type FulfillmentMethod =
+export type OwnExportFulfillmentType =
   | {
       type: "automatic_delivery";
-      destination: FulfillmentDestination;
-      location_id: string;
+      order_id: string;
+      order_delivery_id: string;
       trackings: Tracking[];
     }
   | {
       type: "manual_delivery";
-      destination: FulfillmentDestination;
-      location: ManualDeliveryLocation;
+      order_id: string;
+      order_delivery_id: string;
       trackings: Tracking[];
     }
-  | { type: "pickup"; location_id: string };
+  | {
+      type: "pickup";
+      order_id: string;
+      order_delivery_id: string;
+    }
+  | Extract<FulfillmentType, { type: "replacement_delivery" | "replacement_pickup" }>;
 
 export type FulfillmentHoldReason =
   | { type: "awaiting_payment" }
@@ -85,9 +110,9 @@ export type FulfillmentStatus =
   | { type: "open" }
   | { type: "packed" }
   | { type: "ready"; ready_at: EpochMilliseconds }
-  | { type: "dispatched"; execution: FulfillmentExecution }
-  | { type: "delivered"; execution: FulfillmentExecution; delivered_at: EpochMilliseconds }
-  | { type: "collected"; execution: FulfillmentExecution }
+  | { type: "dispatched"; dispatched_at: EpochMilliseconds; timing: FulfillmentExecutionTiming }
+  | { type: "delivered"; dispatched_at: EpochMilliseconds; delivered_at: EpochMilliseconds; timing: FulfillmentExecutionTiming }
+  | { type: "collected"; collected_at: EpochMilliseconds; timing: FulfillmentExecutionTiming }
   | { type: "cancelled"; cancelled_at: EpochMilliseconds };
 
 export type FulfillmentStatusName = FulfillmentStatus["type"];
@@ -107,7 +132,7 @@ export type FulfillmentLineType =
       cancelled_units: UnitSpan[];
       moved_units: UnitSpan[];
     }
-  | { type: "rental_issue"; rental_id: string; grant_version_id: string; status: RentalIssueStatus }
+  | { type: "rental_issue"; rental_id: string; status: RentalIssueStatus }
   | { type: "rental_replacement"; rental_id: string; grant_version_id: string };
 
 export interface FulfillmentLine {
@@ -122,7 +147,7 @@ export interface FulfillmentLine {
   updated_at: EpochMilliseconds;
 }
 
-export type FulfillmentBuyer =
+export type FulfillmentParty =
   | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string; company_name: string }
   | {
@@ -138,7 +163,7 @@ export interface FulfillmentContact {
   first_name: string | null;
   last_name: string | null;
   phone: string | null;
-  buyer: FulfillmentBuyer;
+  party: FulfillmentParty;
 }
 
 export type FulfillmentPlaceOfSale =
@@ -148,8 +173,8 @@ export type FulfillmentPlaceOfSale =
 export interface Fulfillment {
   id: string;
   space_id: string;
+  location_id: string;
   type: FulfillmentType;
-  method: FulfillmentMethod;
   holds: FulfillmentHold[];
   status: FulfillmentStatus;
   lines: FulfillmentLine[];
@@ -190,6 +215,7 @@ export interface FulfillmentLotReference {
 }
 
 export type FulfillmentCommand =
+  | { type: "confirm_location" }
   | { type: "move"; to_location_id: string }
   | {
       type: "split";
@@ -202,11 +228,12 @@ export type FulfillmentCommand =
   | { type: "release_hold"; hold_id: string }
   | { type: "pack"; lines: FulfillmentPackLine[] }
   | { type: "undo_packing" }
-  | { type: "ready"; notify_user: boolean }
+  | { type: "undo_dispatch" }
+  | { type: "ready"; notify_party: boolean }
   | {
       type: "fulfill";
       timing: FulfillmentExecutionTiming;
-      notify_user: boolean;
+      notify_party: boolean;
       trackings?: Tracking[];
       lot_references?: FulfillmentLotReference[];
     };
@@ -229,10 +256,14 @@ export interface UpdateFulfillmentTrackingParams extends GetFulfillmentParams {
   trackings: Tracking[];
 }
 
+export interface UndoFulfillmentDispatchParams extends GetFulfillmentParams {
+  expected_updated_at: EpochMilliseconds;
+}
+
 export interface MarkFulfillmentDeliveredParams extends GetFulfillmentParams {
   expected_updated_at: EpochMilliseconds;
   delivered_at: EpochMilliseconds;
-  notify_user: boolean;
+  notify_party: boolean;
 }
 
 export interface RecordPickupCashParams extends GetFulfillmentParams {
@@ -317,6 +348,18 @@ export interface UserOrderFulfillment {
   updated_at: EpochMilliseconds;
 }
 
+export interface OwnExportFulfillment {
+  id: string;
+  space_id: string;
+  order_id: string | null;
+  location_id: string;
+  type: OwnExportFulfillmentType;
+  status: FulfillmentStatus;
+  lines: FulfillmentLine[];
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
+}
+
 export interface FindUserOrderFulfillmentsParams {
   space_id: string;
   order_id: string;
@@ -362,13 +405,13 @@ export type MinimumProgressState =
   | { type: "unavailable"; reason: MinimumProgressUnavailableReason };
 
 export interface MinimumProgress {
-  party: CommerceParty;
+  party: Party;
   state: MinimumProgressState;
 }
 
-export type ClientGetMinimumProgressParams =
+export type StorefrontGetMinimumProgressParams =
   | { space_id: string; identity_id: string; company_id?: never; company_location_id?: never }
   | { space_id: string; identity_id?: never; company_id: string; company_location_id?: never }
   | { space_id: string; identity_id?: never; company_id?: never; company_location_id: string };
 
-export type GetMinimumProgressParams = ClientGetMinimumProgressParams;
+export type GetMinimumProgressParams = StorefrontGetMinimumProgressParams;

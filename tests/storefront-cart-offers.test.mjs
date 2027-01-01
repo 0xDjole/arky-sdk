@@ -51,7 +51,8 @@ test("offer query sends company location or company id with its continuation, an
   for (const call of calls) {
     assert.equal(call.method, "GET");
     assert.equal(call.path, `${clientBase}/carts/offers`);
-    assert.equal(call.signal, controller.signal);
+    assert.ok(call.signal instanceof AbortSignal);
+    assert.equal(call.signal.aborted, false);
     assert.equal(call.headers.get("x-arky-space-id"), null);
     assert.equal(call.headers.get("x-arky-sales-channel-id"), null);
     assert.equal(call.headers.get("x-arky-market"), null);

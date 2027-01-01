@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { CollectionRecordFieldInput } from "./field";
-import type { ChallengeChannel, ProvedChannel } from "./session";
+import type { CodeChannel, ProvedChannel } from "./session";
 import type { DelegateGrantStatus, ListedIdentity } from "./access";
 import type { Identity } from "./user";
 
@@ -8,15 +8,6 @@ export type DelegateInvite =
   | { type: "identity"; identity_id: string }
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
-
-export type IdentityDelegateRefusalCode =
-  | "IDENTITY_DELEGATE.CHANGED"
-  | "IDENTITY_DELEGATE.ALREADY_DELEGATE"
-  | "IDENTITY_DELEGATE.INVITE_TAKEN"
-  | "IDENTITY_DELEGATE.NOT_INVITED"
-  | "IDENTITY_DELEGATE.OWN_IDENTITY"
-  | "IDENTITY_DELEGATE.ACCESS_SCOPE"
-  | "IDENTITY_DELEGATE.HAS_CHANNEL";
 
 export type ActAsRefusalCode =
   | "ACT_AS.SESSION_REQUIRED"
@@ -58,7 +49,7 @@ export interface CreateDelegateIdentityParams {
 
 export interface HandoverDelegateChannelParams {
   identity_id: string;
-  channel: ChallengeChannel;
+  channel: CodeChannel;
 }
 
 export interface VerifyDelegateHandoverChannelParams {

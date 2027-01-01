@@ -34,7 +34,7 @@ test("promotion discovery keeps scoped filters, the opaque continuation and exac
     created_at: 1,
     updated_at: 123,
   };
-  const code = { id: codeId, space_id: space, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, uses: 3, status: { type: "active" }, created_at: 1, updated_at: 456 };
+  const code = { id: codeId, space_id: space, promotion_id: id, code: "WINTER_10", limits: [{ type: "orders", count: 100 }], uses: 3, status: { type: "active" }, created_at: 1, updated_at: 456 };
   const replies = [
     { items: [], cursor }, { items: [policy], cursor: null }, policy,
     { items: [], cursor }, { items: [code], cursor: null }, code,
@@ -196,21 +196,21 @@ test("the access rule that applies promotions names them and the conditions its 
 
 test("a promotion code is created under the app-picked id and edited by version", async (context) => {
   const calls = recordFetch(context, () => ({ id: codeId }));
-  await commerce().promotionCode.create({ space_id: space, id: codeId, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, status: { type: "active" } });
-  await commerce().promotionCode.update({ space_id: space, id: codeId, expected_updated_at: 3, code: "WINTER_10", limit: { type: "limited", max_uses: 200 }, status: { type: "archived" } });
+  await commerce().promotionCode.create({ space_id: space, id: codeId, promotion_id: id, code: "WINTER_10", limits: [{ type: "orders", count: 100 }], status: { type: "active" } });
+  await commerce().promotionCode.update({ space_id: space, id: codeId, expected_updated_at: 3, code: "WINTER_10", limits: [{ type: "orders", count: 200 }], status: { type: "archived" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${space}/promotion-codes`, { id: codeId, promotion_id: id, code: "WINTER_10", limit: { type: "limited", max_uses: 100 }, status: { type: "active" } }],
-    ["PUT", `/v1/spaces/${space}/promotion-codes/${codeId}`, { expected_updated_at: 3, code: "WINTER_10", limit: { type: "limited", max_uses: 200 }, status: { type: "archived" } }],
+    ["POST", `/v1/spaces/${space}/promotion-codes`, { id: codeId, promotion_id: id, code: "WINTER_10", limits: [{ type: "orders", count: 100 }], status: { type: "active" } }],
+    ["PUT", `/v1/spaces/${space}/promotion-codes/${codeId}`, { expected_updated_at: 3, code: "WINTER_10", limits: [{ type: "orders", count: 200 }], status: { type: "archived" } }],
   ]);
-  await assert.rejects(async () => commerce().promotionCode.create({ space_id: space, id: "WINTER_10", promotion_id: id, code: "WINTER_10", limit: { type: "unlimited" }, status: { type: "active" } }), TypeError);
+  await assert.rejects(async () => commerce().promotionCode.create({ space_id: space, id: "WINTER_10", promotion_id: id, code: "WINTER_10", limits: [], status: { type: "active" } }), TypeError);
   assert.equal(calls.length, 2);
 });
 
 test("a batch of promotion codes goes in one call under the promotion, each code with its own app-picked id, and refuses an invented id before sending", async (context) => {
   const otherCodeId = "6a2e9f14-3c57-4b08-9d61-2f8a4c7e0b93";
   const codes = [
-    { id: codeId, code: "SPRING-A1", limit: { type: "limited", max_uses: 1 }, status: { type: "active" } },
-    { id: otherCodeId, code: "SPRING-A2", limit: { type: "limited", max_uses: 1 }, status: { type: "active" } },
+    { id: codeId, code: "SPRING-A1", limits: [{ type: "orders", count: 1 }], status: { type: "active" } },
+    { id: otherCodeId, code: "SPRING-A2", limits: [{ type: "orders", count: 1 }], status: { type: "active" } },
   ];
   const created = codes.map((code) => ({ ...code, space_id: space, promotion_id: id, uses: 0, created_at: 1, updated_at: 1 }));
   const calls = recordFetch(context, () => created);

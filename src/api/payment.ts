@@ -32,8 +32,8 @@ const refundPath = (spaceId: string, paymentId: string, refundId: string) =>
 
 const refundReceiptBody = (receipt: PaymentRefundReceiptInput): PaymentRefundReceiptInput =>
   receipt.type === "sent"
-    ? { type: receipt.type, reference: receipt.reference, method: receipt.method }
-    : { type: receipt.type, reference: receipt.reference };
+    ? { type: receipt.type, reference: receipt.reference, method: receipt.method, recorded_at: receipt.recorded_at }
+    : { type: receipt.type, reference: receipt.reference, recorded_at: receipt.recorded_at };
 
 export const createPaymentApi = (apiConfig: ApiConfig) => ({
   find(params: PaymentFindParams, options?: RequestOptions): Promise<PaginatedResponse<Payment>> {
@@ -111,7 +111,8 @@ export const createPaymentRefundApi = (apiConfig: ApiConfig) => ({
       money: params.money,
       reason: params.reason,
       application: params.application,
-      notify_buyer: params.notify_buyer,
+      notify_party: params.notify_party,
+      recorded: params.recorded,
       ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
       ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
     }, options);
@@ -124,14 +125,15 @@ export const createPaymentRefundApi = (apiConfig: ApiConfig) => ({
       money: params.money,
       reason: params.reason,
       application: params.application,
-      notify_buyer: params.notify_buyer,
+      notify_party: params.notify_party,
       transaction_id: params.transaction_id,
+      refunded_at: params.refunded_at,
       ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
       ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
     }, options);
   },
 
-  recordReceipt(params: RecordPaymentRefundReceiptParams, options?: RequestOptions): Promise<Payment> {
+  recordOutcome(params: RecordPaymentRefundReceiptParams, options?: RequestOptions): Promise<Payment> {
     return apiConfig.httpClient.post<Payment>(
       `${refundPath(params.space_id, params.payment_id, params.refund_id)}/receipts`,
       {
@@ -164,7 +166,7 @@ export const createPaymentRefundApi = (apiConfig: ApiConfig) => ({
       {
         expected_updated_at: params.expected_updated_at,
         application: params.application,
-        notify_buyer: params.notify_buyer,
+        notify_party: params.notify_party,
         ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),
       },

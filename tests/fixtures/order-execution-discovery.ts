@@ -4,17 +4,17 @@ import type {
   ActOnFulfillmentParams,
   FindFulfillmentsParams,
   Fulfillment,
-  FulfillmentBuyer,
+  FulfillmentParty,
   FulfillmentCommand,
   FulfillmentContact,
   FulfillmentDestination,
   FulfillmentExecution,
+  FulfillmentExecutionTiming,
   FulfillmentFindParams,
   FulfillmentHoldReason,
   FulfillmentItem,
   FulfillmentLine,
   FulfillmentLineType,
-  FulfillmentMethod,
   FulfillmentPackLine,
   FulfillmentSplitLine,
   FulfillmentStatus,
@@ -23,7 +23,6 @@ import type {
   FulfillmentUnitSlots,
   GetFulfillmentParams,
   LocationPick,
-  ManualDeliveryLocation,
   MarkFulfillmentDeliveredParams,
   OptionalText,
   PlaceOfSale,
@@ -63,7 +62,7 @@ type Command<Type extends FulfillmentCommand["type"]> = Extract<FulfillmentComma
 
 export type FulfillmentApiContract = [
   Assert<Equal<Fulfillment, PublicFulfillment>>,
-  Assert<Equal<keyof Api["fulfillment"], "find" | "findByOrder" | "findByRental" | "get" | "findItems" | "getUnitSlots" | "execute" | "updateTracking" | "markDelivered" | "getPickupCash" | "recordPickupCash">>,
+  Assert<Equal<keyof Api["fulfillment"], "find" | "findByOrder" | "findByRental" | "get" | "findItems" | "getUnitSlots" | "execute" | "updateTracking" | "undoDispatch" | "markDelivered" | "getPickupCash" | "recordPickupCash">>,
   Assert<Missing<Api["fulfillment"], "query" | "create" | "decide">>,
   Assert<Missing<Api, "fulfillmentJob">>,
   Assert<Missing<Api, "shipment" | "pickup" | "invoice" | "shippingLabel" | "shippingLabelRefund" | "merchantDebit" | "merchantDebitReversal">>,
@@ -95,25 +94,23 @@ export type FulfillmentApiContract = [
 ];
 
 export type FulfillmentModelContract = [
-  Assert<Equal<keyof Fulfillment, "id" | "space_id" | "type" | "method" | "holds" | "status" | "lines" | "order_number" | "contact" | "place_of_sale" | "created_at" | "updated_at">>,
-  Assert<Missing<Fulfillment, "fulfillment_job_id" | "source" | "request_id" | "tracking" | "delivered_at" | "order" | "recipient">>,
-  Assert<Equal<FulfillmentType["type"], "order_delivery" | "rental_replacement">>,
-  Assert<Equal<Extract<FulfillmentType, { type: "order_delivery" }>, { type: "order_delivery"; order_id: string; order_delivery_id: string; timing: DeliveryTiming }>>,
-  Assert<Equal<FulfillmentMethod["type"], "automatic_delivery" | "manual_delivery" | "pickup">>,
-  Assert<Equal<Extract<FulfillmentMethod, { type: "automatic_delivery" }>, { type: "automatic_delivery"; destination: FulfillmentDestination; location_id: string; trackings: Tracking[] }>>,
-  Assert<Equal<Extract<FulfillmentMethod, { type: "manual_delivery" }>, { type: "manual_delivery"; destination: FulfillmentDestination; location: ManualDeliveryLocation; trackings: Tracking[] }>>,
-  Assert<Equal<ManualDeliveryLocation, { type: "unassigned" } | { type: "assigned"; location_id: string }>>,
-  Assert<Equal<Extract<FulfillmentMethod, { type: "pickup" }>, { type: "pickup"; location_id: string }>>,
+  Assert<Equal<keyof Fulfillment, "id" | "space_id" | "type" | "location_id" | "holds" | "status" | "lines" | "order_number" | "contact" | "place_of_sale" | "created_at" | "updated_at">>,
+  Assert<Missing<Fulfillment, "method" | "fulfillment_job_id" | "source" | "request_id" | "tracking" | "delivered_at" | "order" | "recipient">>,
+  Assert<Equal<FulfillmentType["type"], "automatic_delivery" | "manual_delivery" | "pickup" | "replacement_delivery" | "replacement_pickup">>,
+  Assert<Equal<Extract<FulfillmentType, { type: "automatic_delivery" }>, { type: "automatic_delivery"; order_id: string; order_delivery_id: string; destination: import("arky-sdk").DeliveryDestination; timing: DeliveryTiming; trackings: Tracking[] }>>,
+  Assert<Equal<Extract<FulfillmentType, { type: "manual_delivery" }>, { type: "manual_delivery"; order_id: string; order_delivery_id: string; destination: import("arky-sdk").DeliveryDestination; timing: DeliveryTiming; trackings: Tracking[] }>>,
+  Assert<Equal<Extract<FulfillmentType, { type: "pickup" }>, { type: "pickup"; order_id: string; order_delivery_id: string; timing: DeliveryTiming }>>,
+  Assert<Equal<Fulfillment["location_id"], string>>,
   Assert<Equal<FulfillmentHoldReason["type"], "awaiting_payment" | "awaiting_location_choice" | "out_of_stock" | "space" | "space_erased" | "handed_back" | "handed_back_erased">>,
   Assert<Equal<FulfillmentStatusName, "open" | "packed" | "ready" | "dispatched" | "delivered" | "collected" | "cancelled">>,
-  Assert<Equal<Extract<FulfillmentStatus, { type: "dispatched" }>["execution"], FulfillmentExecution>>,
-  Assert<Equal<Extract<FulfillmentStatus, { type: "delivered" }>, { type: "delivered"; execution: FulfillmentExecution; delivered_at: EpochMilliseconds }>>,
-  Assert<Equal<Extract<FulfillmentStatus, { type: "collected" }>["execution"], FulfillmentExecution>>,
+  Assert<Equal<Extract<FulfillmentStatus, { type: "dispatched" }>, { type: "dispatched"; dispatched_at: EpochMilliseconds; timing: FulfillmentExecutionTiming }>>,
+  Assert<Equal<Extract<FulfillmentStatus, { type: "delivered" }>, { type: "delivered"; dispatched_at: EpochMilliseconds; delivered_at: EpochMilliseconds; timing: FulfillmentExecutionTiming }>>,
+  Assert<Equal<Extract<FulfillmentStatus, { type: "collected" }>, { type: "collected"; collected_at: EpochMilliseconds; timing: FulfillmentExecutionTiming }>>,
   Assert<Equal<Fulfillment["order_number"], string | null>>,
   Assert<Equal<Fulfillment["contact"], FulfillmentContact>>,
   Assert<Equal<Fulfillment["place_of_sale"], { type: "none" } | { type: "location"; location_id: string; jurisdiction: FiscalJurisdiction | null }>>,
-  Assert<Equal<FulfillmentContact, { email: EmailContact | null; first_name: string | null; last_name: string | null; phone: string | null; buyer: FulfillmentBuyer }>>,
-  Assert<Equal<FulfillmentBuyer, { type: "identity"; identity_id: string } | { type: "company"; company_id: string; company_name: string } | { type: "company_location"; company_id: string; company_name: string; company_location_id: string; company_location_name: string }>>,
+  Assert<Equal<FulfillmentContact, { email: EmailContact | null; first_name: string | null; last_name: string | null; phone: string | null; party: FulfillmentParty }>>,
+  Assert<Equal<FulfillmentParty, { type: "identity"; identity_id: string } | { type: "company"; company_id: string; company_name: string } | { type: "company_location"; company_id: string; company_name: string; company_location_id: string; company_location_name: string }>>,
 ];
 
 export type FulfillmentLineContract = [
@@ -134,14 +131,14 @@ export type FulfillmentLineContract = [
 ];
 
 export type FulfillmentCommandContract = [
-  Assert<Equal<FulfillmentCommand["type"], "move" | "split" | "hand_back" | "hold" | "release_hold" | "pack" | "undo_packing" | "ready" | "fulfill">>,
+  Assert<Equal<FulfillmentCommand["type"], "confirm_location" | "move" | "split" | "hand_back" | "hold" | "release_hold" | "pack" | "undo_packing" | "undo_dispatch" | "ready" | "fulfill">>,
   Assert<Equal<Command<"move">, { type: "move"; to_location_id: string }>>,
   Assert<Equal<Command<"split">, { type: "split"; fulfillment_id: string; to_location_id: string; lines: FulfillmentSplitLine[] }>>,
   Assert<Equal<FulfillmentSplitLine, { fulfillment_line_id: string; unit_spans: UnitSpan[] }>>,
   Assert<Equal<Command<"release_hold">, { type: "release_hold"; hold_id: string }>>,
   Assert<Equal<Command<"pack">, { type: "pack"; lines: FulfillmentPackLine[] }>>,
   Assert<Equal<FulfillmentPackLine, { fulfillment_line_id: string; selected_units: SelectedUnit[]; lot_reference: OptionalText }>>,
-  Assert<Equal<Command<"ready">, { type: "ready"; notify_user: boolean }>>,
+  Assert<Equal<Command<"ready">, { type: "ready"; notify_party: boolean }>>,
   Assert<RequiredField<Command<"fulfill">, "timing">>,
 ];
 

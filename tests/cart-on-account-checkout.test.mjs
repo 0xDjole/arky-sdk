@@ -38,15 +38,16 @@ test("Admin on-account checkout sends the reviewed cart, app-picked order id, la
   installGlobal(context, "window", globalThis);
   installGlobal(context, "localStorage", storage);
   const calls = recordFetch(context, () => placedAcceptance());
-  const signal = new AbortController().signal;
-  assert.deepEqual(await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount }, { signal, headers: { "X-Review": "on-account" } }), placedAcceptance());
+  const controller = new AbortController();
+  assert.deepEqual(await admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount }, { signal: controller.signal, headers: { "X-Review": "on-account" } }), placedAcceptance());
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].path, `/v1/spaces/${ids.space}/carts/accept-on-account`);
   assert.deepEqual(calls[0].body, onAccount);
   assert.equal(calls[0].headers.get("authorization"), "Bearer arky_api_ccccccccccccccccccccccccccccccccccccccccccA");
   assert.equal(calls[0].headers.get("x-review"), "on-account");
-  assert.equal(calls[0].signal, signal);
+  assert.ok(calls[0].signal instanceof AbortSignal);
+  assert.equal(calls[0].signal.aborted, false);
   assert.equal(storage.length, 0);
   for (const order_id of [undefined, "", "order-1", ids.order.toUpperCase()]) {
     await assert.rejects(async () => admin().commerce.cart.checkoutOnAccount({ ...target, ...onAccount, order_id }), TypeError);
@@ -119,19 +120,20 @@ test("company and location purchasing commands preserve the exact version and th
       billing_address: { name: "Location", company: "Partner", street1: "1 Main", street2: null, city: "Sarajevo", state: null, postal_code: "71000", country: "BA", phone: null, email: null },
     },
     allowed_payment_option_ids: [ids.paymentOption],
-    purchase_order_number_required: true,
+    order_rules: [{ type: "purchase_order_number" }],
   };
   const input = { ...target, id: ids.companyLocation, expected_updated_at: 1_800_000_000_000, purchasing };
-  const signal = new AbortController().signal;
-  await admin().companies.location.setPurchasing(input, { signal, headers: { "X-Review": "native-cas" } });
+  const controller = new AbortController();
+  await admin().companies.location.setPurchasing(input, { signal: controller.signal, headers: { "X-Review": "native-cas" } });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "PUT");
   assert.equal(calls[0].path, `/v1/spaces/${ids.space}/company-locations/${ids.companyLocation}/purchasing`);
   assert.deepEqual(calls[0].body, { expected_updated_at: input.expected_updated_at, purchasing });
-  assert.equal(calls[0].signal, signal);
+  assert.ok(calls[0].signal instanceof AbortSignal);
+  assert.equal(calls[0].signal.aborted, false);
   assert.equal(calls[0].headers.get("X-Review"), "native-cas");
   assert.equal(calls[0].headers.get("Authorization"), "Bearer arky_api_ccccccccccccccccccccccccccccccccccccccccccA");
-  const standardCheckout = { payment: { type: "standard_checkout", billing_address: null }, allowed_payment_option_ids: [], purchase_order_number_required: false };
+  const standardCheckout = { payment: { type: "standard_checkout", billing_address: null }, allowed_payment_option_ids: [], order_rules: [] };
   await admin().companies.location.setPurchasing({ ...input, purchasing: standardCheckout });
   assert.deepEqual(calls[1].body, { expected_updated_at: input.expected_updated_at, purchasing: standardCheckout });
   await admin().companies.setPurchasing({ ...target, id: ids.company, expected_updated_at: 1_800_000_000_001, purchasing });

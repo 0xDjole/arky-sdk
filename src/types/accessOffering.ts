@@ -1,20 +1,20 @@
 import type { AccessDetail, AccessProductChoice, AccessRuleInput } from "./access";
 import type { Days, Duration, EpochMilliseconds } from "./time";
 import type { Currency } from "./common";
-import type { AccessForm, CheckoutMode, RecordCondition } from "./permission";
+import type { AccessForm, CheckoutMode } from "./permission";
 import type { PlanFeatures } from "./space";
-import type { CatalogAccessLevel, PriceComparison } from "./price";
+import type { CatalogAccessLevel, LowestBefore, PriceComparison } from "./price";
 import type { DocumentItem } from "./invoice";
 
-export type BillingInterval = "day" | "week" | "month" | "year";
+export type RecurringInterval = "day" | "week" | "month" | "year";
 
 export interface RecurringCadence {
-  interval: BillingInterval;
+  interval: RecurringInterval;
   interval_count: number;
 }
 
 export interface StayLength {
-  interval: BillingInterval;
+  interval: RecurringInterval;
   interval_count: number;
 }
 
@@ -38,8 +38,6 @@ export interface RenewalRules {
   unpaid_renewal: UnpaidRenewalDisposition;
 }
 
-export type RenewalPolicy = { type: "one_time_only" } | ({ type: "recurring" } & RenewalRules);
-
 export type AccessOfferingOwnership = "exclusive" | "multiple";
 
 export interface AccessOffering {
@@ -47,21 +45,20 @@ export interface AccessOffering {
   space_id: string;
   key: string;
   ownership: AccessOfferingOwnership;
-  conditions: RecordCondition[];
   status: AccessOfferingStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export type StayEnd = { type: "free_cancel" } | { type: "auto_end" };
-
 export type SubscriptionStay =
   | { type: "any_time" }
-  | { type: "periods"; count: number; then: StayEnd };
+  | { type: "at_least"; periods: number }
+  | { type: "fixed"; periods: number };
 
 export type OneTimeStay =
   | { type: "any_time" }
-  | { type: "at_least"; length: StayLength; then: StayEnd };
+  | { type: "at_least"; length: StayLength }
+  | { type: "fixed"; length: StayLength };
 
 export type MinimumAmount =
   | { type: "fixed"; amount: number }
@@ -130,15 +127,15 @@ export type CatalogTargets =
 
 export type CatalogChannels =
   | { type: "all" }
-  | { type: "ids"; sales_channel_ids: string[] };
+  | { type: "by_id"; sales_channel_ids: string[] };
 
 export type AccessOfferingErrorCode =
   | "ACCESS.AUTOMATIC_ENTITLEMENT_LIMIT"
   | "ACCESS.NOT_SUBSCRIBABLE"
   | "ACCESS.PERMISSION_NOT_SUBSCRIBABLE"
   | "ACCESS.SPACE_FEATURES_NETWORK_ONLY"
-  | "ACCESS.STAFF_RULES_ONLY"
-  | "ACCESS_GRANT.DIRECT_NON_STAFF_ONLY"
+  | "ACCESS.SPACE_GRANT_RULES_ONLY"
+  | "ACCESS_GRANT.DIRECT_NON_SPACE_ONLY"
   | "ACCESS_GRANT.DIRECT_NO_PLAN_BENEFITS"
   | "ACCESS_GRANT.ITEMS_TOO_LARGE"
   | "ACCESS_GRANT.LOGIN_REQUIRED"
@@ -168,7 +165,6 @@ export interface CreateAccessOfferingParams {
   id: string;
   key: string;
   ownership: AccessOfferingOwnership;
-  conditions: RecordCondition[];
   status: AccessOfferingStatus;
 }
 
@@ -178,7 +174,6 @@ export interface UpdateAccessOfferingParams {
   expected_updated_at: EpochMilliseconds;
   key: string;
   ownership: AccessOfferingOwnership;
-  conditions: RecordCondition[];
   status: AccessOfferingStatus;
 }
 
@@ -194,25 +189,66 @@ export type AccessPlanFeeTax =
   | { type: "none" }
   | { type: "taxed"; tax_category_id: string; document_item: DocumentItem };
 
-export type SwitchTiming = "on_confirmation" | "next_renewal" | "next_local_month" | "end_of_commitment";
-export type PeriodAdjustment = "prorate_difference" | "waive";
-export type UnusedValue = "apply_to_new_order" | "refund" | "forfeit";
-export type SwitchCommitment = "keep" | "start_new" | "waive";
+export type SwitchActor = "party" | "space";
+export type SwitchTiming = "on_confirmation" | "next_renewal" | "next_local_month" | "end_of_stay";
+export type MigrationMoment = "next_renewal" | "end_of_stay";
+export type BenefitsMoment = "at_once" | "next_renewal" | "end_of_stay";
+export type MigrationEnding =
+  | "at_next_renewal"
+  | "at_end_of_stay"
+  | "at_next_local_month"
+  | "at_once"
+  | "at_once_refund_unused"
+  | "at_once_refund_full";
+export type MigrationSkipReason =
+  | "ambiguous_benefit"
+  | "ambiguous_price"
+  | "benefit_mismatch"
+  | "party_acceptance_required"
+  | "party_unavailable"
+  | "cadence_review_required"
+  | "stay_review_required"
+  | "conflicting_instruction"
+  | "delivery_review_required"
+  | "effective_date_passed"
+  | "fee_tax_changed"
+  | "history_review_required"
+  | "individual_checkout_required"
+  | "invalid_schedule"
+  | "invalid_terms"
+  | "negotiated_price"
+  | "no_future_stay"
+  | "not_a_purchase"
+  | "not_current"
+  | "outside_scope"
+  | "paid_value_review_required"
+  | "saved_card_unavailable"
+  | "other_market_or_promotion"
+  | "price_not_selected"
+  | "settlement_required"
+  | "source_changed"
+  | "unchanged"
+  | "unresolved_payment"
+  | "withdrawn_change";
+export type SwitchStay = "keep" | "start_new" | "waive";
 export type UsageTransfer = "continue_compatible" | "fresh";
 
 export type SwitchMode =
   | { type: "at_next_renewal" }
-  | { type: "at_end_of_commitment" }
-  | { type: "keep_period_on_confirmation"; adjustment: PeriodAdjustment }
-  | { type: "restart_period_on_confirmation"; unused: UnusedValue }
+  | { type: "at_end_of_stay" }
+  | { type: "keep_period_prorate_difference" }
+  | { type: "keep_period_waive_difference" }
+  | { type: "restart_period_apply_unused" }
+  | { type: "restart_period_refund_unused" }
+  | { type: "restart_period_forfeit_unused" }
   | { type: "one_time_on_confirmation" }
   | { type: "one_time_at_next_local_month" };
 
 export interface AccessPlanSwitch {
   to_access_plan_id: string;
-  actor: "buyer" | "operator";
+  actor: SwitchActor;
   mode: SwitchMode;
-  commitment: SwitchCommitment;
+  stay: SwitchStay;
   usage: UsageTransfer;
 }
 
@@ -224,9 +260,7 @@ export interface ReviewedPrice {
 }
 
 export interface ReviewedDestination {
-  access_plan_id: string;
   access_plan_updated_at: EpochMilliseconds;
-  access_id: string;
   access_updated_at: EpochMilliseconds;
   price: ReviewedPrice;
 }
@@ -284,29 +318,32 @@ export type MigrationBenefit =
   | { type: "space_features"; access_rule_id: string; features: PlanFeatures };
 
 export type MigrationChange =
-  | { type: "switch"; policy: AccessPlanSwitch; destination: ReviewedDestination }
-  | { type: "reprice"; price: ReviewedPrice; timing: SwitchTiming }
-  | { type: "update_benefits"; terms: MigrationBenefit[]; timing: SwitchTiming; usage: UsageTransfer }
-  | { type: "cancel"; timing: SwitchTiming; settlement: CancellationSettlement };
+  | {
+      type: "switch";
+      to_access_plan_id: string;
+      moment: MigrationMoment;
+      stay: SwitchStay;
+      usage: UsageTransfer;
+      destination: ReviewedDestination;
+    }
+  | { type: "reprice"; price: ReviewedPrice; moment: MigrationMoment }
+  | { type: "update_benefits"; terms: MigrationBenefit[]; moment: BenefitsMoment; usage: UsageTransfer }
+  | { type: "cancel"; ending: MigrationEnding };
 
 export interface MigrationSegment {
   change: MigrationChange;
-  market_id: string;
-  price_list_id: string;
   source_price_id: string;
   accepted_unit_price: number;
 }
 
 export interface MigrationSkipCount {
-  reason: string;
+  reason: MigrationSkipReason;
   count: number;
 }
 
 export interface MigrationProgress {
-  examined: number;
   applied: number;
   scheduled: number;
-  skipped: number;
   skip_reasons: MigrationSkipCount[];
 }
 
@@ -320,7 +357,7 @@ export type AccessPlanType =
   | {
       type: "recurring";
       cadence: RecurringCadence;
-      commitment: SubscriptionStay;
+      stay: SubscriptionStay;
       renewal: RenewalRules;
     };
 
@@ -395,7 +432,7 @@ export type UpdateAccessPlanParams = Pick<
   "space_id" | "access_offering_id" | "id" | "key" | "position" | "fee_tax" | "switches" | "status"
 > & { expected_updated_at: EpochMilliseconds };
 
-export interface ClientAccessOfferingPrice {
+export interface StorefrontAccessOfferingPrice {
   level: CatalogAccessLevel;
   id: string;
   price_list_id: string;
@@ -403,6 +440,7 @@ export interface ClientAccessOfferingPrice {
   currency: Currency;
   amount: number;
   compare_at: PriceComparison;
+  lowest_before: LowestBefore;
   fee_tax: AccessPlanFeeTax;
   position: number;
 }
@@ -412,31 +450,31 @@ export interface AccessOfferingDetail extends AccessOffering {
   plans: AccessPlan[];
 }
 
-export interface ClientAccessOfferingPlan {
-  access_plan_id: string;
-  access_plan_key: string;
+export interface StorefrontAccessOfferingPlan {
+  id: string;
+  key: string;
   type: AccessPlanType;
   timezone: string;
   switches: AccessPlanSwitch[];
-  id: string;
+  access_id: string;
+  access_key: string;
   position: number;
-  key: string;
   product_choices: AccessProductChoice[];
   rules: AccessRuleInput[];
-  prices: ClientAccessOfferingPrice[];
+  prices: StorefrontAccessOfferingPrice[];
 }
 
-export interface ClientAccessOffering {
+export interface StorefrontAccessOffering {
   ownership: AccessOfferingOwnership;
   id: string;
   space_id: string;
   key: string;
   status: AccessOfferingStatus;
-  plans: ClientAccessOfferingPlan[];
+  plans: StorefrontAccessOfferingPlan[];
   updated_at: EpochMilliseconds;
 }
 
-export interface FindClientAccessOfferingsParams {
+export interface FindStorefrontAccessOfferingsParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
@@ -446,7 +484,7 @@ export interface FindClientAccessOfferingsParams {
   cursor?: string | null;
 }
 
-export interface GetClientAccessOfferingParams {
+export interface GetStorefrontAccessOfferingParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;
@@ -455,7 +493,7 @@ export interface GetClientAccessOfferingParams {
   id: string;
 }
 
-export interface GetClientAccessOfferingByKeyParams {
+export interface GetStorefrontAccessOfferingByKeyParams {
   space_id: string;
   sales_channel_id: string;
   market_id?: string;

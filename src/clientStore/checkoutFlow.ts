@@ -3,10 +3,10 @@ import type { RequestOptions } from "../types/api";
 import type { ContactName, EmailContact } from "../types/common";
 import { atom, computed } from "nanostores";
 import type {
-  ClientCart,
+  StorefrontCart,
   CartDeliveryDestination,
-  ClientCartQuote,
-  ClientCheckoutAcceptance,
+  StorefrontCartQuote,
+  StorefrontCheckoutAcceptance,
   CheckoutPaymentChoice,
   CheckoutSavePaymentMethod,
   QuoteBlocker,
@@ -24,7 +24,7 @@ import type { CartConfirmation, CartConfirmationProof, CartReview } from "../typ
 import type {
   ArkyCartQuoteParams,
   ArkyCheckoutErrorCode,
-  ArkyCheckoutIssueChallengeParams,
+  ArkyCheckoutIssueCodeParams,
   ArkyCheckoutPaymentMode,
   ArkyCheckoutPlaceParams,
   ArkyCheckoutProveCodeParams,
@@ -61,7 +61,7 @@ export class CheckoutFlowError extends ArkyError {
   }
 }
 
-export interface CheckoutFlowClientOrder {
+export interface CheckoutFlowStorefrontOrder {
   retainedToken: ArkyClient["commerce"]["order"]["retainedToken"];
   fromLink: ArkyClient["commerce"]["order"]["fromLink"];
   getPayment(params: GetOrderPaymentParams, options?: RequestOptions): Promise<Payment>;
@@ -72,7 +72,7 @@ export interface CheckoutFlowClientOrder {
 export interface CheckoutFlowContext {
   client: Omit<ArkyClient, "commerce"> & {
     commerce: Omit<ArkyClient["commerce"], "order"> & {
-      order: CheckoutFlowClientOrder;
+      order: CheckoutFlowStorefrontOrder;
     };
   };
   spaceId: string;
@@ -103,6 +103,7 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   units_without_delivery: "details",
   billing_address_required: "details",
   shipping_required: "shipping",
+  line_unavailable: "cart",
   booking_unavailable: "cart",
   booking_session: "cart",
   tax_unavailable: "cart",
@@ -129,9 +130,10 @@ const blockerSteps: Record<QuoteBlocker["type"], BlockerStep> = {
   subscription_document_unavailable: "cart",
   delivery_document_unavailable: "details",
   documents_unavailable: "cart",
-  fiscal_buyer_tax_id_required: "details",
+  fiscal_party_tax_id_required: "details",
   insufficient_stock: "cart",
   order_too_large: "cart",
+  company_credit_limit_exceeded: "cart",
 };
 
 function blockerStep(blocker: QuoteBlocker): BlockerStep {
@@ -155,7 +157,7 @@ const initialLocal: CheckoutLocal = {
   error: null,
 };
 
-function stepOf(cart: ClientCart | null, quote: ClientCartQuote | null, local: CheckoutLocal): ArkyCheckoutStep {
+function stepOf(cart: StorefrontCart | null, quote: StorefrontCartQuote | null, local: CheckoutLocal): ArkyCheckoutStep {
   if (local.placed) return finished(local) ? "placed" : "paying";
   if (local.pending) return "paying";
   if (!cart || cart.lines.length === 0) return "cart";
@@ -174,7 +176,7 @@ function finished(local: CheckoutLocal): boolean {
   return outcome !== null && placedOutcomes.includes(outcome);
 }
 
-function quoteSavesCard(quote: ClientCartQuote): boolean {
+function quoteSavesCard(quote: StorefrontCartQuote): boolean {
   return quote.lines.some((line) => line.type === "subscription" && line.saves_card);
 }
 
@@ -197,7 +199,7 @@ const cartFailures: Record<CartError["code"], ArkyCheckoutErrorCode> = {
   no_session: "not_ready",
 };
 
-function destinationOf(cart: ClientCart): CartDeliveryDestination | null {
+function destinationOf(cart: StorefrontCart): CartDeliveryDestination | null {
   return cart.deliveries[0]?.destination ?? null;
 }
 
@@ -288,7 +290,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return { contact_name: local.get().contact_name };
   }
 
-  async function quote(operation: CartScope): Promise<ClientCartQuote | null> {
+  async function quote(operation: CartScope): Promise<StorefrontCartQuote | null> {
     operation.assertCurrent();
     const current = cart.cart.get();
     if (!current || current.lines.length === 0) {
@@ -323,7 +325,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return payment;
   }
 
-  async function accepted(operation: CartScope, result: ClientCheckoutAcceptance, orderId: string): Promise<ArkyCheckoutState> {
+  async function accepted(operation: CartScope, result: StorefrontCheckoutAcceptance, orderId: string): Promise<ArkyCheckoutState> {
     operation.assertCurrent();
     if (result.type !== "placed") {
       patch({ pending: null, placed: null, payment: null });
@@ -335,7 +337,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       number: result.number,
       payment_id: result.payment_id,
       payment_action: result.payment_action,
-      payment_method_id: result.payment_method_id,
+      saved_card_id: result.saved_card_id,
       payment_method_setup: result.payment_method_setup,
     };
     patch({ pending: null, placed, payment: null, confirmation: null, confirmation_proof: null });
@@ -355,7 +357,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return pending;
   }
 
-  async function recoverKept(operation: CartScope): Promise<ClientCheckoutAcceptance | null> {
+  async function recoverKept(operation: CartScope): Promise<StorefrontCheckoutAcceptance | null> {
     operation.assertCurrent();
     try {
       const result = await cart.recoverCheckout();
@@ -367,7 +369,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     }
   }
 
-  function savedCard(current: ClientCartQuote, params: ArkyCheckoutPlaceParams): CheckoutSavePaymentMethod {
+  function savedCard(current: StorefrontCartQuote, params: ArkyCheckoutPlaceParams): CheckoutSavePaymentMethod {
     const required = quoteSavesCard(current);
     if (required && params.save_payment_method === false) {
       throw new CheckoutFlowError("not_ready", "This order saves the buyer's card, as the quote's saves_card says; it can't be placed without it");
@@ -380,7 +382,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
     return { type: "save", terms: params.payment_method_terms as string };
   }
 
-  function paymentChoice(current: ClientCartQuote, params: ArkyCheckoutPlaceParams): CheckoutPaymentChoice {
+  function paymentChoice(current: StorefrontCartQuote, params: ArkyCheckoutPlaceParams): CheckoutPaymentChoice {
     const useOnAccount = params.on_account ?? local.get().payment_mode === "on_account";
     if (useOnAccount) {
       const paymentOptionId = local.get().payment_option_id;
@@ -503,7 +505,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
           !current ||
           !reviewed ||
           reviewed.cart_id !== current.id ||
-          !delivery?.offers.some((offer) => offer.shipping_rate_id === params.shipping_rate_id) ||
+          !delivery?.offers.some((offer) => offer.shipping_method_id === params.shipping_method_id) ||
           !current.deliveries.some((item) => item.id === params.delivery_id)
         ) {
           throw new CheckoutFlowError("not_ready", "Choose one of the quoted offers for that delivery");
@@ -511,7 +513,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
         await cart.setDeliveries({
           deliveries: current.deliveries.map((item) =>
             item.id === params.delivery_id
-              ? cartDeliveryInput({ ...item, shipping: { type: "selected", shipping_rate_id: params.shipping_rate_id } })
+              ? cartDeliveryInput({ ...item, shipping: { type: "selected", shipping_method_id: params.shipping_method_id } })
               : cartDeliveryInput(item),
           ),
         });
@@ -572,15 +574,15 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       return state.get();
     },
 
-    issueChallenge(params: ArkyCheckoutIssueChallengeParams, options?: RequestOptions): Promise<CartConfirmation> {
+    issueCode(params: ArkyCheckoutIssueCodeParams, options?: RequestOptions): Promise<CartConfirmation> {
       return step(async (operation) => {
         const existing = local.get().confirmation;
         const confirmationId = params.confirmation_id ?? existing?.id;
         if (!confirmationId) {
-          throw new CheckoutFlowError("not_ready", "Review the cart confirmation before requesting a challenge");
+          throw new CheckoutFlowError("not_ready", "Review the cart confirmation before requesting a code");
         }
         const continuation = params.continuation !== undefined ? params.continuation : existing?.continuation ?? undefined;
-        const updated = await cart.issueChallenge(
+        const updated = await cart.issueCode(
           {
             confirmation_id: confirmationId,
             method: params.method,
@@ -663,6 +665,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
           contact_email: contactEmail,
           ...(contactPhone !== null ? { contact_phone: contactPhone } : {}),
           ...contactNames(),
+          purchase_order: params.purchase_order ?? { type: "none" },
           payment: withReturnUrl(chosen, orderId, params),
           ...(confirmation !== undefined ? { confirmation } : {}),
         });
@@ -735,7 +738,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
             number: opened.order.number,
             payment_id: payment?.id ?? null,
             payment_action: { type: "none" },
-            payment_method_id: null,
+            saved_card_id: null,
             payment_method_setup: null,
           },
           payment,

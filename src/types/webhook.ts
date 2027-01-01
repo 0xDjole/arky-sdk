@@ -1,41 +1,60 @@
-import type { WebhookCollections, WebhookKeys } from "./notification";
+import type { Duration } from "./time";
+import type { WebhookKeys } from "./notification";
+import type { CollectionFilter } from "./field";
 import type {
   Order,
+  OrderBookingAddonLine,
   OrderBookingLine,
-  OrderBookingSupplementLine,
+  OrderDelivery,
   OrderLine,
   OrderProductLine,
   OrderRentalLine,
-  OrderSpaceType,
   OrderSubscriptionLine,
 } from "./order";
 
 export type WebhookOrderLineType =
   | Omit<OrderProductLine["type"], "product_id">
-  | Omit<OrderBookingLine["type"], "own_change">
-  | OrderBookingSupplementLine["type"]
+  | Omit<OrderBookingLine["type"], "own_change" | "space_type">
+  | OrderBookingAddonLine["type"]
   | Omit<OrderSubscriptionLine["type"], "access_offering" | "access">
   | Omit<OrderRentalLine["type"], "product_id">;
 
 export type WebhookOrderLine = Omit<OrderLine, "type"> & { type: WebhookOrderLineType };
 
-export type WebhookOrder = Omit<
+export type WebhookOrderDetails = Omit<
   Order,
-  "status" | "totals" | "lines" | "access" | "delivery_step" | "invoices" | "receipts" | "credits"
-> & { space_type: OrderSpaceType; lines: WebhookOrderLine[] };
+  "status" | "totals" | "lines" | "deliveries" | "due_now" | "access" | "delivery_step" | "invoices" | "receipts" | "credits"
+>;
+
+export interface WebhookOrder {
+  order: WebhookOrderDetails;
+  lines: WebhookOrderLine[];
+  deliveries: OrderDelivery[];
+}
 
 export const WEBHOOK_UNIT_EVENT_TYPES = [
   "conversation.created",
   "conversation.updated",
   "conversation_message.created",
+  "conversation_message.notice",
+  "conversation_message.alert",
   "order.created",
   "order.updated",
+  "order.first_confirmed",
   "order.confirmed",
   "order.payment_received",
   "order.payment_failed",
   "fiscal_receipt.done",
   "fiscal_receipt.refused",
   "fiscal_receipt.unknown",
+  "fiscal_receipt.deadline",
+  "fiscal_receipt.advance_open",
+  "fiscal_receipt.credit_after_receipt",
+  "fiscal_device.not_ready",
+  "fiscal_certificate.expiring",
+  "invoice.counter_held",
+  "invoice.outside_number_waiting",
+  "invoice.issue_blocked",
   "invoice.issued",
   "invoice.outside_number_removed",
   "invoice.discarded",
@@ -45,6 +64,10 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "refund.created",
   "refund.succeeded",
   "refund.failed",
+  "refund.needs_allocation",
+  "refund.returned",
+  "payment_dispute.opened",
+  "payment_dispute.lost",
   "order.cancelled",
   "order_product_line.created",
   "order_product_line.updated",
@@ -53,10 +76,10 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "order_booking_line.created",
   "order_booking_line.updated",
   "order_booking_line.confirmed",
+  "order_booking_line.moved",
   "order_booking_line.attended",
   "order_booking_line.no_show",
   "order_booking_line.cancelled",
-  "order_booking_line.reminder",
   "fulfillment.created",
   "fulfillment.opened",
   "fulfillment.held",
@@ -108,15 +131,21 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "access.created",
   "access.updated",
   "access.deleted",
+  "identity.created",
   "identity.verified",
   "identity.updated",
+  "delegate_grant.changed",
   "identity.merged",
   "identity.erased",
+  "message.unsubscribed",
   "subscription.activated",
+  "subscription.renewal_upcoming",
   "subscription.paused",
   "subscription.blocked",
   "subscription.resumed",
-  "subscription.cancelled",
+  "subscription.cancellation_accepted",
+  "subscription.action_required",
+  "subscription.ended",
   "subscription.renewed",
   "subscription.payment_failed",
   "subscription.switched",
@@ -128,17 +157,18 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "company_location.created",
   "company_location.updated",
   "company_location.deleted",
-  "company_identity_access.created",
-  "company_identity_access.updated",
-  "company_identity_access.deleted",
+  "company_grant.created",
+  "company_grant.updated",
+  "company_grant.deleted",
+  "company_grant.notice",
   "return.requested",
   "return.opened",
   "return.approved",
-  "return.destination_decided",
+  "return.location_chosen",
   "return.declined",
   "return.cancelled",
   "return.received",
-  "return.disposed",
+  "return.decided",
   "return.missing",
   "return.tracking_updated",
   "return.closed",
@@ -168,6 +198,10 @@ export interface SpaceUpdated {
   changed: SpaceField[];
 }
 
+export interface OrderCancelled {
+  order: WebhookOrder;
+}
+
 export interface OrderRefundCreated {
   order: WebhookOrder;
   payment_id: string;
@@ -186,18 +220,46 @@ export interface OrderRefundSucceeded {
   refund_id: string;
 }
 
-export type WebhookRecordFields =
-  | { type: "none" }
-  | { type: "all" }
-  | { type: "selected"; field_ids: string[] };
+export interface PaymentDisputeOpened {
+  order: WebhookOrder;
+  payment: { id: string };
+  dispute: {
+    amount: number;
+    currency: string;
+    due_at: number;
+  };
+}
+
+export interface OrderBookingLineReminderPayload {
+  space_id: string;
+  order_id: string;
+  identity_id: string;
+  starts_at: number;
+  booking_line: WebhookOrderLine;
+  addons: WebhookOrderLine[];
+}
+
+export interface SubscriptionEnded {
+  subscription: {
+    grant_id: string;
+    access_offering: { id: string; key: string };
+    access_plan: { id: string };
+    access: { id: string; key: string };
+  };
+  target_space: { id: string; key: string };
+  order: WebhookOrder;
+  identity: { id: string; email?: string | null };
+}
 
 export type WebhookEvent =
   | { type: "collection.created"; collections: WebhookKeys }
-  | { type: "collection.updated"; collections: WebhookCollections }
-  | { type: "collection.deleted"; collections: WebhookCollections }
-  | { type: "record.created"; collections: WebhookCollections; records: WebhookKeys; fields: WebhookRecordFields }
-  | { type: "record.updated"; collections: WebhookCollections; records: WebhookKeys; fields: WebhookRecordFields }
-  | { type: "record.deleted"; collections: WebhookCollections; records: WebhookKeys; fields: WebhookRecordFields }
+  | { type: "collection.updated"; collections: CollectionFilter }
+  | { type: "collection.deleted"; collections: CollectionFilter }
+  | { type: "record.created"; collections: CollectionFilter; records: WebhookKeys }
+  | { type: "record.updated"; collections: CollectionFilter; records: WebhookKeys }
+  | { type: "record.deleted"; collections: CollectionFilter; records: WebhookKeys }
+  | { type: "record.field_updated"; collection_id: string; watched_field_id: string }
+  | { type: "order_booking_line.reminder"; before: Duration }
   | { type: WebhookUnitEventType };
 
 export type WebhookEventName = WebhookEvent["type"];

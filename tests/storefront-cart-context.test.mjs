@@ -6,6 +6,7 @@ import {
   apiUrl,
   cartRecord,
   checkoutRequest,
+  storedCheckoutRequest,
   errorResponse,
   factoryOrderToken,
   fixedIdFactories,
@@ -290,7 +291,7 @@ test("a buyer or market change leaves an unresolved checkout request byte for by
   await store.arky.commerce.cart.retainCheckout({ space_id: ids.space, ...request, scope });
   await assert.rejects(store.arky.commerce.cart.recoverCheckout({ space_id: ids.space, scope }), /response lost/);
   const pending = await store.arky.commerce.cart.pendingCheckout({ space_id: ids.space, scope });
-  assert.deepEqual(pending, request);
+  assert.deepEqual(pending, storedCheckoutRequest(request));
   const key = `arky:cart-checkout:v7:${encodeURIComponent(`client:${storefrontIdentity.spaceId}`)}:${encodeURIComponent("identity|")}`;
   const retained = durable.getItem(key);
   assert.ok(retained);
@@ -340,7 +341,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     phone: null,
     email: "ana@example.test",
   });
-  await store.arky.commerce.cart.issueChallenge({
+  await store.arky.commerce.cart.issueCode({
     space_id: ids.space,
     id: ids.cart,
     market_id: ids.market,
@@ -367,6 +368,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
     expected_updated_at: 1_700_000_000_002,
     presentation_digest: "d".repeat(64),
     language: "en",
+    purchase_order: { type: "none" },
     payment: { type: "free" },
   });
   await store.arky.commerce.cart.checkout({

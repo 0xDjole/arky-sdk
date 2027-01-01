@@ -1,9 +1,9 @@
 import type { Currency, PostalAddress, TaxMode } from "./common";
-import type { ClientPaymentOption } from "./payment";
+import type { StorefrontPaymentOption } from "./payment";
 import type { Pin, Signup } from "./permission";
 import type { BookingServiceStatus } from "./product";
 import type { DocumentItem } from "./invoice";
-import type { Duration, EpochMilliseconds } from "./time";
+import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
 
 export interface GetSpaceChildByKeyParams {
   apiUrl?: string;
@@ -29,6 +29,7 @@ export interface SpaceListingLocation {
   key: string;
   address: PostalAddress;
   timezone: string;
+  closed_days: CalendarDate[];
 }
 
 export interface SpaceListingSalesChannel {
@@ -96,7 +97,7 @@ export type SetupSignIn =
 
 export interface SpaceSetup {
   key: string;
-  payment_options: ClientPaymentOption[];
+  payment_options: StorefrontPaymentOption[];
   sign_in: SetupSignIn[];
 }
 
@@ -115,5 +116,6 @@ export interface PublicLocation {
   key: string;
   address: PostalAddress;
   timezone: string;
+  closed_days: CalendarDate[];
   pickup_point: boolean;
 }

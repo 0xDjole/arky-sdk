@@ -32,23 +32,23 @@ test("default Web Crypto factories generate canonical ids while un-polyfilled ru
   const store = initialize(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage() });
   assert.equal(client.session, null);
   assert.equal(store.session.get(), null);
-  const first = await client.auth.requestCode({ space_id: ids.space, channel });
-  const second = await store.auth.requestCode({ channel });
+  const first = await client.auth.requestCode({ space_id: ids.space, channel, sms_only: false });
+  const second = await store.auth.requestCode({ channel, sms_only: false });
   assert.match(first.session_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.match(second.session_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(calls.length, 2);
-  await assert.rejects(createArky({ ...idFactories, createSessionId: () => "bad" }).auth.requestCode({ space_id: ids.space, channel }), {
+  await assert.rejects(createArky({ ...idFactories, createSessionId: () => "bad" }).auth.requestCode({ space_id: ids.space, channel, sms_only: false }), {
     name: "TypeError",
   });
   const previousCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
   Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
   try {
     await assert.rejects(
-      createArky({ apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ space_id: ids.space, channel }),
+      createArky({ apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ space_id: ids.space, channel, sms_only: false }),
       TypeError,
     );
     await assert.rejects(
-      initialize(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ channel }),
+      initialize(storefrontIdentity, { apiUrl, sessionStorage: new SessionStorage() }).auth.requestCode({ channel, sms_only: false }),
       TypeError,
     );
   } finally {
@@ -77,11 +77,11 @@ test("a code request picks its sign-in session id from createSessionId, a wrong 
     createSessionId: () => picked.shift(),
   });
 
-  await client.auth.requestCode({ space_id: ids.space, channel });
+  await client.auth.requestCode({ space_id: ids.space, channel, sms_only: false });
   await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), /Lost response/);
   await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
   await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111112" }), (error) => error.code === "SIGN_IN.CODE_INVALID");
-  await client.auth.requestCode({ space_id: ids.space, channel });
+  await client.auth.requestCode({ space_id: ids.space, channel, sms_only: false });
   const verified = await client.auth.verify({ space_id: ids.space, code: "222222" });
   assert.equal(verified.type, "signed_in");
   assert.equal(picked.length, 0);
@@ -114,7 +114,7 @@ test("too many wrong codes end the sign-in, so checking another code needs a new
     ...idFactories,
     createSessionId: () => firstSignInId,
   });
-  await client.auth.requestCode({ space_id: ids.space, channel });
+  await client.auth.requestCode({ space_id: ids.space, channel, sms_only: false });
   await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), (error) => error.code === "SIGN_IN.ATTEMPTS_EXHAUSTED");
   await assert.rejects(client.auth.verify({ space_id: ids.space, code: "111111" }), (error) => error.code === "no_session");
   assert.equal(calls.filter((call) => call.path === `${authBase}/verify`).length, 1);

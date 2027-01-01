@@ -1,4 +1,4 @@
-import type { ApiConfig, ClientWriteContext } from "../services/clientTypes";
+import type { ApiConfig, StorefrontWriteContext } from "../services/clientTypes";
 import { oneContext } from "../services/sessionLock";
 import type { RequestOptions } from "../types/api";
 import type { PaginatedResponse } from "../types/common";
@@ -56,7 +56,7 @@ function requireMediaVisibility(value: unknown): MediaVisibility {
 
 export const createMediaApi = (
   apiConfig: ApiConfig,
-  writeContext?: ClientWriteContext,
+  writeContext?: StorefrontWriteContext,
 ) => {
   const send = (exact: CreateMediaParams, options?: RequestOptions) => {
     const formData = new FormData();
@@ -65,7 +65,7 @@ export const createMediaApi = (
     const type = requireMediaVisibility(exact.type);
     if (exact.alt && type === "public") formData.append("alt", JSON.stringify(exact.alt));
     formData.append("type", type);
-    return apiConfig.httpClient.put<Media>(spaceRecordPath(exact.space_id, "media", exact.id), formData, options);
+    return apiConfig.httpClient.post<Media>(spaceRecordPath(exact.space_id, "media", exact.id), formData, options);
   };
 
   return {
@@ -129,7 +129,7 @@ export const createMediaApi = (
     },
 
     update(params: UpdateMediaParams, options?: RequestOptions): Promise<Media> {
-      return apiConfig.httpClient.patch<Media>(
+      return apiConfig.httpClient.put<Media>(
         spaceRecordPath(params.space_id, "media", params.id),
         {
           expected_updated_at: params.expected_updated_at,

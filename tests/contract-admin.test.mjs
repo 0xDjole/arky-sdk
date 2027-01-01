@@ -20,11 +20,11 @@ const expectedSpaceCurrencies = [
 const minorUnitExceptions = { bhd: 3, bif: 0, clp: 0, djf: 0, gnf: 0, isk: 0, jod: 3, jpy: 0, kmf: 0, krw: 0, kwd: 3, mga: 0, omr: 3, pyg: 0, rwf: 0, tnd: 3, ugx: 0, vnd: 0, vuv: 0, xaf: 0, xof: 0, xpf: 0 };
 
 const arkySurface = {
-  "(root)": ["ensureVisitorSession", "getAccessToken", "logout", "onAuthStateChanged", "openAnonymous", "setActAs"],
+  "(root)": ["getAccessToken", "onAuthStateChanged", "setActAs"],
   access: ["create", "delete", "find", "get", "getByKey", "update"],
-  accessGrant: ["createCompanyDirect", "createIdentityDirect", "deleteCompanyDirect", "deleteIdentityDirect", "find", "findCompanyDirect", "findIdentityDirect", "getCompanyDirect", "getIdentityDirect", "updateCompanyDirect", "updateIdentityDirect"],
+  accessGrant: ["createCompanyDirect", "createIdentityDirect", "deleteCompanyDirect", "deleteIdentityDirect", "findCompanyDirect", "findIdentityDirect", "getCompanyDirect", "getIdentityDirect", "updateCompanyDirect", "updateIdentityDirect"],
   actions: ["find", "findKeys", "getAnalytics", "track"],
-  auth: ["changePin", "ensureSession", "enterPin", "enterSessionPin", "getSession", "logout", "openAnonymous", "refresh", "requestCode", "verify"],
+  auth: ["changePin", "confirmPin", "ensureSession", "enterPin", "getSession", "logout", "openAnonymous", "refresh", "requestCode", "setPin", "verify"],
   "auth.channel": ["remove", "requestCode", "verify"],
   "auth.push": ["register", "stop"],
   automation: ["cancelRun", "create", "delete", "fields", "find", "findRuns", "findStarters", "get", "getByKey", "getRun", "preview", "run", "sendBookingReminder", "test", "unsubscribe", "update"],
@@ -33,50 +33,50 @@ const arkySurface = {
   "commerce.accessOffering": ["create", "createPlan", "delete", "deletePlan", "find", "findMigrations", "findPlans", "get", "getByKey", "getPlan", "getPlanByKey", "pauseMigration", "previewMigration", "resumeMigration", "startMigration", "stopMigration", "update", "updatePlan"],
   "commerce.accessOffering.catalog": ["find", "get", "getByKey"],
   "commerce.bookingOffering": ["create", "delete", "find", "findByResource", "findByService", "get", "getByKey", "update"],
-  "commerce.bookingResource": ["create", "delete", "find", "findByIdentity", "findParent", "get", "getByKey", "update", "updateLocationHours"],
+  "commerce.bookingResource": ["create", "delete", "find", "findByIdentity", "findParent", "get", "getByKey", "releaseHolds", "update", "updateLocationHours"],
   "commerce.bookingService": ["create", "delete", "find", "get", "getAvailability", "getByKey", "update"],
-  "commerce.cart": ["acceptLink", "addLine", "checkout", "checkoutOnAccount", "clear", "create", "find", "findOffers", "forget", "get", "getCurrent", "getOrder", "issueChallenge", "joinFreeSubscription", "pendingCheckout", "precheck", "previewLink", "proveCode", "quote", "quoteFutureDeliveries", "quotePurchase", "recordSignInMerge", "recoverCheckout", "removeLine", "reorder", "retainCheckout", "review", "selectShippingMethod", "setFutureDeliveries", "update"],
+  "commerce.cart": ["acceptLink", "addLine", "checkout", "checkoutOnAccount", "clear", "create", "find", "findOffers", "findOpen", "forget", "get", "getCurrent", "getOrder", "issueCode", "joinFreeSubscription", "pendingCheckout", "precheck", "previewLink", "proveCode", "quote", "quoteFutureDeliveries", "quotePurchase", "recordSignInMerge", "recoverCheckout", "removeLine", "reorder", "retainCheckout", "review", "selectShippingMethod", "setDiscount", "setFutureDeliveries", "update"],
   "commerce.cart.offer": ["create", "quote", "send", "withdraw"],
   "commerce.catalog": ["find", "findBookingOfferingsByIds", "findBookingResourcesByIds", "findBookingServiceOfferings", "findBookingServicesByIds", "findProductVariants", "findProductVariantsByIds", "findProductsByIds", "getAccess", "getBookingOffering", "getBookingResource", "getBookingService", "getBookingServiceAvailability", "getBookingServiceByKey", "getProduct", "getProductByKey", "getProductVariant", "getProductVariantById"],
-  "commerce.fulfillment": ["execute", "find", "findByOrder", "findByRental", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking"],
-  "commerce.inventoryItem": ["create", "delete", "find", "get", "getByKey", "update"],
-  "commerce.inventoryLevel": ["create", "find", "findStock", "get", "getAtLocation", "makeAvailable", "move", "receiveMove", "remove", "setAside"],
+  "commerce.fulfillment": ["execute", "find", "findByOrder", "findByRental", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "undoDispatch", "updateTracking"],
+  "commerce.inventoryItem": ["create", "delete", "find", "findByIds", "get", "getByKey", "update"],
+  "commerce.inventoryLevel": ["create", "find", "findStock", "get", "getAtLocation", "makeAvailable", "move", "receiveMove", "remove", "setAside", "useInVisit"],
   "commerce.inventoryMovement": ["find", "get", "record"],
-  "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "writeOff"],
-  "commerce.library": ["download", "findAssets", "findGrants", "findProducts", "getProduct"],
+  "commerce.inventoryUnit": ["allocate", "correctSerial", "find", "findByIds", "get", "makeAvailable", "move", "receive", "setAside", "unassign", "useInVisit", "writeOff"],
+  "commerce.library": ["download", "findFiles", "findProducts", "findPurchases", "getProduct"],
   "commerce.minimumProgress": ["get"],
-  "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "checkoutPayment", "correctDeliveryAddress", "disputeIdentity", "downloadAsset", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "rescheduleBookingItem", "rescheduleBookingSeries", "resendReceipt", "resizeBookingItem", "resumePayment", "retainedToken", "revokeAccess", "stepBookingItem", "takeOffBookingSupplement", "update", "updateBookingItem"],
-  "commerce.order.fiscalReceipt": ["copy", "correct", "deliver", "find", "findByOrder", "get", "issue", "settle"],
+  "commerce.order": ["answerBookingByLink", "answerBookingItem", "cancel", "cancelBookingItem", "cancelBookingSeries", "cancelProductItem", "checkoutPayment", "correctDeliveryAddress", "disputeIdentity", "downloadFile", "extendPaymentDeadline", "find", "findBookingItems", "findBookingReminders", "findFinancialSummaries", "findFulfillments", "findOrdersPayments", "findPayments", "findProducts", "fromLink", "get", "getFinancialSummary", "getPayment", "refund", "rescheduleBookingItem", "rescheduleBookingSeries", "resendCopy", "resumePayment", "retainedToken", "revokeFiles", "stepBookingItem", "takeOffBookingAddon", "update", "updateBookingItem"],
+  "commerce.order.fiscalReceipt": ["copy", "correct", "find", "findByOrder", "get", "issue", "resendToTaxOffice", "settle"],
   "commerce.order.credit": ["create", "find", "get", "void"],
   "commerce.orderInvoice": ["attachOutside", "createOutsideCreditNote", "deleteOutsideCreditNote", "detachOutside", "find", "findUnissued", "get", "issue", "reissue"],
   "commerce.payment": ["cancel", "find", "get", "record", "resolveCharge", "resolveHold", "void"],
-  "commerce.paymentMethod": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
-  "commerce.paymentRefund": ["allocate", "cancel", "create", "recordMade", "recordReceipt", "resolve"],
+  "commerce.savedCard": ["cancelSetup", "completeSetup", "find", "get", "requestSetup", "revoke", "startSetup"],
+  "commerce.paymentRefund": ["allocate", "cancel", "create", "recordMade", "recordOutcome", "resolve"],
   "commerce.price": ["batch", "copy", "create", "delete", "find", "get", "getByTarget", "update"],
   "commerce.priceList": ["create", "delete", "find", "get", "getByKey", "update"],
-  "commerce.product": ["create", "delete", "find", "get", "getByKey", "import", "update"],
+  "commerce.product": ["create", "delete", "export", "find", "get", "getByKey", "import", "update"],
   "commerce.productVariant": ["create", "delete", "find", "findFiles", "get", "getByBarcode", "getByKey", "getFile", "update"],
   "commerce.promotion": ["create", "delete", "find", "get", "getByKey", "update"],
   "commerce.promotionCode": ["create", "createBatch", "delete", "find", "get", "getByCode", "update"],
   "commerce.rental": ["execute", "find", "findByIds", "get"],
   "commerce.return": ["cancel", "create", "execute", "find", "findByOrder", "findByRental", "findRentalOptions", "get", "getDestinationOptions", "getInspectionUnit", "getOrderOptions", "credit", "updateTrackings"],
-  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findChanges", "findHistory", "findOrders", "get", "getCalendar", "getDeliveryOptions", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectPaymentMethod", "skipNext", "switch", "withdrawTerms"],
-  companies: ["create", "delete", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "getByKey", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
-  "companies.identityAccess": ["create", "delete", "find", "get", "resendInvite", "update"],
-  "companies.location": ["create", "createForMember", "delete", "find", "get", "getByKey", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateForMember"],
+  "commerce.subscription": ["assign", "cancel", "changeTerms", "find", "findChanges", "findHistory", "findOrders", "get", "getCalendar", "getDeliveryOptions", "getSwitchDeliveryOptions", "getTerms", "pause", "resume", "reviewCancellation", "reviewSwitch", "reviewTerms", "revoke", "scheduleEnd", "selectSavedCard", "skipNext", "switch", "withdrawTerms"],
+  companies: ["create", "delete", "find", "findAssignableAccess", "findGrants", "findLocations", "get", "getAccess", "getByKey", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateOwn"],
+  "companies.grants": ["create", "delete", "find", "get", "resendInvite", "update"],
+  "companies.location": ["create", "createOwn", "delete", "find", "get", "getByKey", "reviewTaxRegistration", "setPurchasing", "setTax", "submitTaxRegistration", "update", "updateOwn"],
   content: ["load", "loadLinked", "loadRecords", "resolveFields"],
-  "content.collection": ["backfillRetention", "create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
+  "content.collection": ["create", "delete", "find", "findRecords", "get", "getByKey", "getCleanup", "update"],
   "content.collectionRecord": ["aggregate", "create", "delete", "fileLink", "find", "findLinked", "get", "getByKey", "import", "print", "update"],
-  defaultAccessGrant: ["create", "delete", "find", "get", "update"],
-  experiments: ["complete", "create", "delete", "find", "get", "getByKey", "getResults", "pause", "recordExposure", "resume", "start", "update", "use", "useMany"],
-  identities: ["addChannel", "block", "create", "erase", "export", "find", "findRecords", "findSessions", "get", "getByKey", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "unblock", "update", "verifyRecovery"],
-  "identities.messageSuppression": ["blockEmail", "blockPhone", "find", "get", "recordResubscribe", "recordUnsubscribe", "releasePhone", "unblockEmail"],
+  everyoneAccessGrant: ["create", "delete", "find", "get", "update"],
+  experiments: ["complete", "create", "delete", "find", "get", "getByKey", "getResults", "pause", "recordSighting", "resume", "start", "update", "use", "useMany"],
+  identities: ["addChannel", "create", "erase", "export", "find", "findRecords", "findSessions", "get", "getByKey", "getFile", "import", "merge", "previewImport", "removeChannel", "revokeAllSessions", "revokeSession", "startRecovery", "suspend", "unsuspend", "update", "verifyRecovery"],
+  "identities.messageSuppression": ["blockEmail", "blockPhone", "find", "get", "recordPhoneUnsubscribe", "recordResubscribe", "recordUnsubscribe", "releaseEmail", "releasePhone"],
   index: ["available", "create", "delete", "find", "get", "getByKey"],
   jobs: ["dismiss", "find", "get", "retry"],
   layout: ["create", "delete", "find", "get", "getByKey", "update"],
   "layout.element": ["find", "getByKey", "save"],
   live: ["subscribe"],
-  me: ["delete", "export", "findBookings", "findMemberships", "findSpaces", "getFile", "getMe", "getSpaces", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
+  me: ["delete", "export", "findBookings", "findSpaceGrants", "findSpaces", "getFile", "getMe", "getSpaceIds", "resubscribe", "setAlertPhone", "unsubscribe", "updateProfile"],
   "me.bookingResource": ["create", "find", "findBookings", "update"],
   "me.cartConfirmations": ["accept", "decline", "find"],
   "me.session": ["find", "revoke"],
@@ -88,20 +88,20 @@ const arkySurface = {
   pageViews: ["send"],
   parentAccess: ["find"],
   platform: ["findCurrencies", "findIdentities", "findSpaces", "findWebhookEvents"],
-  "platform.identity": ["block", "getStatus", "unblock"],
-  space: ["archive", "children", "create", "findChildren", "findChildrenByIds", "get", "getChildByKey", "getVerificationActivity", "listing", "requestDeletion", "resolve", "resume", "setup", "suspend", "update"],
+  "platform.identity": ["getStatus", "suspend", "unsuspend"],
+  space: ["archive", "create", "findChildren", "findStandardSpacesByIds", "get", "getChildByKey", "getListing", "getSetup", "getVerificationActivity", "requestDeletion", "resolve", "resume", "setTestDelivery", "suspend", "transferOwnership", "update"],
   "space.auditLog": ["find"],
   "space.counts": ["getReport", "getStatuses"],
   "space.country": ["find", "get"],
-  "space.delegates": ["acceptInvite", "createIdentity", "delete", "find", "findInvites", "get", "handoverChannel", "invite", "resendInvite", "verifyHandoverChannel"],
+  "space.delegates": ["acceptInvite", "createIdentity", "delete", "find", "findByIdentity", "findInvites", "handoverChannel", "invite", "resendInvite", "verifyHandoverChannel"],
   "space.domains": ["activate", "add", "remove", "setSubdomains", "verify"],
   "space.fiscalDevice": ["archive", "create", "find", "get", "getByKey", "release", "rename"],
   "space.fiscalDevice.token": ["create", "find", "revoke"],
-  "space.identityAccess": ["acceptInvite", "changeStatus", "delete", "findDirectory", "findSessions", "get", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
-  "space.invoiceNumbers": ["confirm", "find"],
+  "space.grants": ["acceptInvite", "changeStatus", "delete", "find", "findDirectory", "findSessions", "get", "getOwn", "invite", "resendInvite", "revokeSession", "updateAccess"],
+  "space.invoiceCounters": ["confirm", "find"],
   "space.location": ["create", "delete", "find", "get", "getByKey", "setFiscal", "update"],
   "space.market": ["create", "delete", "find", "get", "getByKey", "update"],
-  "space.networkSpace": ["changeType", "create", "find"],
+  "space.networks": ["changeType", "create", "find"],
   "space.paymentOption": ["create", "createMonri", "createStripe", "find", "get", "getByKey", "update"],
   "space.phoneNumber": ["create", "delete", "find", "get", "setUpAgain"],
   "space.plan": ["get"],
@@ -122,7 +122,7 @@ const arkySurface = {
   "space.writtenText": ["create"],
   "space.zone": ["create", "delete", "find", "get", "getByKey", "update"],
   "support.call": ["find", "get", "getRecordingLink", "startWebrtc"],
-  "support.inboxConversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "createInvite", "declineProposal", "find", "findClient", "findClientMessages", "findInvites", "findMessages", "get", "getMessage", "getMessageMediaLink", "handBack", "markRead", "markUnread", "redeemInvite", "removeParticipant", "reopen", "reply", "resolve", "revokeInvite", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startChat", "startEmail", "streamMessage", "updateDetails"],
+  "support.inboxConversation": ["addParticipant", "assign", "changeChatVisibility", "confirmProposal", "createInvite", "declineProposal", "find", "findInvites", "findMessages", "findOwn", "findOwnMessages", "get", "getMessage", "getMessageMediaLink", "handBack", "markRead", "markUnread", "redeemInvite", "removeParticipant", "reopen", "reply", "resolve", "revokeInvite", "selectReplyEmail", "sendIdentityPhoneMessage", "sendMessage", "sendSms", "snooze", "start", "startEmail", "startWithIdentity", "streamMessage", "updateDetails"],
   "support.inbox": ["create", "delete", "find", "findSummaries", "get", "getByKey", "update"],
 };
 
@@ -346,7 +346,7 @@ test("a network type change targets the selected space and uses its observed ver
   const network = { id: ids.network, type: { type: "hybrid_network" } };
   const calls = recordFetch(context, () => network);
   const update = { type: "hybrid_network", expected_updated_at: 1_800_000_000_000 };
-  assert.deepEqual(await arky().space.networkSpace.changeType({ space_id: ids.network, ...update }), network);
+  assert.deepEqual(await arky().space.networks.changeType({ space_id: ids.network, ...update }), network);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PUT", `/v1/network-spaces/${ids.network}/type`, update],
   ]);
@@ -359,14 +359,14 @@ test("a desk recovery starts under the app's recovery id with its action and the
   const calls = recordFetch(context, () => started);
   const identity = arky().identities;
   assert.deepEqual(
-    await identity.startRecovery({ space_id: ids.space, identity_id: ids.user, id: recoveryId, action: { type: "reset_pin" }, channel }),
+    await identity.startRecovery({ space_id: ids.space, identity_id: ids.user, session_id: ids.session, action: { type: "reset_pin" }, channel }),
     started,
   );
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${ids.space}/identities/${ids.user}/recovery`, { recovery_id: recoveryId, action: { type: "reset_pin" }, channel }],
+    ["POST", `/v1/spaces/${ids.space}/identities/${ids.user}/recovery`, { session_id: ids.session, action: { type: "reset_pin" }, channel }],
   ]);
   await assert.rejects(
-    async () => identity.startRecovery({ space_id: ids.space, identity_id: ids.user, id: "recovery", action: { type: "reset_pin" }, channel }),
+    async () => identity.startRecovery({ space_id: ids.space, identity_id: ids.user, session_id: "recovery", action: { type: "reset_pin" }, channel }),
     TypeError,
   );
   assert.equal(calls.length, 1);
@@ -384,36 +384,36 @@ test("a wrong or spent channel code is refused with the Server's code", async (c
   }
 });
 
-test("platform currencies, events, identity blocks, access byKey, and caller space memberships use unified routes", async (context) => {
+test("platform currencies, events, identity blocks, access byKey, and caller space grants use unified routes", async (context) => {
   const identityId = "2f6a9c13-8b47-4d05-a1e8-7c3b0d5f9e26";
   const calls = recordFetch(context, (call) => {
     if (call.path === "/v1/platform/currencies") return ["eur"];
     if (call.path === "/v1/platform/events") return [];
     if (call.path === "/v1/identities/me/spaces") return [ids.space];
     if (call.path.includes("/access/by-key/")) return { id: ids.access, space_id: ids.space, key: "owner-indexes", conditions: [], rules: [], created_at: 1, updated_at: 1 };
-    if (call.path.endsWith("/identity-access/me")) return null;
+    if (call.path.endsWith("/space-grants/me")) return null;
     return { identity_id: identityId, type: { type: "person", status: { type: "active" } }, updated_at: 1 };
   });
   const instance = arky();
   const platform = instance.platform;
   assert.deepEqual(await platform.findCurrencies(), ["eur"]);
   assert.deepEqual(await platform.findWebhookEvents(), []);
-  assert.deepEqual(await instance.me.getSpaces(), [ids.space]);
+  assert.deepEqual(await instance.me.getSpaceIds(), [ids.space]);
   await instance.access.getByKey({ space_id: ids.space, key: "owner-indexes" });
-  assert.equal(await instance.space.identityAccess.getOwn({ space_id: ids.space }), null);
-  await platform.identity.block({ identity_id: identityId, reason: "Shared login" });
+  assert.equal(await instance.space.grants.getOwn({ space_id: ids.space }), null);
+  await platform.identity.suspend({ identity_id: identityId, reason: "Shared login" });
   await platform.identity.getStatus({ identity_id: identityId });
-  await platform.identity.unblock({ identity_id: identityId });
+  await platform.identity.unsuspend({ identity_id: identityId });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", "/v1/platform/currencies", {}, null],
     ["GET", "/v1/platform/events", {}, null],
     ["GET", "/v1/identities/me/spaces", {}, null],
     ["GET", `/v1/spaces/${ids.space}/access/by-key/owner-indexes`, {}, null],
-    ["GET", `/v1/spaces/${ids.space}/identity-access/me`, {}, null],
-    ["POST", `/v1/identities/${identityId}/block`, {}, { reason: "Shared login" }],
+    ["GET", `/v1/spaces/${ids.space}/space-grants/me`, {}, null],
+    ["POST", `/v1/identities/${identityId}/suspend`, {}, { reason: "Shared login" }],
     ["GET", `/v1/identities/${identityId}/status`, {}, null],
-    ["POST", `/v1/identities/${identityId}/unblock`, {}, null],
+    ["POST", `/v1/identities/${identityId}/unsuspend`, {}, null],
   ]);
-  await assert.rejects(async () => platform.identity.block({ identity_id: "member", reason: "x" }), TypeError);
+  await assert.rejects(async () => platform.identity.suspend({ identity_id: "member", reason: "x" }), TypeError);
   assert.equal(calls.length, 8);
 });

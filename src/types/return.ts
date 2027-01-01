@@ -4,7 +4,7 @@ import type { Tracking } from "./fulfillment";
 import type { ProductReference } from "./product";
 
 export type ReturnReason =
-  | "buyer_request"
+  | "party_request"
   | "wrong_item"
   | "damaged"
   | "defective"
@@ -20,19 +20,35 @@ export type RentalReturnReason =
 
 export type ReturnDisposition =
   | { type: "restocked" }
+  | { type: "set_aside"; note: string }
   | { type: "not_restocked"; reason: string };
 
 export interface ReturnDecision {
   quantity: number;
+  inventory_unit_ids: string[];
   disposition: ReturnDisposition;
   decided_at: EpochMilliseconds;
 }
 
+export interface ReturnReceipt {
+  quantity: number;
+  received_at: EpochMilliseconds;
+}
+
+export interface ReceivedInventoryUnit {
+  inventory_unit_id: string;
+  received_at: EpochMilliseconds;
+}
+
+export type ReceivedPieces =
+  | { type: "counted"; receipts: ReturnReceipt[] }
+  | { type: "individual"; units: ReceivedInventoryUnit[] }
+  | { type: "untracked"; receipts: ReturnReceipt[] };
+
 export interface ReturnComponent {
   inventory_item_id: string;
   expected: number;
-  received: number;
-  received_inventory_unit_ids: string[];
+  received: ReceivedPieces;
   missing: number;
   decisions: ReturnDecision[];
 }
@@ -51,6 +67,7 @@ export type RentalReturnUnitOutcome =
   | { type: "missing"; marked_at: EpochMilliseconds }
   | { type: "received"; received_at: EpochMilliseconds }
   | { type: "restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
+  | { type: "set_aside"; received_at: EpochMilliseconds; note: string; decided_at: EpochMilliseconds }
   | { type: "not_restocked"; received_at: EpochMilliseconds; reason: string; decided_at: EpochMilliseconds };
 
 export interface RentalReturnLine {
@@ -65,9 +82,9 @@ export type ReturnType =
   | { type: "order_return"; order_id: string; lines: OrderReturnLine[] }
   | { type: "rental_return"; rental_id: string; lines: RentalReturnLine[] };
 
-export type ReturnRequester =
+export type ReturnActor =
   | { type: "platform" }
-  | { type: "identity"; identity_id: string }
+  | { type: "party"; identity_id: string }
   | { type: "space" };
 
 export type ReturnDestination =
@@ -80,14 +97,15 @@ export type ReturnStatus =
   | { type: "declined"; declined_at: EpochMilliseconds; reason: string }
   | { type: "open"; location_id: string }
   | { type: "closed"; location_id: string; closed_at: EpochMilliseconds }
-  | { type: "cancelled_by_identity"; cancelled_at: EpochMilliseconds }
-  | { type: "cancelled_by_space"; cancelled_at: EpochMilliseconds };
+  | { type: "cancelled_by_party"; cancelled_at: EpochMilliseconds }
+  | { type: "cancelled_by_space"; cancelled_at: EpochMilliseconds }
+  | { type: "cancelled_by_platform"; cancelled_at: EpochMilliseconds };
 
 export interface Return {
   id: string;
   space_id: string;
   type: ReturnType;
-  requester: ReturnRequester;
+  actor: ReturnActor;
   trackings: Tracking[];
   status: ReturnStatus;
   created_at: EpochMilliseconds;
@@ -107,40 +125,41 @@ export interface ReturnListItem extends Return {
   order_number: string | null;
 }
 
-export type ClientReturnDisposition = { type: "restocked" } | { type: "not_restocked" };
+export type StorefrontReturnDisposition = { type: "restocked" } | { type: "set_aside" } | { type: "not_restocked" };
 
-export interface ClientReturnDecision {
+export interface StorefrontReturnDecision {
   quantity: number;
-  disposition: ClientReturnDisposition;
+  disposition: StorefrontReturnDisposition;
   decided_at: EpochMilliseconds;
 }
 
-export interface ClientReturnComponent {
+export interface StorefrontReturnComponent {
   inventory_item_id: string;
   expected: number;
-  received: number;
+  received: ReturnReceipt[];
   missing: number;
-  decisions: ClientReturnDecision[];
+  decisions: StorefrontReturnDecision[];
 }
 
-export type ClientOrderReturnLine = Omit<OrderReturnLine, "components"> & { components: ClientReturnComponent[] };
+export type StorefrontOrderReturnLine = Omit<OrderReturnLine, "components"> & { components: StorefrontReturnComponent[] };
 
-export type ClientRentalReturnUnitOutcome =
+export type StorefrontRentalReturnUnitOutcome =
   | { type: "expected" }
   | { type: "missing"; marked_at: EpochMilliseconds }
   | { type: "received"; received_at: EpochMilliseconds }
   | { type: "restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
+  | { type: "set_aside"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
   | { type: "not_restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds };
 
-export type ClientRentalReturnLine = Omit<RentalReturnLine, "outcome"> & { outcome: ClientRentalReturnUnitOutcome };
+export type StorefrontRentalReturnLine = Omit<RentalReturnLine, "outcome"> & { outcome: StorefrontRentalReturnUnitOutcome };
 
-export type ClientReturnType =
-  | { type: "order_return"; order_id: string; lines: ClientOrderReturnLine[] }
-  | { type: "rental_return"; rental_id: string; lines: ClientRentalReturnLine[] };
+export type StorefrontReturnType =
+  | { type: "order_return"; order_id: string; lines: StorefrontOrderReturnLine[] }
+  | { type: "rental_return"; rental_id: string; lines: StorefrontRentalReturnLine[] };
 
-export type ClientReturn = Omit<Return, "type"> & { type: ClientReturnType };
+export type StorefrontReturn = Omit<Return, "type"> & { type: StorefrontReturnType };
 
-export interface ClientReturnDetail extends ClientReturn {
+export interface StorefrontReturnDetail extends StorefrontReturn {
   products: ReturnLineProduct[];
 }
 
@@ -220,12 +239,12 @@ export interface DisposeReturnItem extends ReceiveReturnItem {
 }
 
 export type ReturnCommand =
-  | { type: "approve"; destination: ReturnDestination; notify_user: boolean }
-  | { type: "decide"; location_id: string }
-  | { type: "decline"; reason: string; notify_user: boolean }
+  | { type: "approve"; destination: ReturnDestination; notify_party: boolean }
+  | { type: "choose_location"; location_id: string }
+  | { type: "decline"; reason: string; notify_party: boolean }
   | { type: "cancel" }
   | { type: "receive"; items: ReceiveReturnItem[] }
-  | { type: "dispose"; action_id: string; items: DisposeReturnItem[] }
+  | { type: "dispose"; change_id: string; items: DisposeReturnItem[] }
   | { type: "missing"; items: MissingReturnItem[] }
   | { type: "tracking"; trackings: Tracking[] };
 
@@ -288,7 +307,7 @@ export interface FindReturnsByRentalParams {
   cursor?: string | null;
 }
 
-export type ClientReturnFindParams = Omit<ReturnFindParams, "order_id" | "rental_id"> &
+export type StorefrontReturnFindParams = Omit<ReturnFindParams, "order_id" | "rental_id"> &
   ({ order_id: string; rental_id?: undefined } | { order_id?: undefined; rental_id: string });
 
 export interface GetOrderReturnOptionsParams {

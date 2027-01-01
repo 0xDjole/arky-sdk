@@ -58,11 +58,10 @@ test("a shipping method carries its rates with their fulfillment, schedules and 
       zone_id: zoneId,
       shipping_profile_id: profileId,
       conditions: [],
-      pricing: { type: "flat", amount: 495, free_above: { type: "never" } },
+      pricing: { type: "flat", amount: 495 },
       fulfillment: { type: "manual_delivery", location_ids: [locationId] },
       delivery_estimate: { type: "none" },
       schedule: { type: "always" },
-      priority: 0,
       status: { type: "active" },
     },
     {
@@ -74,12 +73,10 @@ test("a shipping method carries its rates with their fulfillment, schedules and 
       pricing: {
         type: "weight_tiered",
         tiers: [{ type: "up_to", grams: 5000, amount: 900 }, { type: "above", amount: 1500 }],
-        free_above: { type: "subtotal", amount: 10_000 },
       },
       fulfillment: { type: "automatic_delivery", location_ids: [locationId], pick: { type: "in_list_order" }, split: { type: "when_needed" } },
       delivery_estimate: { type: "business_days", min: 1, max: 3 },
       schedule: { type: "window", starts_at: 1_900_000_000_123, ends_at: 1_900_000_000_456 },
-      priority: 1,
       status: { type: "archived" },
     },
   ];

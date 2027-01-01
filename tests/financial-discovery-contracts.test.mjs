@@ -320,12 +320,12 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     money: { amount: 1200, currency: "eur" },
     reason: "duplicate",
     application,
-    notify_buyer: false,
+    notify_party: false,
   };
   const original = structuredClone(request);
   await paymentRefund.create(request);
   await paymentRefund.create(request);
-  await paymentRefund.recordReceipt({
+  await paymentRefund.recordOutcome({
     space_id: SPACE_ID,
     payment_id: ids.payment,
     refund_id: refundId,
@@ -340,7 +340,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     },
     id: "retired-receipt",
   });
-  await paymentRefund.recordReceipt({
+  await paymentRefund.recordOutcome({
     space_id: SPACE_ID,
     payment_id: ids.payment,
     refund_id: refundId,
@@ -361,7 +361,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     money: request.money,
     reason: "duplicate",
     application,
-    notify_buyer: false,
+    notify_party: false,
   };
   assert.deepEqual(
     calls.map(({ method, path, body }) => [method, path, body]),
@@ -430,7 +430,7 @@ test("hold resolution names the retained hold and leaves recorded history intact
             cashier: { type: "none" },
             reason: "duplicate",
             application: { type: "excess_collection", reason: "Duplicate transfer" },
-            notify_buyer: true,
+            notify_party: true,
           },
           status: {
             type: "returned",

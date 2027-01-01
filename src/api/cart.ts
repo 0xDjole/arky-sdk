@@ -23,7 +23,10 @@ import type {
   RemoveCartLineParams,
   SelectCartShippingMethodParams,
   SendCartOfferParams,
+  SetCartDiscountParams,
   SetCartFutureDeliveriesParams,
+  StorefrontFindOpenCartsParams,
+  StorefrontOpenCarts,
   SubscriptionDeliveryOffers,
   UpdateCartParams,
   WithdrawCartOfferParams,
@@ -33,11 +36,11 @@ import type {
   CartLinkAcceptance,
   CartLinkPreview,
   CartReview,
-  ClientAcceptCartLinkParams,
-  ClientPrecheckCartParams,
-  ClientPreviewCartLinkParams,
-  ClientProveCartCodeParams,
-  IssueCartChallengeParams,
+  StorefrontAcceptCartLinkParams,
+  StorefrontPrecheckCartParams,
+  StorefrontPreviewCartLinkParams,
+  StorefrontProveCartCodeParams,
+  IssueCartCodeParams,
   ProveCartCodeParams,
   ReviewCartParams,
 } from "../types/checkoutPolicy";
@@ -64,6 +67,18 @@ export const createCartApi = (apiConfig: ApiConfig) => {
 
     get(params: GetCartParams, options?: TransportOptions<Cart>): Promise<Cart> {
       return apiConfig.httpClient.get<Cart>(cartPath(params.space_id, params.id), options);
+    },
+
+    findOpen(params: StorefrontFindOpenCartsParams, options?: TransportOptions<StorefrontOpenCarts>): Promise<StorefrontOpenCarts> {
+      return apiConfig.httpClient.get<StorefrontOpenCarts>(spacePath(params.space_id, `${collection}/open`), {
+        ...options,
+        params: stripUndefinedQuery({
+          ...(options?.params ?? {}),
+          sales_channel_id: requireId(params.sales_channel_id, "sales channel"),
+          ...(params.market_id !== undefined ? { market_id: requireId(params.market_id, "market") } : {}),
+          ...(params.language !== undefined ? { language: params.language } : {}),
+        }),
+      });
     },
 
     getOrder(params: GetCartOrderParams, options?: RequestOptions): Promise<Order | null> {
@@ -113,6 +128,16 @@ export const createCartApi = (apiConfig: ApiConfig) => {
         params.id,
         "shipping-method",
         { expected_updated_at: params.expected_updated_at, shipping_method_id: params.shipping_method_id },
+        options,
+      );
+    },
+
+    setDiscount(params: SetCartDiscountParams, options?: RequestOptions): Promise<Cart> {
+      return action<Cart>(
+        params.space_id,
+        params.id,
+        "discount",
+        { expected_updated_at: params.expected_updated_at, discount: params.discount },
         options,
       );
     },
@@ -210,7 +235,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    precheck(params: Pick<ClientPrecheckCartParams, "space_id" | "id" | "phone" | "email">, options?: TransportOptions<CartConfirmation>): Promise<CartConfirmation> {
+    precheck(params: Pick<StorefrontPrecheckCartParams, "space_id" | "id" | "phone" | "email">, options?: TransportOptions<CartConfirmation>): Promise<CartConfirmation> {
       return action<CartConfirmation>(
         params.space_id,
         params.id,
@@ -236,7 +261,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    issueChallenge(params: IssueCartChallengeParams, options?: TransportOptions<CartConfirmation>): Promise<CartConfirmation> {
+    issueCode(params: IssueCartCodeParams, options?: TransportOptions<CartConfirmation>): Promise<CartConfirmation> {
       requireId(params.confirmation_id, "cart confirmation");
       return action<CartConfirmation>(
         params.space_id,
@@ -253,7 +278,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     },
 
     proveCode(
-      params: ProveCartCodeParams | ClientProveCartCodeParams,
+      params: ProveCartCodeParams | StorefrontProveCartCodeParams,
       options?: TransportOptions<CartConfirmation>,
     ): Promise<CartConfirmation> {
       requireId(params.confirmation_id, "cart confirmation");
@@ -271,7 +296,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    previewLink(params: ClientPreviewCartLinkParams, options?: TransportOptions<CartLinkPreview>): Promise<CartLinkPreview> {
+    previewLink(params: StorefrontPreviewCartLinkParams, options?: TransportOptions<CartLinkPreview>): Promise<CartLinkPreview> {
       return apiConfig.httpClient.get<CartLinkPreview>(
         spacePath(params.space_id, `${collection}/links/${segment(params.token)}`),
         {
@@ -285,7 +310,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    acceptLink(params: ClientAcceptCartLinkParams, options?: TransportOptions<CartLinkAcceptance>): Promise<CartLinkAcceptance> {
+    acceptLink(params: StorefrontAcceptCartLinkParams, options?: TransportOptions<CartLinkAcceptance>): Promise<CartLinkAcceptance> {
       requireId(params.order_id, "order");
       if (!isOrderToken(params.order_token)) throw new TypeError("A canonical order token is required");
       const { space_id, token } = params;
@@ -298,6 +323,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           presentation_digest: params.presentation_digest,
           language: params.language,
+          purchase_order: params.purchase_order,
           payment: params.payment,
         },
         {

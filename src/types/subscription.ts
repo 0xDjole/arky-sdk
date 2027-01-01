@@ -1,13 +1,13 @@
 import type { PlanFeatures } from "./space";
 import type { EpochMilliseconds } from "./time";
 import type {
-  CommerceParty,
   Currency,
   DeliveryDestination,
   DeliveryDestinationInput,
   Money,
   EmailContact,
   OptionalAddress,
+  Party,
   PostalAddressInput,
   PurchaseOrder,
   TimeRange,
@@ -29,7 +29,10 @@ import type {
   GrantUnit,
   ItemReset,
   MeasuredVariant,
+  SwitchMode,
+  SwitchStay,
   SubscriptionStay,
+  UsageTransfer,
 } from "./accessOffering";
 
 export type SwitchSettlementStatus =
@@ -37,27 +40,18 @@ export type SwitchSettlementStatus =
   | { type: "applied"; order_credit_line_id: string }
   | { type: "released" };
 
-export interface SwitchSettlement {
-  source_order_id: string;
-  amount_to_apply: number;
-  refund_remainder: number;
-  status: SwitchSettlementStatus;
-}
-
 export type SwitchResult =
-  | { type: "difference_prorated"; charge: number }
-  | { type: "difference_waived"; waived: number }
-  | { type: "restarted_forfeit"; charge: number; forfeited: number }
-  | { type: "restarted_apply"; charge: number; settlement: SwitchSettlement }
-  | { type: "restarted_refund"; charge: number; settlement: SwitchSettlement };
+  | { type: "difference_prorated" }
+  | { type: "difference_waived" }
+  | { type: "restarted_forfeit"; unused: number }
+  | { type: "restarted_apply"; source_order_id: string; unused: number; status: SwitchSettlementStatus }
+  | { type: "restarted_refund"; source_order_id: string; unused: number; status: SwitchSettlementStatus };
 
 export type SwitchAdjustment =
   | { type: "none" }
   | {
       type: "switched";
       source_order_line_id: string;
-      from_access_plan_id: string;
-      to_access_plan_id: string;
       covered_period: TimeRange;
       effective_at: EpochMilliseconds;
       source_total: number;
@@ -65,24 +59,35 @@ export type SwitchAdjustment =
       result: SwitchResult;
     };
 
-export interface CardPaymentBinding {
-  payment_method_id: string;
-  accepted_at: EpochMilliseconds;
-}
-
-export type SubscriptionPaymentMethod =
+export type SubscriptionSavedCard =
   | { type: "none" }
-  | { type: "card"; binding: CardPaymentBinding };
+  | { type: "card"; saved_card_id: string; accepted_at: EpochMilliseconds };
+
+export type SubscriptionEndCause =
+  | { type: "cancelled_by_party" }
+  | { type: "cancelled_by_space" }
+  | { type: "revoked_by_space" }
+  | { type: "stay_over" }
+  | { type: "renewal_unpaid"; order_id: string }
+  | { type: "order_cancelled"; order_id: string }
+  | { type: "replaced"; grant_id: string }
+  | { type: "plan_migration"; job_id: string }
+  | { type: "identity_erased" }
+  | { type: "valid_until_reached" };
+
+export type RenewalEnd =
+  | { type: "none" }
+  | { type: "set"; cause: SubscriptionEndCause; set_at: EpochMilliseconds; at: EpochMilliseconds };
 
 export type OneTimeGrantStatus =
   | { type: "awaiting_activation" }
   | { type: "active" }
-  | { type: "cancelled"; at: EpochMilliseconds };
+  | { type: "ended"; cause: SubscriptionEndCause; at: EpochMilliseconds };
 
 export type SubscriptionBlockCause =
   | { type: "period_missed" }
-  | { type: "order_unpaid"; order_id: string }
-  | { type: "payment_method_not_ready" }
+  | { type: "renewal_unpaid"; order_id: string }
+  | { type: "saved_card_not_ready" }
   | { type: "company_not_active" }
   | { type: "company_location_not_active" }
   | { type: "purchase_order_number_required" }
@@ -101,10 +106,10 @@ export type SubscriptionPauseCause =
 
 export type RecurringGrantStatus =
   | { type: "awaiting_activation" }
-  | { type: "active"; occurrence: number; renewal_end: When }
-  | { type: "blocked"; occurrence: number; cause: SubscriptionBlockCause; blocked_at: EpochMilliseconds; renewal_end: When }
-  | { type: "paused"; occurrence: number; cause: SubscriptionPauseCause; paused_at: EpochMilliseconds; renewal_end: When }
-  | { type: "cancelled"; occurrence: number; ended_at: EpochMilliseconds };
+  | { type: "active"; occurrence: number; renewal_end: RenewalEnd }
+  | { type: "blocked"; occurrence: number; cause: SubscriptionBlockCause; blocked_at: EpochMilliseconds; renewal_end: RenewalEnd }
+  | { type: "paused"; occurrence: number; cause: SubscriptionPauseCause; paused_at: EpochMilliseconds; renewal_end: RenewalEnd }
+  | { type: "ended"; occurrence: number; cause: SubscriptionEndCause; at: EpochMilliseconds };
 
 export interface MinimumDescriptor {
   amount: number;
@@ -143,7 +148,6 @@ export interface AccessGrantItem {
   allocations: AccessGrantItemAllocation[];
   type: AccessGrantItemType;
   effective_at: EpochMilliseconds;
-  valid_until: When;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -161,8 +165,8 @@ export type SubscriptionRenewal =
   | {
       type: "every";
       next_occurrence_index: number;
-      payment_method: SubscriptionPaymentMethod;
-      renewal_end: When;
+      saved_card: SubscriptionSavedCard;
+      renewal_end: RenewalEnd;
     };
 
 export type SubscriptionStatus =
@@ -170,10 +174,10 @@ export type SubscriptionStatus =
   | { type: "active" }
   | { type: "blocked"; cause: SubscriptionBlockCause; blocked_at: EpochMilliseconds }
   | { type: "paused"; cause: SubscriptionPauseCause; paused_at: EpochMilliseconds }
-  | { type: "cancelled"; ended_at: EpochMilliseconds };
+  | { type: "ended"; at: EpochMilliseconds };
 
 export type SubscriptionTarget =
-  | { type: "self_subject" }
+  | { type: "self_party" }
   | { type: "space"; space_id: string };
 
 export interface AccessRuleChoice {
@@ -213,7 +217,6 @@ export type AccessGrantVersionType =
   | {
       type: "assigned";
       by_identity_id?: string;
-      effective_at: EpochMilliseconds;
       timezone: string;
     }
   | {
@@ -228,17 +231,27 @@ export type AccessGrantVersionType =
       priced: SubscriptionPricedTerms;
       renewal: RenewalRules;
       cadence: RecurringCadence;
-      commitment: SubscriptionStay;
+      stay: SubscriptionStay;
       effective_from_occurrence: number;
       timezone: string;
       anchor: EpochMilliseconds;
       anchor_occurrence_index: number;
     };
 
-export type AccessGrantVersionOutcome =
-  | { type: "replaced"; next_grant_version_id: string }
-  | { type: "withdrawn"; reason: string }
-  | { type: "expired"; reason: string }
+export type AccessGrantVersionStatus =
+  | { type: "awaiting_activation" }
+  | { type: "active" }
+  | {
+      type: "pending";
+      card: SubscriptionSavedCard;
+      usage: UsageTransfer;
+    }
+  | { type: "replaced"; next_grant_version_id: string; at: EpochMilliseconds }
+  | { type: "withdrawn"; reason: string; at: EpochMilliseconds }
+  | { type: "order_cancelled"; at: EpochMilliseconds }
+  | { type: "period_over"; at: EpochMilliseconds }
+  | { type: "superseded"; at: EpochMilliseconds }
+  | { type: "grant_ended_first"; at: EpochMilliseconds }
   | { type: "grant_ended" };
 
 export interface AccessGrantVersion {
@@ -278,7 +291,7 @@ export interface Subscription {
   space_id: string;
   access_offering_id: string;
   access_id: string;
-  subject: CommerceParty;
+  party: Party;
   target: SubscriptionTarget;
   occurrence: number | null;
   effective_at: EpochMilliseconds;
@@ -304,27 +317,22 @@ export interface SubscriptionListItem extends SubscriptionDetail {
   first_order_id: string | null;
 }
 
-export type SubscriptionStatusName =
-  | "awaiting_activation"
-  | "active"
-  | "blocked"
-  | "paused"
-  | "cancelled";
+export type SubscriptionStatusName = SubscriptionStatus["type"];
 
 export type SubscriptionStart =
   | { type: "on_acceptance" }
   | { type: "scheduled"; starts_at: EpochMilliseconds }
-  | { type: "switch"; grant_id: string; policy: AccessPlanSwitch }
+  | { type: "switch"; grant_id: string; mode: SwitchMode; stay: SwitchStay; usage: UsageTransfer }
   | { type: "amend"; grant_id: string; expected_updated_at: EpochMilliseconds; reason: string };
 
 export type SubscriptionStartInput =
   | Exclude<SubscriptionStart, { type: "switch" }>
-  | { type: "switch"; grant_id: string; policy?: AccessPlanSwitch };
+  | { type: "switch"; grant_id: string; mode?: SwitchMode; stay?: SwitchStay; usage?: UsageTransfer };
 
-export type ClientSubscriptionStart =
+export type StorefrontSubscriptionStart =
   | { type: "on_acceptance" }
   | { type: "scheduled"; starts_at: EpochMilliseconds }
-  | { type: "switch"; grant_id: string; policy: AccessPlanSwitch }
+  | { type: "switch"; grant_id: string; mode: SwitchMode; stay: SwitchStay; usage: UsageTransfer }
   | { type: "amend"; grant_id: string; expected_updated_at: EpochMilliseconds };
 
 export type SubscriptionOccurrence =
@@ -336,33 +344,13 @@ export interface SubscriptionProductChoice {
   variant_id: string;
 }
 
-export type SubscriptionSnapshot =
-  | {
-      type: "one_time";
-      access_offering_id: string;
-      access_plan_id: string;
-      access_id: string;
-      stay: OneTimeStay;
-      fee_tax: AccessPlanFeeTax;
-      benefits: AccessRuleChoice[];
-      price: AcceptedPrice;
-      unit_price: number;
-    }
-  | {
-      type: "recurring";
-      access_offering_id: string;
-      access_plan_id: string;
-      access_id: string;
-      cadence: RecurringCadence;
-      commitment: SubscriptionStay;
-      renewal: RenewalRules;
-      fee_tax: AccessPlanFeeTax;
-      benefits: AccessRuleChoice[];
-      price: AcceptedPrice;
-      unit_price: number;
-    };
+export interface SubscriptionSnapshot {
+  fee_tax: AccessPlanFeeTax;
+  benefits: AccessRuleChoice[];
+  unit_price: number;
+}
 
-export type ClientGrantItemType =
+export type StorefrontGrantItemType =
   | { type: "space_features" }
   | { type: "get_product"; variant_id: string; quantity: number; delivery: GrantItemDelivery }
   | { type: "rent_product"; variant_id: string; quantity: number; tax_category_id: string }
@@ -371,37 +359,21 @@ export type ClientGrantItemType =
   | { type: "purchase_limit"; variants: MeasuredVariant[]; amount: number; unit: GrantUnit; reset: ItemReset }
   | ({ type: "purchase_minimum" } & MinimumDescriptor);
 
-export interface ClientAccessRuleChoice {
+export interface StorefrontAccessRuleChoice {
   access_rule_id: string;
-  type: ClientGrantItemType;
+  type: StorefrontGrantItemType;
 }
 
-export type SubscriptionSelfSnapshot =
-  | {
-      type: "one_time";
-      access_offering_id: string;
-      access_plan_id: string;
-      access_id: string;
-      stay: OneTimeStay;
-      benefits: ClientAccessRuleChoice[];
-    }
-  | {
-      type: "recurring";
-      access_offering_id: string;
-      access_plan_id: string;
-      access_id: string;
-      cadence: RecurringCadence;
-      commitment: SubscriptionStay;
-      benefits: ClientAccessRuleChoice[];
-    };
+export interface SubscriptionSelfSnapshot {
+  benefits: StorefrontAccessRuleChoice[];
+}
 
 export interface AccessGrantHistory extends SubscriptionAgreement {
   id: string;
   space_id: string;
   grant_id: string;
   access_offering_id: string;
-  outcome: AccessGrantVersionOutcome;
-  closed_at: EpochMilliseconds;
+  status: AccessGrantVersionStatus;
   access_offering: SubscriptionTermsAccessOffering;
   access: SubscriptionTermsAccess;
 }
@@ -445,9 +417,15 @@ export interface AssignSubscriptionParams {
   access_offering_id: string;
   access_plan_id: string;
   access_id: string;
-  subject: CommerceParty;
+  party: Party;
   target: SubscriptionTarget;
   valid_until: When;
+}
+
+export interface SubscriptionActionParams {
+  space_id: string;
+  id: string;
+  expected_updated_at: EpochMilliseconds;
 }
 
 export interface CancelSubscriptionBaseParams extends SubscriptionActionParams {
@@ -474,7 +452,7 @@ export interface ScheduleSubscriptionEndParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   end_at: EpochMilliseconds;
-  notify_user?: boolean;
+  notify_party?: boolean;
 }
 
 export interface PauseSubscriptionParams {
@@ -485,10 +463,11 @@ export interface PauseSubscriptionParams {
   resumes: When;
 }
 
-export interface SubscriptionActionParams {
+export interface ResumeSubscriptionParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+  occurrence_index: number;
 }
 
 export interface SkipNextSubscriptionRenewalParams {
@@ -498,11 +477,11 @@ export interface SkipNextSubscriptionRenewalParams {
   occurrence_index: number;
 }
 
-export interface SelectSubscriptionPaymentMethodParams {
+export interface SelectSubscriptionSavedCardParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  payment_method_id: string;
+  saved_card_id: string;
 }
 
 export interface ReviewSwitchSubscriptionParams {
@@ -511,11 +490,9 @@ export interface ReviewSwitchSubscriptionParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  access_id: string;
   price_id: string;
-  choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTermsInput[];
-  reason?: string;
+  choices: SubscriptionProductChoice[];
+  deliveries: SubscriptionDeliveryTermsInput[];
 }
 
 export interface SwitchSubscriptionParams {
@@ -524,11 +501,10 @@ export interface SwitchSubscriptionParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  target_access_id: string;
   price_id: string;
-  choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTermsInput[];
-  reason?: string;
+  choices: SubscriptionProductChoice[];
+  deliveries: SubscriptionDeliveryTermsInput[];
+  reason: string;
 }
 
 export interface RevokeSubscriptionParams {
@@ -543,8 +519,8 @@ export interface ChangeSubscriptionTermsParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   quantity: number;
-  choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTermsInput[];
+  choices: SubscriptionProductChoice[];
+  deliveries: SubscriptionDeliveryTermsInput[];
   billing_address: PostalAddressInput | null;
   purchase_order: PurchaseOrder;
   reason: string;
@@ -581,7 +557,7 @@ export interface SubscriptionFindParams {
   cursor?: string | null;
 }
 
-export interface ClientSubscriptionFindParams {
+export interface StorefrontSubscriptionFindParams {
   space_id: string;
   index: string;
   company_id?: string;
@@ -632,9 +608,9 @@ export interface GetSubscriptionDeliveryOptionsParams {
   grant_version_id: string;
   language: string;
   quantity: number;
-  choices?: SubscriptionProductChoice[];
-  deliveries?: SubscriptionDeliveryTermsInput[];
-  billing_address: PostalAddressInput | null;
+  choices: SubscriptionProductChoice[];
+  deliveries: SubscriptionDeliveryTermsInput[];
+  billing_address?: PostalAddressInput | null;
   purchase_order: PurchaseOrder;
 }
 
@@ -647,10 +623,9 @@ export interface GetSubscriptionSwitchDeliveryOptionsParams {
   expected_updated_at: EpochMilliseconds;
   grant_version_id: string;
   language: string;
-  to_access_id: string;
-  choices?: SubscriptionProductChoice[];
+  choices: SubscriptionProductChoice[];
   price_id: string;
-  deliveries?: SubscriptionDeliveryTermsInput[];
+  deliveries: SubscriptionDeliveryTermsInput[];
 }
 
 export interface SubscriptionSwitchReview {
@@ -664,6 +639,7 @@ export interface SubscriptionTermsChange {
   subscription: Subscription;
   current_grant_version_id: string;
   next_grant_version_id: string | null;
+  next_terms?: SubscriptionAgreement | null;
   withdrawn_grant_version_id: string | null;
   immediate: boolean;
   prorated_charge: number | null;
@@ -704,7 +680,7 @@ export interface JoinFreeSubscriptionParams {
   email?: string;
 }
 
-export type ClientJoinFreeSubscriptionParams = JoinFreeSubscriptionParams & {
+export type StorefrontJoinFreeSubscriptionParams = JoinFreeSubscriptionParams & {
   space_id: string;
   sales_channel_id: string;
   market_id: string;
@@ -718,7 +694,7 @@ export interface RequestNewsletterCodeParams {
   contact: EmailContact;
 }
 
-export type ClientRequestNewsletterCodeParams = RequestNewsletterCodeParams & {
+export type StorefrontRequestNewsletterCodeParams = RequestNewsletterCodeParams & {
   space_id: string;
 };
 
@@ -729,7 +705,7 @@ export type JoinNewsletterParams = JoinFreeSubscriptionParams & {
   code?: string;
 };
 
-export type ClientJoinNewsletterParams = JoinNewsletterParams & {
+export type StorefrontJoinNewsletterParams = JoinNewsletterParams & {
   space_id: string;
   sales_channel_id: string;
   market_id: string;

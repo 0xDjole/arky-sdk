@@ -86,7 +86,7 @@ test("content.collectionRecord.create without an id keeps the factory id until a
   await client.content.collectionRecord.create(recordParams);
 
   assert.deepEqual(calls.map((call) => call.body.id), [factoryId(1), factoryId(1), factoryId(2), factoryId(3)]);
-  assert.ok(calls.every((call) => call.path === `${clientBase}/collection-records`));
+  assert.ok(calls.every((call) => call.path === `${clientBase}/records`));
   assert.equal(JSON.stringify([...storage.values.values()]).includes("Hello"), false);
 });
 
@@ -197,11 +197,11 @@ test("requestCode keeps its sign-in session id for the same channel and takes a 
   });
   const ana = { type: "email", email: "ana@example.test", language: "en" };
   const ivo = { type: "email", email: "ivo@example.test", language: "en" };
-  await assert.rejects(client.auth.requestCode({ space_id: ids.space, channel: ana }), /Lost response/);
-  await client.auth.requestCode({ space_id: ids.space, channel: ana });
-  await client.auth.requestCode({ space_id: ids.space, channel: ivo });
-  await client.auth.requestCode({ space_id: ids.space, channel: { ...ivo, language: "hr" } });
-  await client.auth.requestCode({ space_id: ids.space, session_id: ids.submission, channel: ivo });
+  await assert.rejects(client.auth.requestCode({ space_id: ids.space, channel: ana, sms_only: false }), /Lost response/);
+  await client.auth.requestCode({ space_id: ids.space, channel: ana, sms_only: false });
+  await client.auth.requestCode({ space_id: ids.space, channel: ivo, sms_only: false });
+  await client.auth.requestCode({ space_id: ids.space, channel: { ...ivo, language: "hr" }, sms_only: false });
+  await client.auth.requestCode({ space_id: ids.space, session_id: ids.submission, channel: ivo, sms_only: false });
   assert.deepEqual(calls.map((call) => [call.path, call.body.session_id, call.body.channel]), [
     [`/v1/spaces/${ids.space}/auth/code`, factoryId(1), ana],
     [`/v1/spaces/${ids.space}/auth/code`, factoryId(1), ana],
@@ -209,7 +209,8 @@ test("requestCode keeps its sign-in session id for the same channel and takes a 
     [`/v1/spaces/${ids.space}/auth/code`, factoryId(3), { ...ivo, language: "hr" }],
     [`/v1/spaces/${ids.space}/auth/code`, ids.submission, ivo],
   ]);
-  assert.deepEqual(Object.keys(calls[1].body).sort(), ["channel", "session_id"]);
+  assert.deepEqual(Object.keys(calls[1].body).sort(), ["channel", "session_id", "sms_only"]);
+  assert.equal(calls[1].body.sms_only, false);
 });
 
 test("a checkout without ids takes them from the factories, keeps them, and blocks a different checkout", async (context) => {

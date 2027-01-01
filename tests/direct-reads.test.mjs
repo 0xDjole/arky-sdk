@@ -85,9 +85,9 @@ test("the deliveries of an order or of a rental are read page by page without an
   assert.deepEqual(await fulfillment.findByOrder({ space_id: ids.space, order_id: ids.order, limit: 20, cursor: first.cursor }), { items: [delivery], cursor: null });
   await fulfillment.findByRental({ space_id: ids.space, rental_id: rentalId });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
-    ["GET", `${spaceBase}/fulfillments`, { order_id: ids.order, limit: "20" }, null],
-    ["GET", `${spaceBase}/fulfillments`, { order_id: ids.order, limit: "20", cursor }, null],
-    ["GET", `${spaceBase}/fulfillments`, { rental_id: rentalId }, null],
+    ["GET", `${spaceBase}/fulfillments/by-source`, { order_id: ids.order, limit: "20" }, null],
+    ["GET", `${spaceBase}/fulfillments/by-source`, { order_id: ids.order, limit: "20", cursor }, null],
+    ["GET", `${spaceBase}/fulfillments/by-source`, { rental_id: rentalId }, null],
   ]);
 });
 
@@ -116,9 +116,9 @@ test("the returns of an order or of a rental are read by the team and by the buy
   assert.deepEqual(await returns.findByOrder({ space_id: ids.space, order_id: ids.order }), page);
   assert.deepEqual(await returns.findByRental({ space_id: ids.space, rental_id: rentalId, cursor: "returns:+/=" }), page);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body, call.headers.get("x-arky-order-token")]), [
-    ["GET", `${spaceBase}/returns`, { order_id: ids.order, limit: "10" }, null, null],
-    ["GET", `${spaceBase}/returns`, { order_id: ids.order }, null, null],
-    ["GET", `${spaceBase}/returns`, { rental_id: rentalId, cursor: "returns:+/=" }, null, null],
+    ["GET", `${spaceBase}/returns/by-source`, { order_id: ids.order, limit: "10" }, null, null],
+    ["GET", `${spaceBase}/returns/by-source`, { order_id: ids.order }, null, null],
+    ["GET", `${spaceBase}/returns/by-source`, { rental_id: rentalId, cursor: "returns:+/=" }, null, null],
   ]);
 });
 
@@ -129,8 +129,8 @@ test("the shop reads the returns of an order and of a rental in its own space, f
   assert.deepEqual(await store.commerce.return.findByOrder({ order_id: ids.order }, { order_token: factoryOrderToken }), page);
   assert.deepEqual(await store.commerce.return.findByRental({ rental_id: rentalId, limit: 5 }), page);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.headers.get("x-arky-order-token")]), [
-    ["GET", `${spaceBase}/returns`, { order_id: ids.order }, factoryOrderToken],
-    ["GET", `${spaceBase}/returns`, { rental_id: rentalId, limit: "5" }, null],
+    ["GET", `${spaceBase}/returns/by-source`, { order_id: ids.order }, factoryOrderToken],
+    ["GET", `${spaceBase}/returns/by-source`, { rental_id: rentalId, limit: "5" }, null],
   ]);
   await assert.rejects(async () => store.commerce.return.findByOrder({ order_id: ids.order }, { order_token: "arky_ot_short" }), TypeError);
   assert.equal(calls.length, 2);
@@ -141,7 +141,7 @@ test("the rentals that the lines of an order name are read together by their ids
   const calls = recordFetch(context, () => page);
   assert.deepEqual(await admin().commerce.rental.findByIds({ space_id: ids.space, ids: [rentalId, otherRentalId] }), page);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
-    ["GET", `${spaceBase}/rentals`, { ids: JSON.stringify([rentalId, otherRentalId]) }, null],
+    ["GET", `${spaceBase}/rentals/by-ids`, { ids: JSON.stringify([rentalId, otherRentalId]) }, null],
   ]);
 });
 

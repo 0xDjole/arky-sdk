@@ -15,14 +15,14 @@ import type {
   GetSubscriptionSwitchDeliveryOptionsParams,
   GetSubscriptionTermsParams,
   PauseSubscriptionParams,
+  ResumeSubscriptionParams,
   ReviewSubscriptionCancellationParams,
   ReviewSwitchSubscriptionParams,
   RevokeSubscriptionParams,
   ScheduleSubscriptionEndParams,
-  SelectSubscriptionPaymentMethodParams,
+  SelectSubscriptionSavedCardParams,
   SkipNextSubscriptionRenewalParams,
   Subscription,
-  SubscriptionActionParams,
   SubscriptionCalendar,
   SubscriptionCancellationReview,
   SubscriptionChanges,
@@ -89,12 +89,9 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/pause`, body, options);
     },
 
-    resume(params: SubscriptionActionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
-      return apiConfig.httpClient.post<SubscriptionDetail>(
-        `${pathFor(params.space_id, params.id)}/resume`,
-        { expected_updated_at: params.expected_updated_at },
-        options,
-      );
+    resume(params: ResumeSubscriptionParams, options?: RequestOptions): Promise<SubscriptionDetail> {
+      const { space_id, id, ...body } = params;
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/resume`, body, options);
     },
 
     skipNext(params: SkipNextSubscriptionRenewalParams, options?: RequestOptions): Promise<SubscriptionDetail> {
@@ -102,12 +99,12 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/skip-next`, body, options);
     },
 
-    selectPaymentMethod(
-      params: SelectSubscriptionPaymentMethodParams,
+    selectSavedCard(
+      params: SelectSubscriptionSavedCardParams,
       options?: RequestOptions,
     ): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/payment-method`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/saved-card`, body, options);
     },
 
     reviewSwitch(params: ReviewSwitchSubscriptionParams, options?: RequestOptions): Promise<SubscriptionSwitchReview> {

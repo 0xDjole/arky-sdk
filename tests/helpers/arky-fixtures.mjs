@@ -303,11 +303,11 @@ export function cartRecord(overrides = {}) {
     id: ids.cart,
     space_id: ids.space,
     identity_id: ids.user,
-    buyer: { type: "identity" },
+    party: { type: "identity" },
     sales_channel_id: ids.channel,
     market_id: ids.market,
     place_of_sale: { type: "none" },
-    origin: { type: "client" },
+    origin: { type: "session" },
     lines: [],
     deliveries: [],
     contact: { email: { type: "none" }, name: { type: "none" }, phone: { type: "none" } },
@@ -326,7 +326,7 @@ export function quoteRecord(overrides = {}) {
     cart_id: ids.cart,
     space_id: ids.space,
     identity_id: ids.user,
-    buyer: { type: "identity" },
+    party: { type: "identity" },
     market_id: ids.market,
     place_of_sale: { type: "none" },
     sales_channel_id: ids.channel,
@@ -357,7 +357,7 @@ export function placedAcceptance(overrides = {}) {
     cart_id: ids.cart,
     number: "1001",
     payment_id: null,
-    payment_method_id: null,
+    saved_card_id: null,
     payment_method_setup: null,
     payment_action: { type: "none" },
     sign_in: { type: "none" },
@@ -370,15 +370,15 @@ export function placedOrder(overrides = {}) {
     id: ids.order,
     number: "1001",
     space_id: ids.space,
-    source: { type: "client", cart_id: ids.cart, identity: { type: "created_unconfirmed" } },
+    source: { type: "session", cart_id: ids.cart, identity: { type: "created_unconfirmed" } },
     identity_id: ids.user,
     contact: { email: { type: "none" }, name: { type: "none" }, phone: { type: "none" } },
-    buyer: { type: "identity" },
+    party: { type: "identity" },
     market_id: ids.market,
     sales_channel_id: ids.channel,
     place_of_sale: { type: "none" },
     tax_mode: "inclusive",
-    collection: { type: "payment_option", payment_option_id: ids.paymentOption },
+    payment: { type: "payment_option", payment_option_id: ids.paymentOption },
     lines: [],
     deliveries: [],
     currency: "eur",
@@ -414,7 +414,19 @@ export function checkoutRequest(overrides = {}) {
 
 export function checkoutBody(request) {
   const { language: _language, ...body } = request;
-  return body;
+  return {
+    ...body,
+    contact_name: body.contact_name ?? { type: "none" },
+    purchase_order: body.purchase_order ?? { type: "none" },
+  };
+}
+
+export function storedCheckoutRequest(request) {
+  return {
+    ...request,
+    contact_name: request.contact_name ?? { type: "none" },
+    purchase_order: request.purchase_order ?? { type: "none" },
+  };
 }
 
 export function installGlobal(context, name, value) {

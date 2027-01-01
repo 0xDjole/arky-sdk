@@ -12,7 +12,7 @@ import type {
   SavedCardTerms,
   SaveStripeWebhookSecretParams,
   Provider,
-  StripeConnection,
+  StripeCheckoutLogin,
   StripeSecretKeyType,
   StripeSetup,
   StripeSetupProblem,
@@ -30,6 +30,7 @@ type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Missing<T, K extends PropertyKey> = K extends keyof T ? false : true;
 type RequiredField<T, K extends keyof T> = {} extends Pick<T, K> ? false : true;
+type OptionalField<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 type StripeCheckout = Extract<CheckoutPaymentAction, { type: "stripe_embedded_checkout" }>;
 type CardConfirmation = Extract<CheckoutPaymentAction, { type: "stripe_card_confirmation" }>;
 
@@ -41,8 +42,8 @@ export type StripeConnectionContracts = [
   Assert<Equal<StripeLogin["secret_key"], StripeSecretKeyType>>,
   Assert<Equal<StripeSecretKeyType, "standard" | "restricted">>,
   Assert<Equal<Parameters<ProviderApi["saveStripeWebhookSecret"]>[0], SaveStripeWebhookSecretParams>>,
-  Assert<Equal<SaveStripeWebhookSecretParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; signing_secret: string; previous_secret_expires_at: EpochMilliseconds | null }>>,
-  Assert<RequiredField<SaveStripeWebhookSecretParams, "previous_secret_expires_at">>,
+  Assert<Equal<SaveStripeWebhookSecretParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; signing_secret: string; previous_secret_expires_at?: EpochMilliseconds | null }>>,
+  Assert<OptionalField<SaveStripeWebhookSecretParams, "previous_secret_expires_at">>,
   Assert<Equal<Awaited<ReturnType<ProviderApi["saveStripeWebhookSecret"]>>, Provider>>,
   Assert<Equal<Parameters<ProviderApi["checkStripeSetup"]>[0], CheckStripeSetupParams>>,
   Assert<Equal<CheckStripeSetupParams, { space_id: string; id: string }>>,
@@ -64,8 +65,8 @@ export type StripeConnectionContracts = [
   Assert<RequiredField<CreateCardPaymentOptionParams, "saved_card_terms">>,
   Assert<Equal<CreateCardPaymentOptionParams["saved_card_terms"], SavedCardTerms>>,
   Assert<Equal<SavedCardTerms, { type: "disabled" } | { type: "enabled"; terms: LocalizedMarkdown }>>,
-  Assert<Equal<StripeConnection["saved_card_terms"], SavedCardTerms>>,
-  Assert<Equal<StripeConnection["provider_id"], string>>,
+  Assert<Equal<StripeCheckoutLogin["saved_card_terms"], SavedCardTerms>>,
+  Assert<Equal<StripeCheckoutLogin["provider_id"], string>>,
   Assert<RequiredField<UpdatePaymentOptionParams, "saved_card_terms">>,
   Assert<Equal<UpdatePaymentOptionParams["saved_card_terms"], SavedCardTerms | null>>,
   Assert<RequiredField<RefreshStripeProviderParams, "expected_updated_at">>,
@@ -73,9 +74,9 @@ export type StripeConnectionContracts = [
   Assert<Missing<ConnectStripeProviderParams, "request_id" | "connected_account_id" | "configuration">>,
   Assert<Equal<StripeWebhook["type"], "not_configured" | "awaiting_first_event" | "verified">>,
   Assert<Missing<StripeWebhookEndpoint, "endpoint_url" | "api_version">>,
-  Assert<Equal<keyof StripeWebhookEndpoint, "endpoint_id" | "enabled_events" | "previous_signing_secret">>,
-  Assert<Equal<Extract<PaymentOptionType, { type: "stripe" }>["account_id"], StripeConnection["account_id"]>>,
-  Assert<Missing<StripeConnection, "restricted_key" | "secret_key" | "signing_secret">>,
+  Assert<Equal<keyof StripeWebhookEndpoint, "endpoint_id" | "previous_signing_secret">>,
+  Assert<Equal<Extract<PaymentOptionType, { type: "stripe" }>["account_id"], StripeCheckoutLogin["account_id"]>>,
+  Assert<Missing<StripeCheckoutLogin, "restricted_key" | "secret_key" | "signing_secret">>,
   Assert<Missing<StripeCheckout, "account_id" | "connected_account_id">>,
   Assert<Missing<CardConfirmation, "account_id" | "stripe_account_id">>,
   Assert<Equal<PaymentOption["status"], "active" | "disabled">>,

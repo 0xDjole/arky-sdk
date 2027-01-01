@@ -61,7 +61,11 @@ export const createMessageSuppressionApi = (apiConfig: ApiConfig) => {
       return activate("block-phone", params, options);
     },
 
-    unblockEmail(params: UnblockEmailMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+    recordPhoneUnsubscribe(params: ActivatePhoneMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
+      return activate("record-phone-unsubscribe", params, options);
+    },
+
+    releaseEmail(params: UnblockEmailMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return apiConfig.httpClient.post<MessageSuppression>(
         `${spaceRecordPath(params.space_id, collection, params.id)}/unblock-email`,
         {

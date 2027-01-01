@@ -5,7 +5,7 @@ import type {
   ArkyStore,
   AvailableIndex,
   CatalogItem,
-  ClientCartQuote,
+  StorefrontCartQuote,
   CreateIndexParams,
   IdentityRead,
   Index,
@@ -13,7 +13,7 @@ import type {
   OwnIdentity,
   PaginatedResponse,
   RequestOptions,
-  Space,
+  SpaceSummary,
   SpaceSetup,
   Order,
 } from "arky-sdk";
@@ -93,7 +93,7 @@ export function useHookContracts() {
   const indexes = useQuery(arky.index.find.options({ space_id, status: "ready" }));
   const indexPages = useInfiniteQuery(arky.index.find.infiniteOptions({ space_id, status: "ready" }));
   const quote = useQuery(arky.commerce.cart.quote.options({ space_id, id, language: "en" }));
-  const setup = useQuery(arky.space.setup.options({ space_id }));
+  const setup = useQuery(arky.space.getSetup.options({ space_id }));
   const shopper = useQuery(store.me.getMe.options());
   const order = store.commerce.order.get.useQuery({ id }, { request: { order_token } });
   const countries = useQuery(store.space.country.find.options(undefined, { request: { locale: "bs" } }));
@@ -105,7 +105,7 @@ export function useHookContracts() {
     }),
   );
   const resume = useMutation(store.commerce.order.resumePayment.options({ request: { order_token } }));
-  const logout = useMutation(arky.logout.options());
+  const logout = useMutation(arky.auth.logout.options());
   const anonymous = useMutation(arky.auth.openAnonymous.options());
   logout.mutate();
   anonymous.mutate({ space_id, action: { type: "checkout" } });
@@ -153,13 +153,13 @@ export type ReactHookContracts = [
   Assert<Equal<ArkyProviderProps<ArkyClient>["queryClient"], QueryClient>>,
   Assert<Equal<(typeof ARKY_METHOD_TYPES)[keyof typeof ARKY_METHOD_TYPES], ArkyMethodType>>,
   Assert<Equal<ArkyMethodType, "read" | "write">>,
-  Assert<Equal<PathsWithoutParams<ArkyClient>, Exclude<Extract<ListedWithoutParams, MethodPaths<ArkyClient>>, "space.listing">>>,
+  Assert<Equal<PathsWithoutParams<ArkyClient>, Exclude<Extract<ListedWithoutParams, MethodPaths<ArkyClient>>, "space.getListing">>>,
   Assert<Equal<PathsWithoutParams<ArkyStore>, Extract<ListedWithoutParams, MethodPaths<ArkyStore>>>>,
   Assert<Equal<ListedWithoutParams, PathsWithoutParams<ArkyClient> | PathsWithoutParams<ArkyStore>>>,
   Assert<Equal<Used["user"]["data"], IdentityRead>>,
   Assert<Equal<Used["me"]["data"], OwnIdentity | null | undefined>>,
   Assert<Equal<Used["indexes"]["data"], PaginatedResponse<Index> | undefined>>,
-  Assert<Equal<Used["quote"]["data"], ClientCartQuote | undefined>>,
+  Assert<Equal<Used["quote"]["data"], StorefrontCartQuote | undefined>>,
   Assert<Equal<Used["setup"]["data"], SpaceSetup | undefined>>,
   Assert<Equal<Used["shopper"]["data"], OwnIdentity | null | undefined>>,
   Assert<Equal<Used["order"]["data"], Order | undefined>>,
@@ -174,7 +174,6 @@ export type ReactHookContracts = [
   Assert<Equal<Extract<ReturnType<typeof arky.identities.get.key>, { length: 5 }>, never>>,
   Assert<Equal<NonNullable<MutationRequest<typeof arky.me.delete.options>>, AdminRequestOptions>>,
   Assert<Equal<NonNullable<MutationRequest<typeof store.commerce.order.resumePayment.options>>, RequestOptions>>,
-  Assert<Equal<MutationRequest<typeof arky.logout.options>, undefined>>,
   Assert<Equal<NonNullable<MutationRequest<typeof arky.auth.openAnonymous.options>>, AdminRequestOptions>>,
   Assert<Equal<Extract<Used["orderKey"], { length: 6 }>[5], ArkyKeyRequest>>,
   Assert<Equal<Used["orderKey"][4], Parameters<ArkyStore["commerce"]["order"]["get"]>[0]>>,
@@ -198,7 +197,7 @@ export type ReactHookContracts = [
   Assert<Equal<Used["availableIndexes"]["data"], AvailableIndex[] | undefined>>,
   Assert<Equal<Used["catalogSearch"]["data"], PaginatedResponse<CatalogItem> | undefined>>,
   Assert<Equal<Used["catalogPages"]["data"], { pages: PaginatedResponse<CatalogItem>[]; pageParams: (string | null)[] } | undefined>>,
-  Assert<Equal<Used["meSpaces"]["data"], PaginatedResponse<Space> | undefined>>,
+  Assert<Equal<Used["meSpaces"]["data"], PaginatedResponse<SpaceSummary> | undefined>>,
   Assert<Equal<Variables<Used["saveIndex"]["mutate"]>, CreateIndexParams>>,
   Assert<Missing<typeof arky.index.available, "useMutation">>,
   Assert<Missing<typeof arky.index.create, "useQuery" | "key">>,

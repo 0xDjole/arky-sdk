@@ -3,7 +3,7 @@ import type { EpochMilliseconds } from "./time";
 
 export type IdentityScope = { type: "network" } | { type: "space" };
 
-export type ChallengeChannel =
+export type CodeChannel =
   | { type: "email"; email: string; language: string }
   | { type: "phone"; number: string; language: string };
 
@@ -110,10 +110,10 @@ export interface ChannelCodeSent {
 export interface RequestSignInCodeParams {
   space_id: string;
   identity_scope?: IdentityScope;
-  invitation?: { space_id: string; grant_id: string };
+  invitation?: { grant_id: string };
   session_id: string;
-  channel: ChallengeChannel;
-  sms_only?: boolean;
+  channel: CodeChannel;
+  sms_only: boolean;
 }
 
 export interface VerifySignInCodeParams {
@@ -177,8 +177,6 @@ export interface ApiToken {
 export type ApiTokenCreated =
   | { type: "secret_created"; token: ApiToken; value: string }
   | { type: "existing"; token: ApiToken };
-
-export type ApiTokenRefusalCode = "API_TOKEN.LIMIT" | "API_TOKEN.REVOKED" | "API_TOKEN.ACTIVE" | "API_TOKEN.SCOPE";
 
 export interface CreateApiTokenParams {
   id: string;

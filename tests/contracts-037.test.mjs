@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   blankPostalAddressDraft,
-  collectionFieldInput,
   createArky,
   firstLocalizedText,
   fromOptionalEmail,
@@ -153,42 +152,6 @@ test("commerce.priceList CRUD and price_list record link hit exact routes", asyn
   assert.deepEqual(recordField("tier", link, ids.price), { id: ids.price, key: "tier", type: link });
 });
 
-test("0.37.1 collectionFieldInput converts read CollectionField bounds and OptionalText to CollectionFieldTypeInput", () => {
-  const mk = (id, parent, key, type) => ({
-    id,
-    space_id: ids.space,
-    collection_id: ids.form,
-    parent,
-    position: 0,
-    key,
-    label: { en: key },
-    type,
-    created_at: 1,
-    updated_at: 1,
-  });
-  const top = { type: "top_level" };
-  const nested = { type: "field", parent_field_id: ids.line };
-  const opts = [{ key: "a", label: { en: "A" } }];
-
-  const converted = [
-    mk(ids.price, top, "code", { type: "text", required: true, length: { type: "between", min: 2, max: 10 }, pattern: { type: "text", text: "^[A-Z]+$" } }),
-    mk(ids.otherPrice, top, "bio", { type: "markdown", required: false, length: { type: "max", max: 500 }, pattern: { type: "none" } }),
-    mk(ids.priceList, top, "age", { type: "number", required: true, bounds: { type: "min", min: 18 } }),
-    mk(ids.otherPriceList, top, "tags", { type: "select_many", required: false, options: opts, selected: { type: "between", min: 1, max: 3 } }),
-    mk(ids.line, top, "items", { type: "array", required: true, items: { type: "min", min: 1 } }),
-    mk(ids.otherLine, nested, "meta", { type: "object", required: false, fields: { type: "none" } }),
-  ].map(collectionFieldInput);
-
-  assert.deepEqual(converted.map((f) => f.type), [
-    { type: "text", required: true, min_length: 2, max_length: 10, pattern: "^[A-Z]+$" },
-    { type: "markdown", required: false, min_length: null, max_length: 500, pattern: null },
-    { type: "number", required: true, min: 18, max: null },
-    { type: "select_many", required: false, options: opts, min_selected: 1, max_selected: 3 },
-    { type: "array", required: true, min_items: 1, max_items: null },
-    { type: "object", required: false, min_fields: null, max_fields: null },
-  ]);
-});
-
 test("0.37.1 write endpoints accept PostalAddressInput across rental, subscription, and invoice", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.order, items: [] }));
   const admin = createArky({ apiUrl, apiToken: adminToken });
@@ -240,11 +203,11 @@ test("0.37.1 write endpoints accept PostalAddressInput across rental, subscripti
   await admin.commerce.orderInvoice.issue({
     space_id: ids.space,
     order_id: ids.order,
-    buyer: { type: "identity", name: "Ana", address: { type: "address", address: addr } },
+    party: { type: "identity", name: "Ana", address: { type: "address", address: addr } },
     memo: { type: "none" },
   });
 
   assert.deepEqual(calls[0].body.command.method.destination, addr);
   assert.deepEqual(calls[1].body.deliveries[0].destination, { type: "delivery", address: addr });
-  assert.deepEqual(calls[2].body.buyer, { type: "identity", name: "Ana", address: { type: "address", address: addr } });
+  assert.deepEqual(calls[2].body.party, { type: "identity", name: "Ana", address: { type: "address", address: addr } });
 });

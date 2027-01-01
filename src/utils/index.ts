@@ -76,7 +76,6 @@ export type { PaymentAmounts } from "./paymentAmounts";
 export {
   childFields,
   collectFieldReferences,
-  collectionFieldInput,
   fieldContent,
   findField,
   firstLocalizedText,
@@ -124,5 +123,5 @@ export {
 export { FulfillmentSelectionError } from "../types/fulfillmentSelection";
 export { isCanonicalId, requireId } from "./ids";
 export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./pin";
-export { canBrowseCatalog, preferredCatalogPriceList } from "./catalog";
+export { canBrowseCatalog } from "./catalog";
 export { createOrderToken, isOrderToken, retainOrderToken, replaceOrderToken, readOrderToken } from "./orderToken";

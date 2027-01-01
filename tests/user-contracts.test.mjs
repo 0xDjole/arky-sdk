@@ -54,9 +54,9 @@ test("Admin identity commands create under the app's id, update and merge by ver
   await identities.merge({ space_id: spaceId, id: identityId, source_identity_id: ids.otherUser, expected_updated_at: 7 });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/spaces/${spaceId}/identities`, { id: identityId, channels }],
-    ["PATCH", base, { expected_updated_at: 2, addresses }],
-    ["POST", `${base}/channels`, { expected_updated_at: 3, contact: { type: "phone", number: "+38761222333", language: "bs" } }],
-    ["POST", `${base}/channels/remove`, { expected_updated_at: 5, address: { type: "phone", number: "+38761222333" } }],
+    ["PUT", base, { expected_updated_at: 2, addresses }],
+    ["POST", `${base}/channels`, { expected_updated_at: 3, channel: { type: "phone", number: "+38761222333", language: "bs" } }],
+    ["POST", `${base}/channels/remove`, { expected_updated_at: 5, channel: { type: "phone", number: "+38761222333" } }],
     ["POST", `${base}/erase`, { expected_updated_at: 6 }],
     ["POST", `${base}/merge`, { source_identity_id: ids.otherUser, expected_updated_at: 7 }],
   ]);
@@ -93,14 +93,14 @@ test("a signed-in identity saves its addresses with its profile", async (context
   const me = signedInUser(identityId, signedInEmail, { updated_at: 6 });
   me.type.addresses = addresses;
   const calls = recordFetch(context, (call) => {
-    if (call.method === "PATCH" && call.path === mePath) return me;
+    if (call.method === "PUT" && call.path === mePath) return me;
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const client = clientFor(signedInStorage());
   assert.deepEqual(await client.me.updateProfile({ expected_updated_at: 5, addresses }), me);
   assert.deepEqual(client.session.identity, me);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PATCH", mePath, { expected_updated_at: 5, addresses }],
+    ["PUT", mePath, { expected_updated_at: 5, addresses }],
   ]);
 });
 
@@ -131,7 +131,7 @@ test("an identity answer that names someone other than the session's identity is
   assert.deepEqual(client.session.identity, before);
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", mePath],
-    ["PATCH", mePath],
+    ["PUT", mePath],
   ]);
 });
 
@@ -209,8 +209,8 @@ test("a visitor cannot change channels, and a signed-in user unsubscribes and re
   await client.me.unsubscribe({ space_id: spaceId, channel: { type: "email", email: signedInEmail } });
   await client.me.resubscribe({ space_id: spaceId, channel: { type: "email", email: signedInEmail } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `${contactsPath}/unsubscribe`, { address: { type: "email", email: signedInEmail } }],
-    ["POST", `${contactsPath}/resubscribe`, { address: { type: "email", email: signedInEmail } }],
+    ["POST", `${contactsPath}/unsubscribe`, { channel: { type: "email", email: signedInEmail } }],
+    ["POST", `${contactsPath}/resubscribe`, { channel: { type: "email", email: signedInEmail } }],
   ]);
   assert.equal("updateChannel" in client.auth.channel, false);
 });
@@ -253,5 +253,5 @@ test("stored sessions accept every IdentityType variant and reject legacy flat i
   assert.equal(clientFor(legacyStorage).session, null);
   const review = { identity_id: identityId, type: { type: "person", status: { type: "suspended", at: 5, reason: "Shared login" } }, updated_at: 5 };
   recordFetch(context, () => review);
-  assert.deepEqual(await admin().identities.block({ space_id: spaceId, identity_id: identityId, reason: "Shared login" }), review);
+  assert.deepEqual(await admin().identities.suspend({ space_id: spaceId, identity_id: identityId, reason: "Shared login" }), review);
 });

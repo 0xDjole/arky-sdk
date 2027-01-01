@@ -60,7 +60,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
       checkFlatQuery(params);
       const { space_id, ...body } = params;
       return apiConfig.httpClient.post<PaginatedResponse<IdentityRecordMatch>>(
-        spacePath(space_id, "identity-records/query"),
+        spacePath(space_id, "identities/records/query"),
         body,
         options,
       );
@@ -85,7 +85,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
 
     update(params: UpdateIdentityParams, options?: RequestOptions): Promise<IdentityRead> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.patch<IdentityRead>(identityPath(space_id, id), body, options);
+      return apiConfig.httpClient.put<IdentityRead>(identityPath(space_id, id), body, options);
     },
 
     erase(params: EraseIdentityParams, options?: RequestOptions): Promise<IdentityRead> {
@@ -104,17 +104,17 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    block(params: BlockSpaceIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+    suspend(params: BlockSpaceIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
       return apiConfig.httpClient.post<IdentityStatusReview>(
-        `${identityPath(params.space_id, params.identity_id)}/block`,
+        `${identityPath(params.space_id, params.identity_id)}/suspend`,
         { reason: params.reason },
         options,
       );
     },
 
-    unblock(params: UnblockSpaceIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
+    unsuspend(params: UnblockSpaceIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
       return apiConfig.httpClient.post<IdentityStatusReview>(
-        `${identityPath(params.space_id, params.identity_id)}/unblock`,
+        `${identityPath(params.space_id, params.identity_id)}/unsuspend`,
         undefined,
         options,
       );
@@ -124,7 +124,7 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<IdentityRecoveryStarted>(
         `${identityPath(params.space_id, params.identity_id)}/recovery`,
         {
-          recovery_id: requireId(params.id, "identity recovery"),
+          session_id: requireId(params.session_id, "recovery session"),
           action: params.action,
           channel: params.channel,
         },
@@ -156,14 +156,14 @@ export const createIdentitiesApi = (apiConfig: ApiConfig) => {
     addChannel(params: AddIdentityChannelParams, options?: RequestOptions): Promise<IdentityRead> {
       return apiConfig.httpClient.post<IdentityRead>(`${identityPath(params.space_id, params.identity_id)}/channels`, {
         expected_updated_at: params.expected_updated_at,
-        contact: params.channel,
+        channel: params.channel,
       }, options);
     },
 
     removeChannel(params: RemoveIdentityChannelParams, options?: RequestOptions): Promise<IdentityRead> {
       return apiConfig.httpClient.post<IdentityRead>(
         `${identityPath(params.space_id, params.identity_id)}/channels/remove`,
-        { expected_updated_at: params.expected_updated_at, address: params.channel },
+        { expected_updated_at: params.expected_updated_at, channel: params.channel },
         options,
       );
     },

@@ -9,6 +9,7 @@ import type {
   SetLocationFiscalParams,
   Location,
   LocationFindParams,
+  LocationUpdateResponse,
   SpaceRecordByKeyParams,
   SpaceRecordParams,
   UpdateLocationParams,
@@ -55,9 +56,9 @@ export const createLocationApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.post<Location>(spacePath(space_id, "locations"), body, options);
   },
 
-  update(params: UpdateLocationParams, options?: RequestOptions): Promise<Location> {
+  update(params: UpdateLocationParams, options?: RequestOptions): Promise<LocationUpdateResponse> {
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.put<Location>(spaceRecordPath(space_id, "locations", id), body, options);
+    return apiConfig.httpClient.put<LocationUpdateResponse>(spaceRecordPath(space_id, "locations", id), body, options);
   },
 
   setFiscal(params: SetLocationFiscalParams, options?: RequestOptions): Promise<Location> {

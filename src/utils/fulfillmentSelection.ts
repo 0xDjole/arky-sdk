@@ -10,14 +10,25 @@ import { FulfillmentSelectionError } from "../types/fulfillmentSelection";
 
 export function fulfillmentExecution(fulfillment: Fulfillment): FulfillmentExecution | null {
   const status = fulfillment.status;
-  if (status.type === "dispatched" || status.type === "delivered" || status.type === "collected") return status.execution;
+  if (status.type === "dispatched" || status.type === "delivered") {
+    return { executed_at: status.dispatched_at, timing: status.timing };
+  }
+  if (status.type === "collected") {
+    return { executed_at: status.collected_at, timing: status.timing };
+  }
   return null;
 }
 
 export function fulfillmentTrackings(fulfillment: Fulfillment): Tracking[] {
-  return fulfillment.method.type === "pickup"
-    ? []
-    : fulfillment.method.trackings;
+  switch (fulfillment.type.type) {
+    case "automatic_delivery":
+    case "manual_delivery":
+    case "replacement_delivery":
+      return fulfillment.type.trackings;
+    case "pickup":
+    case "replacement_pickup":
+      return [];
+  }
 }
 
 export function isFulfillmentUnfinished(fulfillment: Fulfillment): boolean {
@@ -26,10 +37,16 @@ export function isFulfillmentUnfinished(fulfillment: Fulfillment): boolean {
 }
 
 export function isFulfillmentScheduled(fulfillment: Fulfillment, now: number): boolean {
-  return isFulfillmentUnfinished(fulfillment)
-    && fulfillment.type.type === "order_delivery"
-    && fulfillment.type.timing.type === "window"
-    && fulfillment.type.timing.window.from > now;
+  if (!isFulfillmentUnfinished(fulfillment)) return false;
+  switch (fulfillment.type.type) {
+    case "automatic_delivery":
+    case "manual_delivery":
+    case "pickup":
+      return fulfillment.type.timing.type === "window" && fulfillment.type.timing.window.from > now;
+    case "replacement_delivery":
+    case "replacement_pickup":
+      return false;
+  }
 }
 
 export function isFulfillmentOnHold(fulfillment: Fulfillment): boolean {

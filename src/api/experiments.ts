@@ -6,13 +6,13 @@ import type {
   DeleteExperimentParams,
   Experiment,
   ExperimentActionParams,
-  ExperimentAssignment,
   ExperimentFindParams,
   ExperimentResults,
+  ExperimentSighting,
   ExperimentUseResponse,
   GetExperimentByKeyParams,
   GetExperimentParams,
-  RecordExperimentExposureParams,
+  RecordExperimentSightingParams,
   UpdateExperimentParams,
   UseExperimentParams,
   UseExperimentsParams,
@@ -99,10 +99,10 @@ export const createExperimentsApi = (apiConfig: ApiConfig) => {
       );
     },
 
-    recordExposure(params: RecordExperimentExposureParams, options?: RequestOptions): Promise<ExperimentAssignment> {
+    recordSighting(params: RecordExperimentSightingParams, options?: RequestOptions): Promise<ExperimentSighting> {
       const { space_id, id, identity_id, experiment_id, variant_key } = params;
-      return apiConfig.httpClient.post<ExperimentAssignment>(
-        spacePath(space_id, "experiments/exposures"),
+      return apiConfig.httpClient.post<ExperimentSighting>(
+        spacePath(space_id, "experiments/sightings"),
         { id, identity_id, experiment_id, variant_key },
         options,
       );

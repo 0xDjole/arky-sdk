@@ -58,7 +58,7 @@ test("an automatic scope stays isolated by space and cannot use a different scop
   await first.auth.ensureSession(ids.space, action);
   await second.auth.ensureSession(ids.otherSpace, action);
   await assert.rejects(first.auth.ensureSession(ids.otherSpace, action), contextChanged);
-  await assert.rejects(first.space.setup({ space_id: ids.otherSpace }), contextChanged);
+  await assert.rejects(first.space.getSetup({ space_id: ids.otherSpace }), contextChanged);
   const restored = createArky({ ...options(storage), sessionContext: { space_id: ids.space } });
   assert.equal(restored.auth.visitorToken, "guest-1");
   assert.equal(second.auth.visitorToken, "guest-2");
@@ -75,12 +75,12 @@ test("another owner cannot join a pending guest or send a challenge with the fir
   const guest = client.auth.openAnonymous({ space_id: ids.space, identity_scope: network, action });
   await assert.rejects(async () => client.auth.openAnonymous({ space_id: ids.space, identity_scope: space, action }), contextChanged);
   await guest;
-  await assert.rejects(client.auth.requestCode({ space_id: ids.space, identity_scope: space, channel }), contextChanged);
+  await assert.rejects(client.auth.requestCode({ space_id: ids.space, identity_scope: space, channel, sms_only: false }), contextChanged);
   const other = createArky(options(storage));
-  await other.auth.requestCode({ space_id: ids.space, identity_scope: space, channel });
+  await other.auth.requestCode({ space_id: ids.space, identity_scope: space, channel, sms_only: false });
   assert.equal(calls.length, 2);
   assert.equal(calls[1].headers.has("authorization"), false);
-  assert.deepEqual(calls[1].body, { session_id: ids.otherSession, identity_scope: space, channel });
+  assert.deepEqual(calls[1].body, { session_id: ids.otherSession, sms_only: false, identity_scope: space, channel });
   assert.equal(client.hasSession, true);
 });
 
@@ -96,8 +96,8 @@ test("code and PIN completions use the correct pending session when separate ent
   const clinic = createArky(options(storage));
   const parent = createArky({ ...options(storage), createSessionId: () => ids.session });
   await Promise.all([
-    parent.auth.requestCode({ space_id: ids.network, identity_scope: network, channel }),
-    clinic.auth.requestCode({ space_id: ids.space, identity_scope: space, channel }),
+    parent.auth.requestCode({ space_id: ids.network, identity_scope: network, channel, sms_only: false }),
+    clinic.auth.requestCode({ space_id: ids.space, identity_scope: space, channel, sms_only: false }),
   ]);
   await assert.rejects(parent.auth.verify({ space_id: ids.space, code: "111111" }), { code: "no_session" });
   await assert.rejects(clinic.auth.verify({ space_id: ids.space, code: "111111", identity_scope: network }), TypeError);
@@ -108,8 +108,8 @@ test("code and PIN completions use the correct pending session when separate ent
   assert.equal(clinic.session.identity_id, ids.otherUser);
   assert.equal(parent.session, null);
   assert.deepEqual(calls.slice(0, 5).map(({ body }) => body), [
-    { session_id: ids.session, identity_scope: network, channel },
-    { session_id: ids.otherSession, identity_scope: space, channel },
+    { session_id: ids.session, sms_only: false, identity_scope: network, channel },
+    { session_id: ids.otherSession, sms_only: false, identity_scope: space, channel },
     { session_id: ids.otherSession, code: "222222" },
     { session_id: ids.session, code: "111111" },
     { session_id: ids.otherSession, pin: "1234" },
@@ -130,7 +130,7 @@ test("a guest upload fallback and newsletter sign-in retain the configured scope
     { action: { type: "create_record" }, identity_scope: space },
     { action: { type: "start_conversation" }, identity_scope: space },
     "upload",
-    { session_id: ids.otherSession, channel, identity_scope: space },
+    { session_id: ids.otherSession, channel, sms_only: false, identity_scope: space },
   ]);
 });
 
@@ -138,14 +138,14 @@ test("scope is a fieldless choice at the entry point, with no owner id or arbitr
   const calls = recordFetch(context, ({ body }) => ({ session_id: body.session_id, code_expires_at: 1_900_000_000_000 }));
   const admin = createArky({ apiUrl });
   const client = createArky(options(new SessionStorage()));
-  const input = { space_id: ids.space, session_id: ids.session, channel };
+  const input = { space_id: ids.space, session_id: ids.session, channel, sms_only: false };
   for (const identity_scope of [null, "space", {}, { type: "clinic" }, { type: "network", owner_id: ids.space }]) {
     await assert.rejects(client.auth.requestCode({ ...input, identity_scope }), TypeError);
     await assert.rejects(async () => client.auth.openAnonymous({ ...input, identity_scope, action }), TypeError);
     await assert.rejects(admin.auth.requestCode({ ...input, identity_scope }), TypeError);
   }
   await admin.auth.requestCode({ ...input, identity_scope: network });
-  assert.deepEqual(calls.map(({ body }) => body), [{ session_id: ids.session, identity_scope: network, channel }]);
+  assert.deepEqual(calls.map(({ body }) => body), [{ session_id: ids.session, sms_only: false, identity_scope: network, channel }]);
 });
 
 test("explicit scope never adopts a stored deployment-wide token", async (context) => {
@@ -169,8 +169,8 @@ test("an active-code refusal at one entry point cannot overwrite or verify a cha
   });
   const shared = initialize(storefrontIdentity, { ...options(storage), identity_scope: network });
   const local = initialize(storefrontIdentity, { ...options(storage), identity_scope: space });
-  await shared.auth.requestCode({ channel, session_id: ids.session });
-  await assert.rejects(local.auth.requestCode({ channel, session_id: ids.otherSession }), { code: "SIGN_IN.CODE_RECENT" });
+  await shared.auth.requestCode({ channel, session_id: ids.session, sms_only: false });
+  await assert.rejects(local.auth.requestCode({ channel, session_id: ids.otherSession, sms_only: false }), { code: "SIGN_IN.CODE_RECENT" });
   await assert.rejects(local.auth.verify({ code: "111111" }), { code: "no_session" });
   await shared.auth.verify({ code: "111111" });
   assert.equal(calls.length, 3);
@@ -186,9 +186,9 @@ test("a late proof cannot replace a newer sign-in request or a completed logout"
     throw new Error("Unexpected request");
   });
   const store = initialize(storefrontIdentity, { ...options(new SessionStorage()), identity_scope: space });
-  await store.auth.requestCode({ channel, session_id: ids.session });
+  await store.auth.requestCode({ channel, session_id: ids.session, sms_only: false });
   const late = assert.rejects(store.auth.verify({ code: "111111" }), { code: "session_changed" });
-  await store.auth.requestCode({ channel, session_id: ids.otherSession });
+  await store.auth.requestCode({ channel, session_id: ids.otherSession, sms_only: false });
   finish({ type: "signed_in", token: authToken(ids.user, ids.session) });
   await late;
   assert.equal(store.arky.session, null);
@@ -212,7 +212,7 @@ for (const outcome of ["success", "refusal"]) {
     const store = initialize(storefrontIdentity, { ...options(storage), identity_scope: space });
     const upload = store.media.create({ id: ids.picked, type: "private", file: new File(["hi"], "hello.pdf", { type: "application/pdf" }) });
     const rejected = assert.rejects(upload, { code: "session_changed" });
-    await store.auth.requestCode({ channel });
+    await store.auth.requestCode({ channel, sms_only: false });
     await store.auth.verify({ code: "111111" });
     finish(outcome === "success" ? visitorSession() : errorResponse(403, "ANONYMOUS_SESSION.NOT_ALLOWED"));
     await rejected;

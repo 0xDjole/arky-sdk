@@ -42,7 +42,7 @@ function delegatesAt(httpClient: HttpClient, base: string) {
       });
     },
 
-    get(
+    findByIdentity(
       params: GetIdentityDelegatesParams,
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
@@ -135,11 +135,11 @@ export function createSpaceDelegatesApi(httpClient: HttpClient) {
       return spaceDelegates(httpClient, params.space_id).find(params, options);
     },
 
-    get(
+    findByIdentity(
       params: SpaceDelegateParams<GetIdentityDelegatesParams>,
       options?: RequestOptions,
     ): Promise<PaginatedResponse<ListedIdentityDelegate>> {
-      return spaceDelegates(httpClient, params.space_id).get(params, options);
+      return spaceDelegates(httpClient, params.space_id).findByIdentity(params, options);
     },
 
     invite(params: SpaceDelegateParams<InviteDelegateParams>, options?: RequestOptions): Promise<IdentityDelegate> {

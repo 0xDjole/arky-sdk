@@ -16,7 +16,7 @@ import type {
   SpaceRecordByKeyParams,
   LocationCountry,
   GetCountryParams,
-  ClientPaymentOption,
+  StorefrontPaymentOption,
   SpaceSetup,
   SetupSeller,
   SetupSignIn,
@@ -69,7 +69,7 @@ export type ConfigurationPages = [
 ];
 
 export type PublicSetup = [
-  Assert<Equal<Awaited<ReturnType<Arky["space"]["setup"]>>, SpaceSetup>>,
+  Assert<Equal<Awaited<ReturnType<Arky["space"]["getSetup"]>>, SpaceSetup>>,
   Assert<Equal<keyof SpaceSetup, "key" | "payment_options" | "sign_in">>,
   Assert<Equal<SpaceSetup["sign_in"], SetupSignIn[]>>,
   Assert<Equal<PublicMarket["seller"], SetupSeller>>,
@@ -79,8 +79,8 @@ export type PublicSetup = [
   Assert<Equal<Signup, { type: "open" } | { type: "invited" }>>,
   Assert<Equal<Pin, { type: "none" } | { type: "required" }>>,
   Assert<Missing<SpaceSetup, "languages" | "timezone" | "seller">>,
-  Assert<Equal<SpaceSetup["payment_options"], ClientPaymentOption[]>>,
-  Assert<Missing<ClientPaymentOption, "configuration" | "status" | "space_id">>,
+  Assert<Equal<SpaceSetup["payment_options"], StorefrontPaymentOption[]>>,
+  Assert<Missing<StorefrontPaymentOption, "configuration" | "status" | "space_id">>,
 ];
 
 export const market: FindMarketsParams = { space_id: "5c9e1a37-8d24-4f60-b3a5-0e7f2c4d6b18", currency: "eur", limit: 1, cursor: "opaque" };

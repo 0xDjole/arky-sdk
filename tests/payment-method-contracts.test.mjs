@@ -14,15 +14,15 @@ const parties = [
 ];
 
 function surfaceApi(surface) {
-  if (surface === "admin") return createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.paymentMethod;
-  if (surface === "initialized") return initialize(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.paymentMethod;
-  return createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.paymentMethod;
+  if (surface === "admin") return createArky({ apiUrl: apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" }).commerce.savedCard;
+  if (surface === "initialized") return initialize(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.savedCard;
+  return createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() }).commerce.savedCard;
 }
 
 function base(surface) {
   return surface === "admin"
-    ? `/v1/spaces/${SPACE_ID}/payment-methods`
-    : `/v1/spaces/${storefrontIdentity.spaceId}/payment-methods`;
+    ? `/v1/spaces/${SPACE_ID}/saved-cards`
+    : `/v1/spaces/${storefrontIdentity.spaceId}/saved-cards`;
 }
 
 function target(surface) {
@@ -55,7 +55,7 @@ for (const surface of ["admin", "client", "initialized"]) {
     for (const id of [undefined, "card", methodId.toUpperCase()]) {
       await assert.rejects(async () => api.requestSetup({ ...target(surface), id, party: parties[0], payment_option_id: ids.paymentOption, language, terms, accept_storage_and_off_session_use: true }), {
         name: "TypeError",
-        message: "The payment method id must be a canonical UUID v4 picked by the app",
+        message: "The saved card id must be a canonical UUID v4 picked by the app",
       });
     }
     assert.equal(calls.length, parties.length);
@@ -129,7 +129,7 @@ test("client setup exposes each option's own saved-card wording and preserves a 
   };
   const calls = recordFetch(context, () => setup);
   const api = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
-  const read = await api.space.setup({ space_id: storefrontIdentity.spaceId });
+  const read = await api.space.getSetup({ space_id: storefrontIdentity.spaceId });
   assert.deepEqual(read, setup);
   assert.equal(read.payment_options[0].saved_card_terms.bs, terms);
   assert.equal(read.payment_options[0].saved_card_terms.en, undefined);
@@ -145,7 +145,7 @@ test("a client card list names exactly the user, company or location it lists an
   await api.find({ space_id, identity_id: ids.user });
   await api.find({ space_id, company_id: ids.company, limit: 10 });
   await api.find({ space_id });
-  const clientBase = `/v1/spaces/${space_id}/payment-methods`;
+  const clientBase = `/v1/spaces/${space_id}/saved-cards`;
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", clientBase, { identity_id: ids.user }],
     ["GET", clientBase, { company_id: ids.company, limit: "10" }],
@@ -157,7 +157,7 @@ test("a client card list names exactly the user, company or location it lists an
 test("Admin payment methods may list the cards saved for one payment option", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   await surfaceApi("admin").find({ space_id: SPACE_ID, payment_option_id: ids.paymentOption, limit: 20 });
-  assert.deepEqual(calls.map(({ path, query }) => [path, query]), [[`/v1/spaces/${SPACE_ID}/payment-methods`, { payment_option_id: ids.paymentOption, limit: "20" }]]);
+  assert.deepEqual(calls.map(({ path, query }) => [path, query]), [[`/v1/spaces/${SPACE_ID}/saved-cards`, { payment_option_id: ids.paymentOption, limit: "20" }]]);
 });
 
 test("Admin payment methods refuse a missing space before any request", async (context) => {

@@ -1,4 +1,4 @@
-import type { EpochMilliseconds } from "./time";
+import type { CalendarDate, EpochMilliseconds } from "./time";
 import type {
   Currency,
   OptionalLocalizedText,
@@ -7,6 +7,7 @@ import type {
   SortDirection,
   TaxMode,
 } from "./common";
+import type { AffectedBookingVisit } from "./product";
 
 export type SellerTax =
   | { type: "vat_registered"; tax_id: string; vat_id: string }
@@ -112,8 +113,13 @@ export interface Location {
   timezone: string;
   fiscal: LocationFiscal;
   status: LocationStatus;
+  closed_days: CalendarDate[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
+}
+
+export interface LocationUpdateResponse extends Location {
+  affected_visits?: AffectedBookingVisit[];
 }
 
 export interface SpaceRecordParams {
@@ -268,7 +274,8 @@ export interface CreateLocationParams {
   key: string;
   address: PostalAddressInput;
   timezone: string;
-  status?: LocationEditableStatus;
+  status: LocationEditableStatus;
+  closed_days: CalendarDate[];
 }
 
 export interface UpdateLocationParams {
@@ -279,6 +286,7 @@ export interface UpdateLocationParams {
   address?: PostalAddressInput;
   timezone?: string;
   status?: LocationEditableStatus;
+  closed_days?: CalendarDate[];
 }
 
 export interface SetLocationFiscalParams {

@@ -10,8 +10,8 @@ type Arky = ReturnType<typeof createArky>;
 
 export type ActionDiscoveryContracts = [
   Assert<"find" extends keyof Arky["actions"] ? true : false>,
-  Assert<Equal<ActionOrigin["type"], "client" | "space" | "platform">>,
-  Assert<Equal<Extract<ActionOrigin, { type: "client" }>, { type: "client"; session_id: string }>>,
+  Assert<Equal<ActionOrigin["type"], "session" | "space" | "platform">>,
+  Assert<Equal<Extract<ActionOrigin, { type: "session" }>, { type: "session"; session_id: string }>>,
   Assert<Equal<keyof GetActionAnalyticsParams, "space_id" | "from" | "to" | "keys">>,
   Assert<Equal<Awaited<ReturnType<Arky["actions"]["getAnalytics"]>>, import("arky-sdk").ActionAnalytics>>,
   Assert<Equal<keyof import("arky-sdk").ActionAnalytics, "space_id" | "from" | "to" | "page_views" | "actions">>,

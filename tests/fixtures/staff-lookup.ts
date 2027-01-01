@@ -26,7 +26,7 @@ import type {
   PaginatedResponse,
   ProductQueryParams,
   CollectionRecordQueryParams,
-  Space,
+  SpaceSummary,
   UpdateCollectionParams,
   createArky,
   initialize,
@@ -66,7 +66,7 @@ const collectionsPage: Promise<PaginatedResponse<Collection>> = arky.content.col
   query: "blog",
   limit: 20,
 });
-const mySpacesPage: Promise<PaginatedResponse<Space>> = arky.me.findSpaces({
+const mySpacesPage: Promise<PaginatedResponse<SpaceSummary>> = arky.me.findSpaces({
   index: "my-spaces",
   limit: 20,
 });
@@ -102,19 +102,18 @@ export type StaffLookups = [
     market_id: string;
     price_list_id: string;
     language: IndexLanguage;
-    fields: string[];
+    texts: import("arky-sdk").IndexTexts;
     links: IndexLink[];
     embedding: IndexEmbedding;
   }>>,
   Assert<Equal<IdentityRecordSearch, {
     type: "identity_record_search";
-    identity_scope: { type: "network" } | { type: "space" };
     identity_index_id: string;
     record_lookup_id: string;
   }>>,
   Assert<Equal<BookingResourceSearch, { type: "booking_resource_search"; links: IndexLink[]; required: IndexRequiredRecords[]; embedding: IndexEmbedding }>>,
   Assert<Equal<NetworkBookingResourceSearch, { type: "network_booking_resource_search"; spaces: IndexSpaces; links: IndexLink[]; required: IndexRequiredRecords[]; embedding: IndexEmbedding }>>,
-  Assert<Equal<IndexStatus["type"], "queued" | "building" | "ready" | "failed" | "removing">>,
+  Assert<Equal<IndexStatus["type"], "queued" | "finding_end" | "copying" | "copied" | "ready" | "failed" | "removing">>,
   Assert<Missing<CatalogQueryParams, "sales_channel_id" | "market_id" | "tier" | "language" | "context">>,
   Assert<Missing<CollectionRecordQueryParams & ProductQueryParams, "context">>,
   Assert<Missing<IdentityRecordQueryParams, "context">>,
@@ -122,5 +121,5 @@ export type StaffLookups = [
   Assert<OptionalField<CatalogFindParams, "limit">>,
   Assert<Equal<MeFindSpacesParams["sort_field"], "key" | undefined>>,
   Assert<Equal<ProductSearchQueryParams["status"], "active" | "draft" | "archived" | undefined>>,
-  Assert<Equal<ProductSearchQueryParams["sort_field"], "key" | "status" | "created_at" | "updated_at" | undefined>>,
+  Assert<Equal<ProductSearchQueryParams["sort_field"], "key" | "position" | "status" | "created_at" | "updated_at" | undefined>>,
 ];

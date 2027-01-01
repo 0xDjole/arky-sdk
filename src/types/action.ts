@@ -1,42 +1,44 @@
 import type { CalendarDate, CalendarMonth, EpochMilliseconds } from "./time";
 
 export type ActionOrigin =
-  | { type: "client"; session_id: string }
+  | { type: "session"; session_id: string }
   | { type: "space" }
   | { type: "platform" };
 
 export type ActionType =
   | { type: "custom"; key: string; data: Record<string, unknown> }
-  | { type: "cart_item_added"; cart_id: string }
-  | { type: "cart_item_removed"; cart_id: string }
+  | { type: "cart_line_added"; cart_id: string }
+  | { type: "cart_line_removed"; cart_id: string }
   | { type: "order_placed"; order_id: string }
   | { type: "booking_placed"; order_id: string; order_line_id: string; booking_service_id: string }
   | { type: "record_created"; collection_id: string; record_id: string }
-  | { type: "inbox_conversation_started"; conversation_id: string }
-  | { type: "inbox_conversation_escalated"; conversation_id: string }
-  | { type: "inbox_conversation_resolved"; conversation_id: string }
+  | { type: "conversation_started"; conversation_id: string }
+  | { type: "conversation_waiting_for_space"; conversation_id: string }
+  | { type: "conversation_resolved"; conversation_id: string }
   | { type: "subscription_activated"; grant_id: string; access_offering_id: string; access_id: string }
-  | { type: "subscription_cancelled"; grant_id: string; access_offering_id: string; access_id: string }
+  | { type: "subscription_ended"; grant_id: string; access_offering_id: string; access_id: string }
   | {
       type: "subscription_switched";
       grant_id: string;
       access_offering_id: string;
       from_access_id: string;
       to_access_id: string;
-    };
+    }
+  | { type: "identity_added" };
 
 export const TYPED_ACTION_KEYS = [
-  "cart_item_added",
-  "cart_item_removed",
+  "cart_line_added",
+  "cart_line_removed",
   "order_placed",
   "booking_placed",
   "record_created",
-  "inbox_conversation_started",
-  "inbox_conversation_escalated",
-  "inbox_conversation_resolved",
+  "conversation_started",
+  "conversation_waiting_for_space",
+  "conversation_resolved",
   "subscription_activated",
-  "subscription_cancelled",
+  "subscription_ended",
   "subscription_switched",
+  "identity_added",
 ] as const;
 
 export interface Action {
@@ -61,7 +63,7 @@ export interface ActionFindParams extends FindActionsParams {
 
 export interface TrackActionParams {
   space_id: string;
-  id?: string;
+  id: string;
   key: string;
   data?: Record<string, unknown>;
 }

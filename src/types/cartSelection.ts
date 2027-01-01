@@ -1,12 +1,13 @@
 import { ArkyError } from "./apiError";
 import type { RequestOptions } from "./httpClient";
 import type {
-  ClientCart,
-  ClientCreatedCart,
-  ClientReorderedCart,
-  ClientCreateCartParams,
-  ClientGetCartParams,
-  ClientReorderParams,
+  StorefrontCart,
+  StorefrontCreatedCart,
+  StorefrontOpenCarts,
+  StorefrontReorderedCart,
+  StorefrontCreateCartParams,
+  StorefrontGetCartParams,
+  StorefrontReorderParams,
 } from "./cart";
 
 export interface CartSelectionContext {
@@ -19,6 +20,7 @@ export interface CartSelectionContext {
   } | null;
   storageRefused(): void;
   identityId(): string | null;
+  canFindOpen?(): boolean;
   market(): string | null;
   marketId(): Promise<string | null>;
 }
@@ -29,9 +31,10 @@ export interface SelectedCart {
 }
 
 export interface CartSelectionTransport {
-  get(params: Omit<ClientGetCartParams, "space_id">, options?: RequestOptions): Promise<ClientCart>;
-  create(params: Omit<ClientCreateCartParams, "space_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientCreatedCart>;
-  reorder(params: Omit<ClientReorderParams, "space_id" | "sales_channel_id">, options?: RequestOptions): Promise<ClientReorderedCart>;
+  get(params: Omit<StorefrontGetCartParams, "space_id">, options?: RequestOptions): Promise<StorefrontCart>;
+  findOpen?(options?: RequestOptions): Promise<StorefrontOpenCarts>;
+  create(params: Omit<StorefrontCreateCartParams, "space_id" | "sales_channel_id">, options?: RequestOptions): Promise<StorefrontCreatedCart>;
+  reorder(params: Omit<StorefrontReorderParams, "space_id" | "sales_channel_id">, options?: RequestOptions): Promise<StorefrontReorderedCart>;
 }
 
 export type CartErrorCode =

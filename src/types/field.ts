@@ -69,7 +69,7 @@ export type CollectionRecordFieldTypeName = CollectionRecordFieldType["type"];
 
 export interface CollectionRecordField {
   id: string;
-  schema_field_id: string;
+  field_id: string;
   key: string;
   type: CollectionRecordFieldType;
   unique_reference: boolean;
@@ -91,45 +91,30 @@ export type CollectionFilter =
   | { type: "all" }
   | { type: "ids"; collection_ids: string[] };
 
-export type FieldDelete = "refuse" | "clear" | "delete_record";
+export type FieldDelete =
+  | { type: "refuse"; required: boolean }
+  | { type: "clear" }
+  | { type: "delete_record" };
 
-export type IdentityFieldDelete = FieldDelete | "keep";
+export type IdentityFieldDelete =
+  | { type: "refuse"; required: boolean }
+  | { type: "keep"; required: boolean }
+  | { type: "clear" }
+  | { type: "delete_record" };
 
 export interface ReferenceRules {
-  required: boolean;
   unique: boolean;
   on_delete: FieldDelete;
 }
 
 export interface IdentityReferenceRules {
-  required: boolean;
   unique: boolean;
   on_delete: IdentityFieldDelete;
 }
 
 export interface RecordReferenceRules {
-  required: boolean;
   unique: boolean;
   on_delete: FieldDelete;
-  collections: CollectionFilter;
-}
-
-export interface ReferenceRulesInput {
-  required: boolean;
-  unique?: boolean;
-  on_delete?: FieldDelete;
-}
-
-export interface IdentityReferenceRulesInput {
-  required: boolean;
-  unique?: boolean;
-  on_delete?: IdentityFieldDelete;
-}
-
-export interface RecordReferenceRulesInput {
-  required: boolean;
-  unique?: boolean;
-  on_delete?: FieldDelete;
   collections: CollectionFilter;
 }
 
@@ -194,68 +179,6 @@ export type CollectionFieldType =
 
 export type CollectionFieldTypeName = CollectionFieldType["type"];
 
-export type CollectionFieldTypeInput =
-  | ({ type: "access_offering" } & ReferenceRulesInput)
-  | ({ type: "access_plan" } & ReferenceRulesInput)
-  | ({ type: "product" } & ReferenceRulesInput)
-  | ({ type: "product_variant" } & ReferenceRulesInput)
-  | ({ type: "booking_service" } & ReferenceRulesInput)
-  | ({ type: "booking_offering" } & ReferenceRulesInput)
-  | ({ type: "booking_resource" } & ReferenceRulesInput)
-  | ({ type: "shipping_method" } & ReferenceRulesInput)
-  | ({ type: "price_list" } & ReferenceRulesInput)
-  | ({ type: "market" } & ReferenceRulesInput)
-  | ({ type: "sales_channel" } & ReferenceRulesInput)
-  | ({ type: "location" } & ReferenceRulesInput)
-  | ({ type: "company" } & ReferenceRulesInput)
-  | ({ type: "company_location" } & ReferenceRulesInput)
-  | ({ type: "identity" } & IdentityReferenceRulesInput)
-  | ({ type: "inbox_conversation" } & ReferenceRulesInput)
-  | ({ type: "promotion" } & ReferenceRulesInput)
-  | ({ type: "payment_option" } & ReferenceRulesInput)
-  | ({ type: "layout" } & ReferenceRulesInput)
-  | ({ type: "layout_element" } & ReferenceRulesInput)
-  | ({ type: "inventory_item" } & ReferenceRulesInput)
-  | ({ type: "cart" } & ReferenceRulesInput)
-  | ({ type: "order" } & ReferenceRulesInput)
-  | ({ type: "order_line" } & ReferenceRulesInput)
-  | ({ type: "space" } & ReferenceRulesInput)
-  | ({ type: "record" } & RecordReferenceRulesInput)
-  | ({ type: "media" } & ReferenceRulesInput)
-  | {
-      type: "text";
-      required: boolean;
-      min_length?: number | null;
-      max_length?: number | null;
-      pattern?: string | null;
-    }
-  | { type: "localized_text"; required: boolean; languages: string[] }
-  | {
-      type: "markdown";
-      required: boolean;
-      min_length?: number | null;
-      max_length?: number | null;
-      pattern?: string | null;
-    }
-  | { type: "localized_markdown"; required: boolean; languages: string[] }
-  | { type: "email"; required: boolean }
-  | { type: "phone"; required: boolean }
-  | { type: "number"; required: boolean; min?: number | null; max?: number | null }
-  | { type: "boolean"; required: boolean }
-  | { type: "date"; required: boolean }
-  | { type: "date_time"; required: boolean }
-  | { type: "geo_location"; required: boolean }
-  | { type: "select_one"; required: boolean; options: SelectOption[] }
-  | {
-      type: "select_many";
-      required: boolean;
-      options: SelectOption[];
-      min_selected?: number | null;
-      max_selected?: number | null;
-    }
-  | { type: "array"; required: boolean; min_items?: number | null; max_items?: number | null }
-  | { type: "object"; required: boolean; min_fields?: number | null; max_fields?: number | null };
-
 export type CollectionFieldParent = { type: "top_level" } | { type: "field"; parent_field_id: string };
 
 export interface CollectionField {
@@ -271,13 +194,7 @@ export interface CollectionField {
   updated_at: EpochMilliseconds;
 }
 
-export interface CollectionFieldInput {
-  id: string;
-  parent: CollectionFieldParent;
-  key: string;
-  label: LocalizedText;
-  type: CollectionFieldTypeInput;
-}
+export type CollectionFieldDto = Pick<CollectionField, "id" | "parent" | "key" | "label" | "type">;
 
 export type FieldQueryOperation =
   | "equals"

@@ -2,11 +2,11 @@ import { DEFAULT_API_URL } from "./constants";
 import { ArkyError, isArkyApiError } from "./types/apiError";
 import type { ChallengeWidget } from "./types/content";
 
-export type ChallengeAppearance = "always" | "execute" | "interaction-only";
+export type BotCheckAppearance = "always" | "execute" | "interaction-only";
 
 interface TurnstileRenderOptions {
   sitekey: string;
-  appearance: ChallengeAppearance;
+  appearance: BotCheckAppearance;
   callback: (token: string) => void;
   "expired-callback": () => void;
   "error-callback": () => boolean;
@@ -22,31 +22,31 @@ interface TurnstileGlobal {
   turnstile?: TurnstileApi;
 }
 
-export interface FormChallenge {
+export interface FormBotCheck {
   take(): Promise<string>;
   reset(): void;
   remove(): void;
 }
 
-export interface MountChallengeOptions {
+export interface MountBotCheckOptions {
   apiUrl?: string;
-  appearance?: ChallengeAppearance;
+  appearance?: BotCheckAppearance;
   onToken?: (token: string | null) => void;
   onError?: (error: Error) => void;
 }
 
-const challengeErrorBrand = Symbol.for("arky.challenge.ChallengeUnavailableError");
+const botCheckErrorBrand = Symbol.for("arky.botCheck.BotCheckUnavailableError");
 
-export class ChallengeUnavailableError extends ArkyError {
-  readonly name = "ChallengeUnavailableError";
+export class BotCheckUnavailableError extends ArkyError {
+  readonly name = "BotCheckUnavailableError";
   readonly code = "CHALLENGE_UNAVAILABLE" as const;
-  readonly [challengeErrorBrand] = true;
+  readonly [botCheckErrorBrand] = true;
 
   static [Symbol.hasInstance](value: unknown): boolean {
-    return value instanceof Error && challengeErrorBrand in value;
+    return value instanceof Error && botCheckErrorBrand in value;
   }
 
-  constructor(message = "The form challenge could not run") {
+  constructor(message = "The form bot check could not run") {
     super("CHALLENGE_UNAVAILABLE", message);
   }
 }
@@ -54,18 +54,20 @@ export class ChallengeUnavailableError extends ArkyError {
 const refusalCodes = [
   "RECORD.CHALLENGE_REQUIRED",
   "RECORD.CHALLENGE_REFUSED",
+  "AUTOMATION.CHALLENGE_REQUIRED",
+  "AUTOMATION.CHALLENGE_REFUSED",
   "ANONYMOUS_SESSION.CHALLENGE_FAILED",
 ] as const;
 
-export function isChallengeRefusal(error: unknown): boolean {
+export function isBotCheckRefusal(error: unknown): boolean {
   return isArkyApiError(error) && refusalCodes.some((code) => code === error.code);
 }
 
-export function challengeSiteKey(challenge: ChallengeWidget | null | undefined): string | null {
+export function botCheckSiteKey(challenge: ChallengeWidget | null | undefined): string | null {
   return challenge?.type === "turnstile" ? challenge.site_key : null;
 }
 
-export function challengeScriptUrl(apiUrl?: string): string {
+export function botCheckScriptUrl(apiUrl?: string): string {
   const input = apiUrl?.trim() || DEFAULT_API_URL;
   let parsed: URL;
   try {
@@ -90,7 +92,7 @@ function globalTurnstile(): TurnstileApi | undefined {
 
 function loadTurnstile(url: string): Promise<TurnstileApi> {
   if (typeof document === "undefined") {
-    return Promise.reject(new ChallengeUnavailableError());
+    return Promise.reject(new BotCheckUnavailableError());
   }
   const current = globalTurnstile();
   const existingScript = document.querySelector(`script[src="${url}"]`);
@@ -109,13 +111,13 @@ function loadTurnstile(url: string): Promise<TurnstileApi> {
       if (api) resolve(api);
       else {
         loadingByUrl.delete(url);
-        reject(new ChallengeUnavailableError());
+        reject(new BotCheckUnavailableError());
       }
     });
     script.addEventListener("error", () => {
       script.remove();
       loadingByUrl.delete(url);
-      reject(new ChallengeUnavailableError());
+      reject(new BotCheckUnavailableError());
     });
     document.head.append(script);
   });
@@ -123,16 +125,16 @@ function loadTurnstile(url: string): Promise<TurnstileApi> {
   return promise;
 }
 
-export function mountChallenge(
+export function mountBotCheck(
   container: HTMLElement,
   challenge: ChallengeWidget | string,
-  options?: MountChallengeOptions,
-): FormChallenge {
-  const siteKey = typeof challenge === "string" ? challenge : challengeSiteKey(challenge);
+  options?: MountBotCheckOptions,
+): FormBotCheck {
+  const siteKey = typeof challenge === "string" ? challenge : botCheckSiteKey(challenge);
   if (!siteKey) {
-    throw new TypeError("A Turnstile challenge requires a site key");
+    throw new TypeError("A Turnstile bot check requires a site key");
   }
-  const url = challengeScriptUrl(options?.apiUrl);
+  const url = botCheckScriptUrl(options?.apiUrl);
   const appearance = options?.appearance ?? "interaction-only";
   let token: string | null = null;
   let failed = false;
@@ -150,7 +152,7 @@ export function mountChallenge(
     else token = value;
   }
 
-  function broke(error = new ChallengeUnavailableError()) {
+  function broke(error = new BotCheckUnavailableError()) {
     token = null;
     failed = true;
     options?.onToken?.(null);
@@ -181,22 +183,22 @@ export function mountChallenge(
   ready.catch((error: unknown) => {
     unloaded = true;
     broke(
-      error instanceof ChallengeUnavailableError
+      error instanceof BotCheckUnavailableError
         ? error
-        : new ChallengeUnavailableError(error instanceof Error ? error.message : undefined),
+        : new BotCheckUnavailableError(error instanceof Error ? error.message : undefined),
     );
   });
 
   return {
     take() {
-      if (removed || failed) return Promise.reject(new ChallengeUnavailableError());
+      if (removed || failed) return Promise.reject(new BotCheckUnavailableError());
       if (token !== null) {
         const value = token;
         token = null;
         return Promise.resolve(value);
       }
       if (waiter !== null) {
-        return Promise.reject(new ChallengeUnavailableError("A form challenge token request is already in progress"));
+        return Promise.reject(new BotCheckUnavailableError("A form bot check token request is already in progress"));
       }
       return new Promise<string>((resolve, reject) => {
         waiter = { resolve, reject };
@@ -220,7 +222,7 @@ export function mountChallenge(
       failed = true;
       const current = waiter;
       waiter = null;
-      current?.reject(new ChallengeUnavailableError());
+      current?.reject(new BotCheckUnavailableError());
       void ready.then(
         (turnstile) => {
           if (widgetId !== null) turnstile.remove(widgetId);
@@ -231,20 +233,20 @@ export function mountChallenge(
   };
 }
 
-export async function sendWithChallenge<T>(
-  challenge: FormChallenge | null,
+export async function sendWithBotCheck<T>(
+  botCheck: FormBotCheck | null,
   send: (token: string | undefined) => Promise<T>,
 ): Promise<T> {
-  if (!challenge) return send(undefined);
+  if (!botCheck) return send(undefined);
   try {
     try {
-      return await send(await challenge.take());
+      return await send(await botCheck.take());
     } catch (error) {
-      if (!isChallengeRefusal(error)) throw error;
-      challenge.reset();
-      return await send(await challenge.take());
+      if (!isBotCheckRefusal(error)) throw error;
+      botCheck.reset();
+      return await send(await botCheck.take());
     }
   } finally {
-    challenge.reset();
+    botCheck.reset();
   }
 }

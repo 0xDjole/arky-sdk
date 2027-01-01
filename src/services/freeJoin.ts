@@ -1,16 +1,16 @@
 import type { RequestOptions } from "../types/httpClient";
 import type { EmailContact } from "../types/common";
 import type {
-  ClientCart,
-  ClientCartQuote,
-  ClientCheckoutAcceptance,
-  ClientCreateCartParams,
-  ClientCreatedCart,
-  ClientAddCartLineParams,
+  StorefrontCart,
+  StorefrontCartQuote,
+  StorefrontCheckoutAcceptance,
+  StorefrontCreateCartParams,
+  StorefrontCreatedCart,
+  StorefrontAddCartLineParams,
   SubscriptionMinimum,
 } from "../types/cart";
 import type { CartCheckoutRequest } from "../types/cartCheckout";
-import type { ClientAccessOffering, GetClientAccessOfferingParams } from "../types/accessOffering";
+import type { StorefrontAccessOffering, GetStorefrontAccessOfferingParams } from "../types/accessOffering";
 import {
   SubscriptionJoinError,
   type JoinFreeSubscriptionParams,
@@ -42,16 +42,16 @@ export interface FreeJoinDeps {
   retainToken(orderId: string, token: string): void;
   marketId(): Promise<string>;
   getAccessOffering(
-    params: FreeJoinParamsWithoutScope<GetClientAccessOfferingParams>,
+    params: FreeJoinParamsWithoutScope<GetStorefrontAccessOfferingParams>,
     options?: RequestOptions,
-  ): Promise<ClientAccessOffering>;
+  ): Promise<StorefrontAccessOffering>;
   createCart(
-    params: FreeJoinParamsWithoutScope<ClientCreateCartParams> & { market_id: string },
+    params: FreeJoinParamsWithoutScope<StorefrontCreateCartParams> & { market_id: string },
     options?: RequestOptions,
-  ): Promise<ClientCreatedCart>;
-  addLine(params: Omit<ClientAddCartLineParams, "space_id">, options?: RequestOptions): Promise<ClientCart>;
-  quote(params: { id: string; language: string }, options?: RequestOptions): Promise<ClientCartQuote>;
-  accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<ClientCheckoutAcceptance>;
+  ): Promise<StorefrontCreatedCart>;
+  addLine(params: Omit<StorefrontAddCartLineParams, "space_id">, options?: RequestOptions): Promise<StorefrontCart>;
+  quote(params: { id: string; language: string }, options?: RequestOptions): Promise<StorefrontCartQuote>;
+  accept(request: CartCheckoutRequest, options?: RequestOptions): Promise<StorefrontCheckoutAcceptance>;
   getOrder(id: string, orderToken: string, options?: RequestOptions): Promise<Order>;
 }
 
@@ -112,7 +112,7 @@ function savedJoin(request: DurableRequest): FreeJoinRequest {
 }
 
 function freeChoice(
-  group: ClientAccessOffering,
+  group: StorefrontAccessOffering,
   accessId: string,
   planId: string | undefined,
   marketId: string,
@@ -121,8 +121,8 @@ function freeChoice(
   const choices = group.plans
     .filter(
       (candidate) =>
-        candidate.id === accessId &&
-        (planId === undefined || candidate.access_plan_id === planId) &&
+        candidate.access_id === accessId &&
+        (planId === undefined || candidate.id === planId) &&
         candidate.type.type === "one_time",
     )
     .flatMap((candidate) =>
@@ -134,7 +134,7 @@ function freeChoice(
             price.market_id === marketId &&
             (priceListId === undefined || price.price_list_id === priceListId),
         )
-        .map((price) => ({ access_plan_id: candidate.access_plan_id, price_id: price.id })),
+        .map((price) => ({ access_plan_id: candidate.id, price_id: price.id })),
     );
   if (choices.length !== 1) {
     throw new SubscriptionJoinError("not_free", "Choose one available free one-time plan and price list");
@@ -153,7 +153,7 @@ async function place(
   options?: RequestOptions,
 ): Promise<JoinFreeSubscriptionResult> {
   const created = await deps.createCart(
-    { id: request.cart_id, buyer: { type: "identity" }, market_id: request.market_id },
+    { id: request.cart_id, party: { type: "identity" }, market_id: request.market_id, place_of_sale: { type: "none" } },
     options,
   );
   let cart = created.cart;
@@ -179,14 +179,16 @@ async function place(
         line: {
           id: request.line_id,
           price_id: request.price_id,
+          record_ids: [],
           type: {
             type: "subscription",
             access_plan_id: request.access_plan_id,
-            target: { type: "self_subject" },
+            target: { type: "self_party" },
             quantity: 1,
             minimum: chosenMinimum(request.minimum_amount),
             choices: [],
             start: { type: "on_acceptance" },
+            deliveries: [],
           },
         },
       },
@@ -200,7 +202,7 @@ async function place(
     line.type.access_offering_id !== request.access_offering_id || line.type.access_id !== request.access_id ||
     line.type.access_plan_id !== request.access_plan_id ||
     !sameMinimum(line.type.minimum, chosenMinimum(request.minimum_amount)) ||
-    line.type.target.type !== "self_subject" || line.type.start.type !== "on_acceptance" || line.type.quantity !== 1
+    line.type.target.type !== "self_party" || line.type.start.type !== "on_acceptance" || line.type.quantity !== 1
   ) {
     throw new DurableRequestError("answer_mismatch", "The sign-up cart does not hold the selected plan and price");
   }
@@ -209,8 +211,8 @@ async function place(
   if (
     quote.cart_id !== cart.id || !quote.ready || quote.totals.total !== 0 || quote.lines.length !== 1 ||
     quoted?.type !== "subscription" || quoted.line_id !== request.line_id ||
-    quoted.subscription.access_plan_id !== request.access_plan_id || quoted.subscription.access_id !== request.access_id ||
-    quoted.subscription.access_offering_id !== request.access_offering_id || quoted.subscription.type !== "one_time"
+    quoted.access_plan_id !== request.access_plan_id || quoted.access_id !== request.access_id ||
+    quoted.access_offering_id !== request.access_offering_id || quoted.occurrence.type !== "start"
   ) {
     throw new SubscriptionJoinError("not_free", "The sign-up isn't free right now; nothing was ordered");
   }
@@ -223,6 +225,8 @@ async function place(
       presentation_digest: quote.presentation_digest,
       language: contact.language,
       contact_email: { email: contact.email, language: contact.language },
+      contact_name: { type: "none" },
+      purchase_order: { type: "none" },
       payment: { type: "free" },
     },
     options,
@@ -260,7 +264,7 @@ export async function joinFreeSubscription(
     }
     const choice = freeChoice(group, accessId, wanted, marketId, params.price_list_id);
     const range = group.plans
-      .find((plan) => plan.access_plan_id === choice.access_plan_id)
+      .find((plan) => plan.id === choice.access_plan_id)
       ?.rules.flatMap(({ type }) =>
         type.type === "purchase_minimum" && type.amount.type === "negotiated" ? [type.amount] : [],
       )[0];

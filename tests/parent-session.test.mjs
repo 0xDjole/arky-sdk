@@ -44,7 +44,7 @@ function clinicClient(parent) {
 }
 
 async function signIn(client) {
-  await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel });
+  await client.auth.requestCode({ space_id: ids.network, session_id: sessionId, channel, sms_only: false });
   const step = await client.auth.verify({ space_id: ids.network, code: "123456" });
   assert.equal(step.type, "pin_needed");
   return client.auth.enterPin({ space_id: ids.network, pin: "4821", expected_space_id: ids.network });
@@ -77,7 +77,7 @@ test("a person signs in once at the Network space's client, whose carrier holds 
   assert.deepEqual(network.carrier.signedIn, { id: sessionId, identity_id: ids.user });
   assert.deepEqual(network.carrier.credentials.getTokens(), { id: sessionId, access_token: accessToken, refresh_token: refreshToken });
   assert.deepEqual(calls.map(({ path, body }) => [path, body]), [
-    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel }],
+    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, sms_only: false }],
     [`/v1/spaces/${ids.network}/auth/verify`, { session_id: sessionId, code: "123456" }],
     [`/v1/spaces/${ids.network}/auth/pin`, { session_id: sessionId, pin: "4821" }],
     [mePath, null],
@@ -134,7 +134,7 @@ test("the Network space's client reads named Standard spaces by ids in one publi
   const clinics = [clinic(ids.otherSpace, "druga"), clinic(ids.space, "prva")];
   const calls = recordFetch(context, () => ({ items: clinics, cursor: null }));
   const network = networkClient();
-  assert.deepEqual(await network.space.findChildrenByIds({ space_id: ids.network, ids: [ids.otherSpace, ids.space] }), clinics);
+  assert.deepEqual(await network.space.findStandardSpacesByIds({ space_id: ids.network, ids: [ids.otherSpace, ids.space] }), clinics);
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query]), [
     ["GET", `/v1/spaces/${ids.network}/children`, { ids: JSON.stringify([ids.otherSpace, ids.space]) }],
   ]);
@@ -169,7 +169,7 @@ test("staff signed in at the Network space update their own profile under the ve
   const updated = await admin.me.updateProfile({ addresses, expected_updated_at: 1_700_000_000_000 });
   assert.equal(updated.updated_at, 2);
   const profile = calls.at(-1);
-  assert.equal(profile.method, "PATCH");
+  assert.equal(profile.method, "PUT");
   assert.equal(profile.path, "/v1/identities/me");
   assert.deepEqual(profile.body, { addresses, expected_updated_at: 1_700_000_000_000 });
   assert.equal(profile.headers.get("authorization"), `Bearer ${accessToken}`);
@@ -198,7 +198,7 @@ test("a Standard space's client carrying the Network space's sign-in calls the c
   assert.equal(clinic.session.identity.id, ids.user);
   await clinic.auth.ensureSession(ids.space, { type: "checkout" });
   for (const refused of [
-    () => clinic.auth.requestCode({ space_id: ids.space, channel }),
+    () => clinic.auth.requestCode({ space_id: ids.space, channel, sms_only: false }),
     () => clinic.auth.verify({ space_id: ids.space, code: "123456" }),
     () => clinic.auth.enterPin({ space_id: ids.space, pin: "4821" }),
     () => clinic.auth.openAnonymous(ids.space, { type: "checkout" }),

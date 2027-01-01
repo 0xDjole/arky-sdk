@@ -10,6 +10,7 @@ import {
   checkoutRequest,
   fixedIdFactories,
   storefrontIdentity,
+  storedCheckoutRequest,
   visitorStorage,
 } from "./helpers/arky-fixtures.mjs";
 
@@ -461,7 +462,7 @@ test("a_403_keeps_the_kept_request", async (context) => {
     await assert.rejects(client.commerce.cart.recoverCheckout({ space_id: storefrontIdentity.spaceId }), (error) => error.statusCode === status && error.code === code);
     assert.deepEqual(accepts, [`/v1/spaces/${storefrontIdentity.spaceId}/carts/accept`], String(status));
     assert.equal(storage.getItem(keptKey) !== null, keeps, String(status));
-    if (keeps) assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId }), checkoutRequest(), String(status));
+    if (keeps) assert.deepEqual(await client.commerce.cart.pendingCheckout({ space_id: storefrontIdentity.spaceId }), storedCheckoutRequest(checkoutRequest()), String(status));
     context.mock.restoreAll();
   }
 });

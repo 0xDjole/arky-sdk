@@ -22,7 +22,7 @@ test("order credits keep exact Order scope and empty-page continuation", async (
   assert.equal(calls.length, 2, "Continuation is explicit, not an automatic whole-history scan");
   for (const call of calls) {
     assert.equal(call.method, "GET");
-    assert.equal(call.url.pathname, `/v1/spaces/${selectedSpaceId}/order-credits`);
+    assert.equal(call.url.pathname, `/v1/spaces/${selectedSpaceId}/order-credits/by-filter`);
   }
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { order_id: orderId });
   assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), { order_id: orderId, limit: "25", cursor });
@@ -73,7 +73,7 @@ test("space-wide credit history needs no order, lists by last change, and credit
   await admin.commerce.order.credit.get({ space_id: selectedSpaceId, order_id: orderId, order_credit_id: creditId });
   await admin.commerce.order.credit.void({ space_id: selectedSpaceId, order_id: orderId, order_credit_id: creditId, expected_updated_at: 5, reason: "Credit entered by mistake" });
   assert.deepEqual(calls.map(({ method, url, body }) => [method, url.pathname, url.search, body]), [
-    ["GET", `/v1/spaces/${selectedSpaceId}/order-credits`, "?sort_field=updated_at&sort_direction=desc&limit=10", null],
+    ["GET", `/v1/spaces/${selectedSpaceId}/order-credits/by-filter`, "?sort_field=updated_at&sort_direction=desc&limit=10", null],
     ["POST", `/v1/spaces/${selectedSpaceId}/orders/${orderId}/credits`, "", create],
     ["GET", `/v1/spaces/${selectedSpaceId}/orders/${orderId}/credits/${creditId}`, "", null],
     ["POST", `/v1/spaces/${selectedSpaceId}/orders/${orderId}/credits/${creditId}/void`, "", { expected_updated_at: 5, reason: "Credit entered by mistake" }],

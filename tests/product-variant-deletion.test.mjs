@@ -28,7 +28,7 @@ test("variant deletion names the version, answers the removed variant and tells 
   const id = "5b572371-c4fe-4a59-88c5-a8e704724b13";
   const expected = 1789822000000;
   const value = { id, space_id: spaceId, product_id: "467f22db-ff1f-4559-8558-2f27aa1a5aed", key: "one-size", sku: { type: "none" },
-    barcode: { type: "none" }, document_item: { type: "none" }, position: 0, fulfillment: { type: "none" }, tax_category_id: "standard",
+    barcodes: [], document_item: { type: "none" }, position: 0, fulfillment: { type: "none" }, tax_category_id: "standard",
     status: { type: "archived" }, created_at: expected - 1000, updated_at: expected };
   const calls = [];
   let status = 200;

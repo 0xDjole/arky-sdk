@@ -20,13 +20,13 @@ const billingAddress = {
 const productMoney = {
   unit_price: 1000,
   discounts: [{ promotion_id: "promotion", amount: 100 }],
-  tax: { type: "own", tax_category_id: "standard", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
+  tax: { tax_category_id: "standard", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
 };
 
 const bookingMoney = {
   unit_price: 2000,
   discounts: [],
-  tax: { type: "own", tax_category_id: "services", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
+  tax: { tax_category_id: "services", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
 };
 
 export const retainedOrder = {
@@ -34,7 +34,7 @@ export const retainedOrder = {
   number: "1001",
   space_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
   source: {
-    type: "client",
+    type: "session",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
     session_id: "8f2b6d41-3c95-4e07-b1a8-7d4c0e9f2b63",
     acting: { type: "self_only" },
@@ -46,13 +46,12 @@ export const retainedOrder = {
     name: { type: "name", first_name: "Ana", last_name: "Buyer" },
     phone: { type: "none" },
   },
-  buyer: { type: "identity" },
-  privacy: { type: "active" },
+  party: { type: "identity" },
   market_id: "9c1d5e83-4a27-4f60-b8e2-6d3a0f7c1b94",
   sales_channel_id: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28",
   place_of_sale: { type: "none" },
   tax_mode: "exclusive",
-  collection: { type: "payment_option", payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31" },
+  payment: { type: "payment_option", payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31" },
   lines: [
     {
       id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa",
@@ -64,7 +63,6 @@ export const retainedOrder = {
         type: "product",
         product_id: "0b3e9c17-5a2d-4f86-9e01-7c4b6d2a8f35",
         variant_id: "7a1e5c39-4b82-4d60-9f17-3c8e2a6d0b54",
-        origin: { type: "direct" },
         quantity: 1,
         cancelled_units: [],
         record_ids: ["2f4b6d80-1a3c-4e5f-8b7d-9c0e2a4f6b81"],
@@ -109,7 +107,7 @@ export const retainedOrder = {
         money: bookingMoney,
         document_item: { type: "coded", code: "20101", name: "Consultation", unit: "h" },
         changes: [],
-        status: { type: "confirmed", attendance: { type: "upcoming", response: { type: "unanswered" } } },
+        status: { type: "upcoming", response: { type: "unanswered" } },
       },
       created_at: placedAt,
       updated_at: placedAt,
@@ -127,8 +125,6 @@ export const retainedOrder = {
         access_offering_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
         access_plan_id: "90069008-1be0-42f5-9950-706606040321",
         access_id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12",
-        price_id: "3f8d1c52-6a9e-4b07-8c31-d5e2a7f90b64",
-        benefits: [],
         is_renewal: false,
         occurrence: { type: "start", starts_at: placedAt },
         record_ids: [],
@@ -177,7 +173,7 @@ export const companyLocationOrder = {
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
     identity: { type: "existing_confirmed" },
   },
-  buyer: {
+  party: {
     type: "company_location",
     company_location_id: "8c68fc2e-57b6-44fc-8f9c-6cbd1c76dbcf",
     company_name: "Retained Buyer Ltd",
@@ -185,7 +181,7 @@ export const companyLocationOrder = {
     purchase_order: { type: "number", number: "PO-2026-7" },
     tax: { type: "standard", registrations: [{ country: "BA", region: { type: "none" }, identifier: "4200000000000" }] },
   },
-  collection: {
+  payment: {
     type: "on_account",
     payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
     terms: { type: "net", term: 30 },

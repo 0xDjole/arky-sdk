@@ -11,12 +11,12 @@ export type StoredSession =
   | { type: "signed_in"; token: AuthToken; signed_in_with: ProvedChannel; identity: OwnIdentity | null }
   | { type: "parent"; session_id: string; identity_id: string; identity: OwnIdentity | null };
 
-export type ClientSession =
+export type StorefrontSession =
   | { type: "anonymous"; id: string; identity_id: string; identity: OwnIdentity | null }
   | { type: "signed_in"; id: string; identity_id: string; identity: OwnIdentity | null; signed_in_with: ProvedChannel }
   | { type: "parent"; id: string; identity_id: string; identity: OwnIdentity | null };
 
-export interface ClientSessionContext {
+export interface StorefrontSessionContext {
   space_id: string;
   identity_scope?: IdentityScope;
 }
@@ -30,11 +30,11 @@ export function identityScope(value: unknown): IdentityScope | undefined {
   throw new TypeError("An identity scope must contain only a network or space type");
 }
 
-export function sessionContext(value: ClientSessionContext): ClientSessionContext {
+export function sessionContext(value: StorefrontSessionContext): StorefrontSessionContext {
   return { space_id: requireSpaceId(value.space_id), identity_scope: identityScope(value.identity_scope) };
 }
 
-export function clientSessionStorageKey(apiUrl: string, context?: ClientSessionContext): string {
+export function clientSessionStorageKey(apiUrl: string, context?: StorefrontSessionContext): string {
   const base = `arky_identity_session:v10:${encodeURIComponent(apiUrl)}`;
   return `${base}:${context?.space_id ?? "unbound"}:${context?.identity_scope?.type ?? "auto"}`;
 }
@@ -189,7 +189,7 @@ export function storedSessionText(current: StoredSession): string {
   return JSON.stringify({ version: 10, session: current });
 }
 
-export function publicSession(current: StoredSession): ClientSession {
+export function publicSession(current: StoredSession): StorefrontSession {
   switch (current.type) {
     case "anonymous":
       return {
@@ -214,26 +214,4 @@ export function publicSession(current: StoredSession): ClientSession {
         identity: current.identity,
       };
   }
-}
-
-export function afterChannelRemoved(current: StoredSession, channel: ProvedChannel): StoredSession | null {
-  if (current.type === "signed_in" && sameChannel(current.signed_in_with, channel)) return null;
-  if (!current.identity || current.identity.type.type !== "person") return current;
-  const channels = current.identity.type.channels.filter((held) => {
-    switch (held.type) {
-      case "email":
-      case "unverified_email":
-        return !sameChannel({ type: "email", email: held.email }, channel);
-      case "phone":
-      case "unverified_phone":
-        return !sameChannel({ type: "phone", number: held.number }, channel);
-    }
-  });
-  return {
-    ...current,
-    identity: {
-      ...current.identity,
-      type: { ...current.identity.type, channels },
-    },
-  };
 }

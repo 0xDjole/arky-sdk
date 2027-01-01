@@ -3,7 +3,12 @@ import type { DataResidency, ProviderEffectError, SecretInput } from "./common";
 import type { StripeWebhook } from "./payment";
 import type { PhoneNumberSetup } from "./phoneNumber";
 
-export type ProviderStatus = "active" | "disabled";
+export type ProviderStatus =
+  | { type: "active" }
+  | { type: "disabled" }
+  | { type: "refused"; at: EpochMilliseconds };
+
+export type EditableProviderStatus = { type: "active" } | { type: "disabled" };
 
 export type ProviderEnvironment = "test" | "live";
 
@@ -50,6 +55,12 @@ export type PushCredentials =
   | { type: "fcm"; project_id: string; service_account: string }
   | { type: "web_push"; public_key: string; private_key: string; subject: string };
 
+export type HttpStandardUse = { type: "allowed" } | { type: "disallowed" };
+
+export type InfobipCalls =
+  | { type: "none" }
+  | { type: "configured"; calls_configuration_id: string; sip_trunk_id: string };
+
 export type ProviderType =
   | { type: "resend"; standard_addresses: StandardAddresses }
   | { type: "resend_address"; provider_id: string; email: string; delegated: boolean }
@@ -64,15 +75,21 @@ export type ProviderType =
       type: "infobip";
       base_url: string;
       region: InfobipRegion;
-      calls_configuration_id: string;
-      sip_trunk_id: string;
+      calls: InfobipCalls;
+      sms_report_url: string;
+      sms_received_url: string;
+      viber_report_url: string;
+      calls_webhook_url: string | null;
     }
   | {
       type: "simulated_infobip";
       base_url: string;
       region: InfobipRegion;
-      calls_configuration_id: string;
-      sip_trunk_id: string;
+      calls: InfobipCalls;
+      sms_report_url: string;
+      sms_received_url: string;
+      viber_report_url: string;
+      calls_webhook_url: string | null;
     }
   | { type: "phone_number"; provider_id: string; number: string; setup: PhoneNumberSetup }
   | { type: "sms_number"; provider_id: string; number: string }
@@ -94,7 +111,7 @@ export type ProviderType =
   | { type: "simulated_cerebras" }
   | { type: "whats_app"; phone_number_id: string; callback_url: string; verify_token: string }
   | { type: "simulated_whats_app" }
-  | { type: "instagram"; account_id: string; callback_url: string; verify_token: string }
+  | { type: "instagram"; account_id: string; callback_url: string; verify_token: string; expires_at: EpochMilliseconds }
   | { type: "simulated_instagram" }
   | { type: "expo_push"; app_key: string }
   | { type: "fcm_push"; app_key: string; project_id: string }
@@ -102,7 +119,7 @@ export type ProviderType =
   | { type: "simulated_push"; app_key: string }
   | { type: "turnstile"; site_key: string }
   | { type: "simulated_turnstile"; site_key: string }
-  | { type: "http_connection"; origin: string; header_names: string[]; residency: DataResidency };
+  | { type: "http_connection"; origin: string; header_names: string[]; residency: DataResidency; standard_use: HttpStandardUse };
 
 export interface Provider {
   id: string;
@@ -121,22 +138,7 @@ export interface ProviderLogin {
   status: ProviderStatus;
 }
 
-export type SpaceParentLoginType =
-  | "resend"
-  | "twilio"
-  | "infobip"
-  | "whats_app"
-  | "instagram"
-  | "eleven_labs"
-  | "anthropic"
-  | "deepseek"
-  | "open_ai"
-  | "cerebras"
-  | "expo_push"
-  | "fcm_push"
-  | "web_push"
-  | "turnstile"
-  | "http_connection";
+export type SpaceParentLoginType = ProviderTypeName;
 
 export interface SpaceParentLogin {
   id: string;
@@ -197,7 +199,7 @@ export interface SetProviderStatusParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  status: ProviderStatus;
+  status: EditableProviderStatus;
 }
 
 export interface DeleteProviderParams {
@@ -232,7 +234,7 @@ export interface ConnectTwilioProviderParams {
   id: string;
   account_sid: string;
   auth_token: string;
-  region?: TwilioRegion;
+  region: TwilioRegion;
 }
 
 export interface ConnectSimulatedTwilioProviderParams {
@@ -246,9 +248,8 @@ export interface ConnectInfobipProviderParams {
   base_url: string;
   api_key: string;
   webhook_secret: string;
-  calls_configuration_id: string;
-  sip_trunk_id: string;
-  region?: InfobipRegion;
+  calls: InfobipCalls;
+  region: InfobipRegion;
 }
 
 export interface ConnectSimulatedInfobipProviderParams {
@@ -269,8 +270,7 @@ export interface UpdateInfobipConfigParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   base_url?: string | null;
-  calls_configuration_id?: string | null;
-  sip_trunk_id?: string | null;
+  calls?: InfobipCalls | null;
 }
 
 export interface ConnectSmsNumberProviderParams {
@@ -304,7 +304,7 @@ export interface ConnectElevenLabsProviderParams {
 export interface ConnectSimulatedElevenLabsProviderParams {
   space_id: string;
   id: string;
-  region?: ElevenLabsRegion;
+  region: ElevenLabsRegion;
 }
 
 export interface SetUpSpaceElevenLabsAgainParams {
@@ -358,7 +358,7 @@ export interface SaveStripeWebhookSecretParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   signing_secret: string;
-  previous_secret_expires_at: EpochMilliseconds | null;
+  previous_secret_expires_at?: EpochMilliseconds | null;
 }
 
 export interface RefreshStripeProviderParams {
@@ -377,6 +377,7 @@ export interface ReplaceMonriMerchantKeyParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   merchant_key: string;
+  previous_secret_expires_at: EpochMilliseconds | null;
 }
 
 export interface ConnectCroatiaCisProviderParams {
@@ -451,6 +452,7 @@ export interface ConnectInstagramProviderParams {
   account_id: string;
   access_token: string;
   webhook_secret: string;
+  expires_at: EpochMilliseconds;
 }
 
 export interface ConnectSimulatedInstagramProviderParams {
@@ -464,6 +466,7 @@ export interface ReplaceInstagramKeysParams {
   expected_updated_at: EpochMilliseconds;
   access_token: string;
   webhook_secret: string;
+  expires_at: EpochMilliseconds;
 }
 
 export interface ConnectPushProviderParams {
@@ -531,7 +534,7 @@ export interface ConnectOpenAiProviderParams {
   space_id: string;
   id: string;
   api_key: string;
-  region?: OpenAiRegion;
+  region: OpenAiRegion;
 }
 
 export interface ConnectSimulatedOpenAiProviderParams {
@@ -581,7 +584,8 @@ export interface ConnectHttpConnectionProviderParams {
   id: string;
   origin: string;
   headers: Record<string, string>;
-  residency?: DataResidency;
+  residency: DataResidency;
+  standard_use: HttpStandardUse;
 }
 
 export interface UpdateHttpConnectionProviderParams {
@@ -591,5 +595,6 @@ export interface UpdateHttpConnectionProviderParams {
   origin: string;
   headers: Record<string, SecretInput>;
   residency?: DataResidency;
+  standard_use: HttpStandardUse;
 }
 

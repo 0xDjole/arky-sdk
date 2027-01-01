@@ -28,7 +28,7 @@ export interface PromotionGetDiscount {
   basis_points: number;
 }
 
-export type PromotionEffectType =
+export type PromotionEffect =
   | { type: "item_percentage"; target: PromotionTarget; basis_points: number }
   | { type: "item_fixed_per_unit"; target: PromotionTarget; amounts: Money[] }
   | { type: "item_fixed_once_per_order"; target: PromotionTarget; amounts: Money[] }
@@ -38,10 +38,7 @@ export type PromotionEffectType =
   | { type: "delivery_fixed"; amounts: Money[] }
   | { type: "buy_x_get_y"; buy: PromotionBuyRequirement; get: PromotionGetDiscount };
 
-export interface PromotionEffect {
-  id: string;
-  type: PromotionEffectType;
-}
+export type PromotionEffectType = PromotionEffect;
 
 export type PromotionCondition =
   | { type: "signed_in" }
@@ -59,7 +56,11 @@ export type PromotionCondition =
 
 export type PromotionActivation = { type: "codes" } | { type: "automatic" };
 
-export type PromotionLimit = { type: "unlimited" } | { type: "limited"; max_uses: number };
+export type PromotionLimit =
+  | { type: "orders"; count: number }
+  | { type: "orders_per_party"; count: number };
+
+export type PromotionCodeLimit = { type: "orders"; count: number };
 
 export type PromotionStacking = { type: "continue" } | { type: "stop_after" };
 
@@ -76,8 +77,7 @@ export interface Promotion {
   space_id: string;
   key: string;
   activation: PromotionActivation;
-  limit: PromotionLimit;
-  buyer_limit: PromotionLimit;
+  limits: PromotionLimit[];
   effects: PromotionEffect[];
   stacking: PromotionStacking;
   priority: number;
@@ -88,7 +88,7 @@ export interface Promotion {
   updated_at: EpochMilliseconds;
 }
 
-export interface ClientPromotion {
+export interface StorefrontPromotion {
   id: string;
   key: string;
 }
@@ -106,7 +106,7 @@ export interface PromotionCode {
   space_id: string;
   promotion_id: string;
   code: string;
-  limit: PromotionLimit;
+  limits: PromotionCodeLimit[];
   uses: number;
   status: PromotionCodeStatus;
   created_at: EpochMilliseconds;
@@ -120,8 +120,7 @@ export interface CreatePromotionParams {
   id: string;
   key: string;
   activation: PromotionActivation;
-  limit: PromotionLimit;
-  buyer_limit: PromotionLimit;
+  limits: PromotionLimit[];
   effects: PromotionEffect[];
   stacking: PromotionStacking;
   priority: number;
@@ -134,8 +133,7 @@ export interface UpdatePromotionParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
-  limit: PromotionLimit;
-  buyer_limit: PromotionLimit;
+  limits: PromotionLimit[];
   effects: PromotionEffect[];
   stacking: PromotionStacking;
   priority: number;
@@ -200,14 +198,14 @@ export interface CreatePromotionCodeParams {
   id: string;
   promotion_id: string;
   code: string;
-  limit: PromotionLimit;
+  limits: PromotionCodeLimit[];
   status: PromotionCodeEditableStatus;
 }
 
 export interface PromotionCodeBatchItem {
   id: string;
   code: string;
-  limit: PromotionLimit;
+  limits: PromotionCodeLimit[];
   status: PromotionCodeEditableStatus;
 }
 
@@ -222,7 +220,7 @@ export interface UpdatePromotionCodeParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   code: string;
-  limit: PromotionLimit;
+  limits: PromotionCodeLimit[];
   status: PromotionCodeEditableStatus;
 }
 
@@ -272,4 +270,26 @@ export interface DeletePromotionCodeParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
+}
+
+export type PromotionPartyKey =
+  | { type: "identity"; identity_id: string }
+  | { type: "email"; email: string }
+  | { type: "phone"; number: string }
+  | { type: "company"; company_id: string }
+  | { type: "company_location"; company_location_id: string };
+
+export type PromotionUsageType =
+  | { type: "promotion" }
+  | { type: "code"; promotion_code_id: string }
+  | { type: "party"; party: PromotionPartyKey };
+
+export interface PromotionUsage {
+  id: string;
+  space_id: string;
+  promotion_id: string;
+  type: PromotionUsageType;
+  uses: number;
+  created_at: EpochMilliseconds;
+  updated_at: EpochMilliseconds;
 }

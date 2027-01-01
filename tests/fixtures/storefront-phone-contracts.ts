@@ -6,7 +6,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 
 export const conversion: E164Conversion = toE164("BA", "061 123 456");
 
-export type ClientPhoneContracts = [
+export type StorefrontPhoneContracts = [
   Assert<Equal<typeof toE164, typeof utilsToE164>>,
   Assert<Equal<ReturnType<typeof toE164>, E164Conversion>>,
   Assert<Equal<E164Refusal, Exclude<E164Conversion, { type: "number" }>>>,

@@ -25,7 +25,7 @@ export const createInventoryMovementApi = (apiConfig: ApiConfig) => ({
   },
 
   record(params: RecordInventoryMovementParams, options?: RequestOptions): Promise<InventoryMovement> {
-    requireId(params.action_id, "action");
+    requireId(params.change_id, "change");
     const { space_id, ...body } = params;
     return apiConfig.httpClient.post<InventoryMovement>(spacePath(space_id, collection), body, options);
   },

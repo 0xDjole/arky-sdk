@@ -1,6 +1,6 @@
 import type { createArky, initialize } from "arky-sdk";
-import type { CatalogQueryParams, CommercePartyQuery, CompanyPartyQuery, EpochMilliseconds, IndexRecordQuery } from "arky-sdk";
-import type { CommercePartyQuery as PublicCommercePartyQuery, CompanyPartyQuery as PublicCompanyPartyQuery } from "arky-sdk/types";
+import type { CatalogQueryParams, PartyQuery, CompanyPartyQuery, EpochMilliseconds, IndexRecordQuery } from "arky-sdk";
+import type { PartyQuery as PublicPartyQuery, CompanyPartyQuery as PublicCompanyPartyQuery } from "arky-sdk/types";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -15,17 +15,17 @@ type CompanyOnly = { company_id: string };
 
 export type PartyQueryContracts = [
   Assert<Equal<CompanyPartyQuery, PublicCompanyPartyQuery>>,
-  Assert<Equal<CommercePartyQuery, PublicCommercePartyQuery>>,
+  Assert<Equal<PartyQuery, PublicPartyQuery>>,
   Assert<Equal<keyof CompanyPartyQuery, "company_id" | "company_location_id">>,
-  Assert<Equal<keyof CommercePartyQuery, "identity_id" | "company_id" | "company_location_id">>,
+  Assert<Equal<keyof PartyQuery, "identity_id" | "company_id" | "company_location_id">>,
   Assert<Refuses<CompanyPartyQuery, BothParties>>,
   Assert<Takes<CompanyPartyQuery, {}>>,
   Assert<Takes<CompanyPartyQuery, CompanyOnly>>,
   Assert<Takes<CompanyPartyQuery, LocationOnly>>,
-  Assert<Refuses<CommercePartyQuery, { identity_id: string; company_id: string }>>,
-  Assert<Refuses<CommercePartyQuery, { identity_id: string; company_location_id: string }>>,
-  Assert<Refuses<CommercePartyQuery, BothParties>>,
-  Assert<Takes<CommercePartyQuery, { identity_id: string }>>,
+  Assert<Refuses<PartyQuery, { identity_id: string; company_id: string }>>,
+  Assert<Refuses<PartyQuery, { identity_id: string; company_location_id: string }>>,
+  Assert<Refuses<PartyQuery, BothParties>>,
+  Assert<Takes<PartyQuery, { identity_id: string }>>,
 
   Assert<Takes<Parameters<Commerce["accessOffering"]["catalog"]["find"]>[0], { space_id: string; sales_channel_id: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Commerce["catalog"]["getProduct"]>[0], { space_id: string; sales_channel_id: string; id: string; company_location_id: string }>>,
@@ -53,23 +53,23 @@ export type PartyQueryContracts = [
   Assert<Takes<Parameters<Facade["bookingService"]["getAvailability"]>[0], { booking_service_id: string; location_id: string; from: EpochMilliseconds; to: EpochMilliseconds; company_location_id: string }>>,
 
   Assert<Refuses<Parameters<Commerce["library"]["getProduct"]>[0], { space_id: string; product_id: string; company_id: string; company_location_id: string }>>,
-  Assert<Refuses<Parameters<Commerce["library"]["findAssets"]>[0], { space_id: string; product_id: string; company_id: string; company_location_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["library"]["findFiles"]>[0], { space_id: string; product_id: string; company_id: string; company_location_id: string }>>,
   Assert<Refuses<Parameters<Commerce["library"]["download"]>[0], { space_id: string; product_id: string; media_id: string; reference: string; company_id: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Commerce["library"]["getProduct"]>[0], { space_id: string; product_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Commerce["library"]["findAssets"]>[0], { space_id: string; product_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["library"]["findFiles"]>[0], { space_id: string; product_id: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Commerce["library"]["download"]>[0], { space_id: string; product_id: string; media_id: string; reference: string; company_location_id: string }>>,
   Assert<Takes<Parameters<Commerce["library"]["download"]>[0], { space_id: string; product_id: string; media_id: string; reference: string; company_id: string }>>,
 
-  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; identity_id: string; payment_option_id: string }>>,
-  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; company_location_id: string; payment_option_id: string }>>,
-  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; identity_id: string; company_id: string }>>,
-  Assert<Refuses<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; company_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; payment_option_id: string; limit: number }>>,
-  Assert<Takes<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string; company_location_id: string }>>,
-  Assert<Takes<Parameters<Commerce["paymentMethod"]["find"]>[0], { space_id: string }>>,
-  Assert<Refuses<Parameters<Facade["paymentMethod"]["find"]>[0], { identity_id: string; company_id: string }>>,
-  Assert<Refuses<Parameters<Facade["paymentMethod"]["find"]>[0], BothParties>>,
-  Assert<Takes<Parameters<Facade["paymentMethod"]["find"]>[0], { company_id: string; limit: number }>>,
+  Assert<Refuses<Parameters<Commerce["savedCard"]["find"]>[0], { space_id: string; identity_id: string; payment_option_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["savedCard"]["find"]>[0], { space_id: string; company_location_id: string; payment_option_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["savedCard"]["find"]>[0], { space_id: string; identity_id: string; company_id: string }>>,
+  Assert<Refuses<Parameters<Commerce["savedCard"]["find"]>[0], { space_id: string; company_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["savedCard"]["find"]>[0], { space_id: string; payment_option_id: string; limit: number }>>,
+  Assert<Takes<Parameters<Commerce["savedCard"]["find"]>[0], { space_id: string; company_location_id: string }>>,
+  Assert<Takes<Parameters<Commerce["savedCard"]["find"]>[0], { space_id: string }>>,
+  Assert<Refuses<Parameters<Facade["savedCard"]["find"]>[0], { identity_id: string; company_id: string }>>,
+  Assert<Refuses<Parameters<Facade["savedCard"]["find"]>[0], BothParties>>,
+  Assert<Takes<Parameters<Facade["savedCard"]["find"]>[0], { company_id: string; limit: number }>>,
 
   Assert<Refuses<Parameters<Commerce["minimumProgress"]["get"]>[0], { space_id: string; identity_id: string; company_id: string }>>,
   Assert<Refuses<Parameters<Commerce["minimumProgress"]["get"]>[0], { space_id: string; company_id: string; company_location_id: string }>>,

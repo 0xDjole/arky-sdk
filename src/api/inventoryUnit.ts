@@ -5,12 +5,14 @@ import type {
   AllocateInventoryUnitParams,
   ChangeInventoryUnitSetAsideParams,
   CorrectInventoryUnitSerialParams,
+  FindInventoryUnitsByIdsParams,
   GetInventoryUnitParams,
   InventoryUnit,
   InventoryUnitFindParams,
   MoveInventoryUnitParams,
   ReceiveInventoryUnitParams,
   UnassignInventoryUnitParams,
+  UseInventoryUnitInVisitParams,
   WriteOffInventoryUnitParams,
 } from "../types/inventory";
 import { requireId } from "../utils/ids";
@@ -28,6 +30,13 @@ export const createInventoryUnitApi = (apiConfig: ApiConfig) => ({
       body,
       options,
     );
+  },
+
+  findByIds(params: FindInventoryUnitsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<InventoryUnit>> {
+    return apiConfig.httpClient.get<PaginatedResponse<InventoryUnit>>(spacePath(params.space_id, `${collection}/by-ids`), {
+      ...options,
+      params: { ids: params.ids },
+    });
   },
 
   receive(params: ReceiveInventoryUnitParams, options?: RequestOptions): Promise<InventoryUnit> {
@@ -54,27 +63,35 @@ export const createInventoryUnitApi = (apiConfig: ApiConfig) => ({
   },
 
   setAside(params: ChangeInventoryUnitSetAsideParams, options?: RequestOptions): Promise<InventoryUnit> {
-    requireId(params.action_id, "action");
+    requireId(params.change_id, "change");
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.post<InventoryUnit>(`${spaceRecordPath(space_id, collection, id)}/set-aside`, body, options);
   },
 
   makeAvailable(params: ChangeInventoryUnitSetAsideParams, options?: RequestOptions): Promise<InventoryUnit> {
-    requireId(params.action_id, "action");
+    requireId(params.change_id, "change");
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.post<InventoryUnit>(`${spaceRecordPath(space_id, collection, id)}/make-available`, body, options);
   },
 
   move(params: MoveInventoryUnitParams, options?: RequestOptions): Promise<InventoryUnit> {
-    requireId(params.action_id, "action");
+    requireId(params.change_id, "change");
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.post<InventoryUnit>(`${spaceRecordPath(space_id, collection, id)}/move`, body, options);
   },
 
   writeOff(params: WriteOffInventoryUnitParams, options?: RequestOptions): Promise<InventoryUnit> {
-    requireId(params.action_id, "action");
+    requireId(params.change_id, "change");
     const { space_id, id, ...body } = params;
     return apiConfig.httpClient.post<InventoryUnit>(`${spaceRecordPath(space_id, collection, id)}/write-off`, body, options);
+  },
+
+  useInVisit(params: UseInventoryUnitInVisitParams, options?: RequestOptions): Promise<InventoryUnit> {
+    requireId(params.change_id, "change");
+    requireId(params.order_id, "order");
+    requireId(params.order_line_id, "order line");
+    const { space_id, id, ...body } = params;
+    return apiConfig.httpClient.post<InventoryUnit>(`${spaceRecordPath(space_id, collection, id)}/use-in-visit`, body, options);
   },
 
   correctSerial(params: CorrectInventoryUnitSerialParams, options?: RequestOptions): Promise<InventoryUnit> {

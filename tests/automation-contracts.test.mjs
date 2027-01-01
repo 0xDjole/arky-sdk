@@ -94,7 +94,7 @@ test("an automation's status and runs track execution without separate schedule/
   const run = { id: runId, space_id: spaceId, automation_id: automationId, trigger_node_id: triggerNode.id, subject: { type: "identity_batch", started_at: 1_700_000_000_000 }, exit_on: [], status: { type: "identity_batch_sending", cursor: { type: "none" }, sent_count: 10, failed_count: 0 }, values: {}, outputs: {}, created_at: 1, updated_at: 2 };
   const cancelledRun = { ...run, status: { type: "exited", reason: { type: "cancelled_by_operator" }, at: 1_700_000_001_000 } };
   const calls = recordFetch(context, (call) => {
-    if (call.path.endsWith("/run")) return run;
+    if (call.path.endsWith("/run")) return { type: "run", run };
     if (call.path.endsWith("/cancel")) return cancelledRun;
     if (call.path.endsWith("/by-key/spring")) return paused;
     if (call.path.endsWith("/runs/query")) return { items: [run], cursor: null };
@@ -102,7 +102,7 @@ test("an automation's status and runs track execution without separate schedule/
   });
   const api = automations();
   assert.deepEqual((await api.get({ space_id: spaceId, id: automationId })).status, { type: "draft" });
-  assert.deepEqual((await api.run({ space_id: spaceId, automation_id: automationId, input: {} })).status, run.status);
+  assert.deepEqual(await api.run({ space_id: spaceId, automation_id: automationId, input: {} }), { type: "run", run });
   assert.deepEqual((await api.findRuns({ space_id: spaceId, index: "automation_runs", automation_id: automationId, limit: 10 })).items, [run]);
   assert.deepEqual((await api.cancelRun({ space_id: spaceId, run_id: runId })).status, cancelledRun.status);
   assert.deepEqual((await api.getByKey({ space_id: spaceId, key: "spring" })).status, { type: "paused", since: 1_900_000_100_000 });
@@ -153,13 +153,13 @@ test("storefront automation is space-bound and run_automation anonymous challeng
     if (call.path.endsWith("/auth/anonymous")) {
       return { id: testId, token: "anon_tok", identity_id: "3c8e1a64-7b29-4d05-9f3e-2a6c8b0d4e17", expires_at: 2_000_000_000_000 };
     }
-    if (call.path.endsWith("/run")) return { type: "ran", run };
+    if (call.path.endsWith("/run")) return { type: "run", run };
     throw new Error(`Unexpected ${call.method} ${call.path}`);
   });
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: new SessionStorage() });
   assert.deepEqual(Object.keys(store.automation).sort(), ["run", "unsubscribe"]);
   await store.auth.openAnonymous({ type: "run_automation" }, { challenge_token: "cf-turnstile-token" });
-  assert.deepEqual(await store.automation.run({ automation_id: automationId, input: { hello: "world" } }), { type: "ran", run });
+  assert.deepEqual(await store.automation.run({ automation_id: automationId, input: { hello: "world" } }), { type: "run", run });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/spaces/${storefrontIdentity.spaceId}/auth/anonymous`, { action: { type: "run_automation" }, challenge_token: "cf-turnstile-token" }],
     ["POST", `/v1/spaces/${storefrontIdentity.spaceId}/automations/${automationId}/run`, { input: { hello: "world" } }],

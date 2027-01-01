@@ -8,9 +8,9 @@ export interface SpaceStatusCountSegments {
   collections_by_status: "active" | "draft" | "archived" | "deleting";
   records_by_status: "active" | "draft" | "scheduled" | "archived" | "deleting" | "final" | "withdrawn";
   automations_by_status: "draft" | "active" | "paused";
-  conversations_by_status: "flow" | "agent" | "waiting_for_space" | "waiting_for_identity" | "active" | "snoozed" | "resolved";
+  conversations_by_status: "flow" | "agent" | "waiting_for_space" | "waiting_for_party" | "peer_chat" | "snoozed" | "resolved";
   carts_by_status: "active" | "abandoned" | "converted" | "superseded" | "merged" | "expired";
-  identities_by_verification: "anonymous" | "verified";
+  identities_by_verification: "unverified" | "verified";
   orders_by_status: "pending" | "confirmed" | "partially_cancelled" | "cancelled";
   order_product_lines_by_status: "pending" | "confirmed" | "cancelled";
   open_recurring_subscriptions_by_status: "awaiting_activation" | "active" | "blocked" | "paused";
@@ -28,11 +28,11 @@ export type SpaceCountDayType =
   | "identities_created_day"
   | "orders_placed_day"
   | "page_views_day"
-  | "booked_slots_day"
+  | "booking_lines_day"
   | "missed_calls_day"
   | "call_seconds_day";
 
-export type SpaceCountUniqueDayType = "unique_buyers_day" | "unique_visitors_day";
+export type SpaceCountUniqueDayType = "unique_identities_day" | "unique_visitors_day" | "unique_visitors_by_sales_channel_day";
 
 export type SpaceCountSegmentedDayType =
   | "placed_value_by_market_day"
@@ -41,18 +41,20 @@ export type SpaceCountSegmentedDayType =
   | "actions_by_key_day"
   | "page_views_by_country_day"
   | "page_views_by_referrer_day"
+  | "page_views_by_sales_channel_day"
   | "calls_by_outcome_day"
   | "booked_minutes_by_resource_day"
   | "booking_lines_by_status_day"
-  | "bookings_by_sales_channel_day"
+  | "booking_lines_by_sales_channel_day"
   | "messages_sent_by_automation_day"
+  | "ai_spend_nanodollars_by_step_day"
   | "booking_lines_by_resource_day"
   | "booking_lines_by_start_hour_day"
   | "invoices_issued_by_location_day"
   | "payments_by_method_day"
-  | "payments_by_cashier_day"
+  | "payments_recorded_by_day"
   | "receivables_by_market_due_day"
-  | "sales_by_access_offering_day";
+  | "new_subscriptions_by_access_offering_day";
 
 export type SpaceCountMarketDayType =
   | "paid_value_by_location_day"
@@ -60,24 +62,112 @@ export type SpaceCountMarketDayType =
   | "invoiced_value_by_service_day"
   | "paid_value_by_resource_day"
   | "paid_value_by_method_day"
-  | "paid_value_by_cashier_day";
+  | "paid_value_recorded_by_day";
 
 export type SpaceCountLocationDayType =
   | "booking_lines_by_location_status_day"
-  | "bookings_by_location_sales_channel_day"
+  | "booking_lines_by_location_sales_channel_day"
   | "booked_minutes_by_location_resource_day";
 
 export type SpaceCountResourceDayType = "booking_lines_by_resource_status_day";
 
+export type SpaceCountBaseType =
+  | "collections"
+  | "records"
+  | "booking_services"
+  | "products"
+  | "booking_resources"
+  | "sellable_accesses"
+  | "media"
+  | "space_grants"
+  | "automations"
+  | "webhooks"
+  | "inboxes"
+  | "identity_batches"
+  | "test_spaces"
+  | "locations";
+
+export type SpaceCountMonthType =
+  | "booking_lines_month"
+  | "products_created_month"
+  | "booking_services_created_month"
+  | "records_created_month"
+  | "identities_created_month"
+  | "orders_placed_month"
+  | "page_views_month"
+  | "placed_value_by_market_month"
+  | "page_views_by_page_month"
+  | "actions_by_key_month"
+  | "page_views_by_country_month"
+  | "page_views_by_referrer_month"
+  | "page_views_by_sales_channel_month"
+  | "refunded_value_by_market_month"
+  | "unique_identities_month"
+  | "unique_visitors_month"
+  | "unique_visitors_by_sales_channel_month"
+  | "calls_by_outcome_month"
+  | "booked_minutes_by_resource_month"
+  | "booking_lines_by_status_month"
+  | "booking_lines_by_sales_channel_month"
+  | "paid_value_by_location_month"
+  | "booking_lines_by_location_status_month"
+  | "booking_lines_by_location_sales_channel_month"
+  | "messages_sent_by_automation_month"
+  | "booking_lines_by_resource_month"
+  | "booking_lines_by_resource_status_month"
+  | "booked_minutes_by_location_resource_month"
+  | "invoices_issued_by_location_month"
+  | "invoiced_value_by_location_month"
+  | "invoiced_value_by_service_month"
+  | "paid_value_by_resource_month"
+  | "payments_by_method_month"
+  | "paid_value_by_method_month"
+  | "payments_recorded_by_month"
+  | "paid_value_recorded_by_month"
+  | "receivables_by_market_due_month"
+  | "new_subscriptions_by_access_offering_month"
+  | "delivered_by_subscription_party_month"
+  | "returned_by_subscription_party_month"
+  | "agent_seconds_by_login_month"
+  | "ai_spend_nanodollars_by_login_month"
+  | "ai_spend_nanodollars_by_step_month"
+  | "model_input_tokens_by_login_month"
+  | "model_cached_input_tokens_by_login_month"
+  | "model_output_tokens_by_login_month"
+  | "embedding_tokens_by_login_month"
+  | "transcriptions_by_login_month"
+  | "call_seconds_by_login_month"
+  | "sms_by_login_month"
+  | "viber_messages_by_login_month"
+  | "whats_app_messages_by_login_month"
+  | "emails_by_login_month";
+
+export type SpaceCountOtherStatusType =
+  | "uses_by_promotion"
+  | "uses_by_promotion_code"
+  | "experiment_variant_eligible"
+  | "experiment_variant_converted"
+  | "experiment_variant_excluded"
+  | "experiment_variant_awaiting_day"
+  | "experiment_variant_kept_converted"
+  | "experiment_variant_kept_excluded"
+  | "experiment_variant_kept_unconverted_day";
+
 export type SpaceCountBookingOutcome = "attended" | "no_show" | "cancelled";
 
 export type SpaceCountReportType =
+  | SpaceCountBaseType
+  | SpaceStatusCountType
+  | SpaceCountOtherStatusType
   | SpaceCountDayType
   | SpaceCountUniqueDayType
   | SpaceCountSegmentedDayType
   | SpaceCountMarketDayType
   | SpaceCountLocationDayType
-  | SpaceCountResourceDayType;
+  | SpaceCountResourceDayType
+  | SpaceCountMonthType;
+
+export type SpaceCountType = SpaceCountReportType;
 
 export interface SpaceCountSegment<Segment extends string = string> {
   segment: Segment;
@@ -148,7 +238,7 @@ export type SpaceCountOtherValue =
   | { type: "money"; currencies: SpaceCountCurrencyValue[] };
 
 export interface SpaceCountBreakdown {
-  type: SpaceCountSegmentedDayType | SpaceCountMarketDayType | SpaceCountLocationDayType | SpaceCountResourceDayType;
+  type: SpaceCountReportType;
   market_id: string | null;
   location_id: string | null;
   booking_resource_id: string | null;
@@ -163,7 +253,7 @@ export interface SpaceCountPoint {
 }
 
 export interface SpaceCountSeries {
-  type: SpaceCountDayType | SpaceCountSegmentedDayType | SpaceCountMarketDayType | SpaceCountLocationDayType | SpaceCountResourceDayType;
+  type: SpaceCountType;
   market_id: string | null;
   location_id: string | null;
   booking_resource_id: string | null;

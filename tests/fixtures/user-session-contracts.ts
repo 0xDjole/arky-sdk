@@ -1,5 +1,5 @@
 import { epochMilliseconds } from 'arky-sdk';
-import type { AdminRequestOptions, AnonymousAction, AnonymousSession, IdentityScope, AuthToken, ChallengeChannel, ChannelCodeSent, EpochMilliseconds, OwnIdentity, ProvedChannel, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, ClientSession, UpdateIdentityMeParams, VerifyOwnChannelParams, ArkyClient, VerificationActivity } from 'arky-sdk';
+import type { AdminRequestOptions, AnonymousAction, AnonymousSession, IdentityScope, AuthToken, CodeChannel, ChannelCodeSent, EpochMilliseconds, OwnIdentity, ProvedChannel, Session, SessionState, SessionStatus, SignInCodeSent, SignInStep, StorefrontSession, UpdateIdentityMeParams, VerifyOwnChannelParams, ArkyClient, VerificationActivity } from 'arky-sdk';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -37,7 +37,7 @@ export type UserSessionContracts = [
   Assert<Equal<SessionState['type'], 'anonymous' | 'pending_code' | 'pending_pin' | 'signed_in'>>,
   Assert<Equal<Extract<Extract<SessionState, { type: 'signed_in' }>['signed_in_with'], { type: 'email' }>['email'], string>>,
   Assert<Equal<Extract<Extract<SessionState, { type: 'signed_in' }>['signed_in_with'], { type: 'phone' }>['number'], string>>,
-  Assert<Equal<ChallengeChannel['type'], 'email' | 'phone'>>,
+  Assert<Equal<CodeChannel['type'], 'email' | 'phone'>>,
   Assert<Equal<SignInCodeSent, { session_id: string; code_expires_at: EpochMilliseconds }>>,
   Assert<Equal<ChannelCodeSent, { channel: ProvedChannel; code_expires_at: EpochMilliseconds }>>,
   Assert<Equal<Parameters<ArkyClient['auth']['openAnonymous']>, [params: { space_id: string; identity_scope?: IdentityScope; action: AnonymousAction; challenge_token?: string }, options?: AdminRequestOptions]>>,
@@ -47,8 +47,8 @@ export type UserSessionContracts = [
   Assert<Missing<Session, 'superseded_at'>>,
   Assert<Missing<Session, 'revoked_at'>>,
   Assert<Equal<typeof record, Session>>,
-  Assert<Equal<keyof ClientSession, 'type' | 'id' | 'identity_id' | 'identity'>>,
-  Assert<Equal<Extract<ClientSession, { type: 'signed_in' }>['signed_in_with'], ProvedChannel>>,
+  Assert<Equal<keyof StorefrontSession, 'type' | 'id' | 'identity_id' | 'identity'>>,
+  Assert<Equal<Extract<StorefrontSession, { type: 'signed_in' }>['signed_in_with'], ProvedChannel>>,
   Assert<Equal<keyof VerifyOwnChannelParams, 'channel' | 'code'>>,
   Assert<Equal<Awaited<ReturnType<ArkyClient['auth']['channel']['verify']>>, OwnIdentity | null>>,
   Assert<Missing<ArkyClient['auth'], 'changeEmail' | 'verifyNewLogin' | 'addLogin' | 'updateLogin' | 'deleteLogin'>>,
@@ -87,9 +87,9 @@ export type UserSessionLifecycleContracts = [
   Assert<Accepts<Session, SessionCommon & { state: SignedIn; status: Revoked }>>,
   Assert<Missing<AnonymousSession, 'status'>>,
   Assert<Missing<AuthToken, 'status'>>,
-  Assert<Missing<ClientSession, 'status'>>,
-  Assert<Equal<ClientSession['type'], 'anonymous' | 'signed_in' | 'parent'>>,
-  Assert<Equal<Extract<ClientSession, { type: 'anonymous' }>, { type: 'anonymous'; id: string; identity_id: string; identity: OwnIdentity | null }>>,
+  Assert<Missing<StorefrontSession, 'status'>>,
+  Assert<Equal<StorefrontSession['type'], 'anonymous' | 'signed_in' | 'parent'>>,
+  Assert<Equal<Extract<StorefrontSession, { type: 'anonymous' }>, { type: 'anonymous'; id: string; identity_id: string; identity: OwnIdentity | null }>>,
 ];
 
 void [status, revoked, visitor, signedIn, record, refreshedAway];

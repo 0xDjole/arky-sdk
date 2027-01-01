@@ -101,15 +101,29 @@ function checked(candidate: string): E164Conversion {
   return E164.test(candidate) ? { type: "number", number: candidate } : { type: "invalid_number" };
 }
 
+function normalizeInternational(digits: string, preferred?: CountryNumbering): E164Conversion {
+  const candidates = preferred && digits.startsWith(preferred.code) ? [preferred] : Object.values(NUMBERING);
+  const numbering = candidates.find((entry) => digits.startsWith(entry.code));
+  if (numbering && numbering.national.type === "trunk") {
+    const rest = digits.slice(numbering.code.length);
+    if (rest.startsWith(numbering.national.prefix)) {
+      const subscriber = rest.slice(numbering.national.prefix.length);
+      if (subscriber.startsWith("0")) return { type: "invalid_number" };
+      return checked(`+${numbering.code}${subscriber}`);
+    }
+  }
+  return checked(`+${digits}`);
+}
+
 export function toE164(country: string, input: string): E164Conversion {
   const dialed = input.replace(SEPARATORS, "");
   if (dialed === "") return { type: "empty" };
   if (!DIALED.test(dialed)) return { type: "invalid_characters" };
-  if (dialed.startsWith("+")) return checked(dialed);
   const numbering = NUMBERING[country.trim().toUpperCase()];
+  if (dialed.startsWith("+")) return normalizeInternational(dialed.slice(1), numbering);
   if (!numbering) return { type: "unknown_country", country };
   if (dialed.startsWith(numbering.international)) {
-    return checked(`+${dialed.slice(numbering.international.length)}`);
+    return normalizeInternational(dialed.slice(numbering.international.length), numbering);
   }
   const national = numbering.national;
   if (national.type === "trunk") {

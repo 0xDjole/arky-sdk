@@ -14,6 +14,7 @@ import type {
   MinimumProgress,
   PickupCash,
   RecordPickupCashParams,
+  UndoFulfillmentDispatchParams,
   UpdateFulfillmentTrackingParams,
 } from "../types/fulfillment";
 import type { FulfillmentUnitSlots, GetFulfillmentUnitSlotsParams } from "../types/fulfillmentUnitSelection";
@@ -38,7 +39,7 @@ export const createFulfillmentApi = (apiConfig: ApiConfig) => {
 
     findByOrder(params: FindFulfillmentsByOrderParams, options?: RequestOptions): Promise<PaginatedResponse<Fulfillment>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Fulfillment>>(spacePath(space_id, "fulfillments"), {
+      return apiConfig.httpClient.get<PaginatedResponse<Fulfillment>>(spacePath(space_id, "fulfillments/by-source"), {
         ...options,
         params: query,
       });
@@ -46,7 +47,7 @@ export const createFulfillmentApi = (apiConfig: ApiConfig) => {
 
     findByRental(params: FindFulfillmentsByRentalParams, options?: RequestOptions): Promise<PaginatedResponse<Fulfillment>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Fulfillment>>(spacePath(space_id, "fulfillments"), {
+      return apiConfig.httpClient.get<PaginatedResponse<Fulfillment>>(spacePath(space_id, "fulfillments/by-source"), {
         ...options,
         params: query,
       });
@@ -72,7 +73,7 @@ export const createFulfillmentApi = (apiConfig: ApiConfig) => {
     execute(params: ActOnFulfillmentParams, options?: RequestOptions): Promise<Fulfillment> {
       if (params.command.type === "split") requireId(params.command.fulfillment_id, "fulfillment");
       return apiConfig.httpClient.post<Fulfillment>(
-        `${fulfillmentPath(params)}/execute`,
+        `${fulfillmentPath(params)}/command`,
         {
           expected_updated_at: params.expected_updated_at,
           command: params.command,
@@ -92,13 +93,21 @@ export const createFulfillmentApi = (apiConfig: ApiConfig) => {
       );
     },
 
+    undoDispatch(params: UndoFulfillmentDispatchParams, options?: RequestOptions): Promise<Fulfillment> {
+      return apiConfig.httpClient.post<Fulfillment>(
+        `${fulfillmentPath(params)}/undo-dispatch`,
+        { expected_updated_at: params.expected_updated_at },
+        options,
+      );
+    },
+
     markDelivered(params: MarkFulfillmentDeliveredParams, options?: RequestOptions): Promise<Fulfillment> {
       return apiConfig.httpClient.post<Fulfillment>(
         `${fulfillmentPath(params)}/delivered`,
         {
           expected_updated_at: params.expected_updated_at,
           delivered_at: params.delivered_at,
-          notify_user: params.notify_user,
+          notify_party: params.notify_party,
         },
         options,
       );

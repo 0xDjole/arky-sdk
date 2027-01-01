@@ -4,55 +4,53 @@ import type { PaginatedResponse } from "../types/common";
 import type {
   AccessDetail,
   AccessFindParams,
-  AccessGrantFindParams,
   CompanyDirectAccessGrant,
   CreateAccessParams,
   CreateCompanyDirectAccessGrantParams,
-  CreateDefaultAccessGrantParams,
+  CreateEveryoneAccessGrantParams,
   CreateIdentityDirectAccessGrantParams,
-  DefaultAccessGrant,
-  DefaultAccessGrantFindParams,
   DeleteAccessGrantParams,
   DeleteAccessParams,
-  DeleteDefaultAccessGrantParams,
+  DeleteEveryoneAccessGrantParams,
+  EveryoneAccessGrant,
+  EveryoneAccessGrantFindParams,
   FindCompanyDirectAccessGrantsParams,
   FindIdentityDirectAccessGrantsParams,
   FindParentAccessParams,
   GetAccessByKeyParams,
   GetAccessGrantParams,
   GetAccessParams,
-  GetDefaultAccessGrantParams,
+  GetEveryoneAccessGrantParams,
   IdentityDirectAccessGrant,
-  ListedSpaceIdentityAccess,
   UpdateAccessParams,
   UpdateCompanyDirectAccessGrantParams,
-  UpdateDefaultAccessGrantParams,
+  UpdateEveryoneAccessGrantParams,
   UpdateIdentityDirectAccessGrantParams,
 } from "../types/access";
 import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
-function requireGrantParties(params: CreateDefaultAccessGrantParams | UpdateDefaultAccessGrantParams, required: boolean) {
+function requireGrantParties(params: CreateEveryoneAccessGrantParams | UpdateEveryoneAccessGrantParams, required: boolean) {
   if ("party" in params || "conditions" in params || "scope" in params) {
     throw new TypeError("Set parties on the grant and conditions on the access definition");
   }
   if (!required && params.parties === undefined) return;
   if (!Array.isArray(params.parties) || !params.parties.length) {
-    throw new TypeError("A default access grant requires at least one party");
+    throw new TypeError("An everyone access grant requires at least one party");
   }
   const seen = new Set<string>();
   for (const party of params.parties) {
     if (
-      !["no_session", "identity_anonymous", "identity_network", "identity_private", "company", "platform_self"].includes(party?.type)
+      !["no_session", "identity_anonymous", "identity_network", "identity_space", "company", "platform_self"].includes(party?.type)
       || seen.has(party.type)
     ) {
-      throw new TypeError("A default access grant requires distinct, recognized parties");
+      throw new TypeError("An everyone access grant requires distinct, recognized parties");
     }
     seen.add(party.type);
   }
   if (seen.has("platform_self") && seen.size > 1) {
-    throw new TypeError("A platform_self default access grant must stand alone");
+    throw new TypeError("A platform_self everyone access grant must stand alone");
   }
 }
 
@@ -116,36 +114,36 @@ export const createParentAccessApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-export const createDefaultAccessGrantApi = (apiConfig: ApiConfig) => ({
-  find(params: DefaultAccessGrantFindParams, options?: RequestOptions): Promise<PaginatedResponse<DefaultAccessGrant>> {
+export const createEveryoneAccessGrantApi = (apiConfig: ApiConfig) => ({
+  find(params: EveryoneAccessGrantFindParams, options?: RequestOptions): Promise<PaginatedResponse<EveryoneAccessGrant>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<DefaultAccessGrant>>(
-      spacePath(space_id, "default-access-grants/query"),
+    return apiConfig.httpClient.post<PaginatedResponse<EveryoneAccessGrant>>(
+      spacePath(space_id, "everyone-access-grants/query"),
       body,
       options,
     );
   },
 
-  get(params: GetDefaultAccessGrantParams, options?: RequestOptions): Promise<DefaultAccessGrant> {
-    return apiConfig.httpClient.get<DefaultAccessGrant>(spaceRecordPath(params.space_id, "default-access-grants", params.id), options);
+  get(params: GetEveryoneAccessGrantParams, options?: RequestOptions): Promise<EveryoneAccessGrant> {
+    return apiConfig.httpClient.get<EveryoneAccessGrant>(spaceRecordPath(params.space_id, "everyone-access-grants", params.id), options);
   },
 
-  create(params: CreateDefaultAccessGrantParams, options?: RequestOptions): Promise<DefaultAccessGrant> {
-    requireId(params.id, "default access grant");
+  create(params: CreateEveryoneAccessGrantParams, options?: RequestOptions): Promise<EveryoneAccessGrant> {
+    requireId(params.id, "everyone access grant");
     requireGrantParties(params, true);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<DefaultAccessGrant>(spacePath(space_id, "default-access-grants"), body, options);
+    return apiConfig.httpClient.post<EveryoneAccessGrant>(spacePath(space_id, "everyone-access-grants"), body, options);
   },
 
-  update(params: UpdateDefaultAccessGrantParams, options?: RequestOptions): Promise<DefaultAccessGrant> {
+  update(params: UpdateEveryoneAccessGrantParams, options?: RequestOptions): Promise<EveryoneAccessGrant> {
     requireGrantParties(params, false);
     const { space_id, id, ...body } = params;
-    return apiConfig.httpClient.patch<DefaultAccessGrant>(spaceRecordPath(space_id, "default-access-grants", id), body, options);
+    return apiConfig.httpClient.put<EveryoneAccessGrant>(spaceRecordPath(space_id, "everyone-access-grants", id), body, options);
   },
 
-  delete(params: DeleteDefaultAccessGrantParams, options?: RequestOptions): Promise<void> {
-    return apiConfig.httpClient.delete<void>(spaceRecordPath(params.space_id, "default-access-grants", params.id), {
+  delete(params: DeleteEveryoneAccessGrantParams, options?: RequestOptions): Promise<void> {
+    return apiConfig.httpClient.delete<void>(spaceRecordPath(params.space_id, "everyone-access-grants", params.id), {
       ...options,
       params: { expected_updated_at: params.expected_updated_at },
     });
@@ -153,16 +151,6 @@ export const createDefaultAccessGrantApi = (apiConfig: ApiConfig) => ({
 });
 
 export const createAccessGrantApi = (apiConfig: ApiConfig) => ({
-  find(params: AccessGrantFindParams, options?: RequestOptions): Promise<PaginatedResponse<ListedSpaceIdentityAccess>> {
-    checkFlatQuery(params);
-    const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<ListedSpaceIdentityAccess>>(
-      spacePath(space_id, "access-grants/query"),
-      body,
-      options,
-    );
-  },
-
   findIdentityDirect(
     params: FindIdentityDirectAccessGrantsParams,
     options?: RequestOptions,

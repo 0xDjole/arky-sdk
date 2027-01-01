@@ -11,11 +11,11 @@ import { apiUrl, clientIdentity, factoryOrderToken, fixedIdFactories, ids, recor
 const reviewedWriteVerbs = new Set([
   "accept", "activate", "add", "allocate", "allow", "answer", "archive", "assign", "attach", "attend", "batch", "block", "call", "cancel", "change",
   "checkout", "clear", "close", "complete", "confirm", "connect", "copy", "correct", "create", "credit", "decline", "delete", "deliver", "detach", "dispute", "end", "enter",
-  "ensure", "erase", "execute", "expire", "finish", "forget", "grant", "identify", "import", "invite", "issue", "join", "logout", "make", "mark", "merge",
-  "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "redeem", "refresh", "register", "reissue", "release", "remove",
+  "ensure", "erase", "execute", "expire", "extend", "finish", "forget", "grant", "identify", "import", "invite", "issue", "join", "logout", "make", "mark", "merge",
+  "move", "name", "new", "on", "open", "pause", "pay", "print", "receive", "record", "recover", "redeem", "refresh", "refund", "register", "reissue", "release", "remove",
   "rename", "reopen", "reorder", "replace", "reply", "report", "request", "reschedule", "resend", "reset", "resize", "resolve", "resubscribe",
   "resume", "retain", "revoke", "save", "schedule", "select", "send", "set", "settle", "setup", "skip", "start", "step", "submit",
-  "stop", "snooze", "suspend", "switch", "take", "test", "track", "transfer", "turn", "unassign", "unblock", "unschedule", "unsubscribe", "update",
+  "stop", "snooze", "suspend", "switch", "take", "test", "track", "transfer", "turn", "unassign", "unblock", "undo", "unschedule", "unsuspend", "unsubscribe", "update",
   "upload", "use", "verify", "void", "wipe", "withdraw", "write",
 ]);
 
@@ -144,8 +144,8 @@ test("keys are arky, the group path, the method and its params, and every group'
   assert.deepEqual(shop.commerce.cart.quote.key({ space_id: ids.space, id: ids.cart }), [
     "arky", "commerce", "cart", "quote", { space_id: ids.space, id: ids.cart },
   ]);
-  assert.deepEqual(shop.space.setup.key({ space_id: ids.space }), [
-    "arky", "space", "setup", { space_id: ids.space },
+  assert.deepEqual(shop.space.getSetup.key({ space_id: ids.space }), [
+    "arky", "space", "getSetup", { space_id: ids.space },
   ]);
   assert.deepEqual(shop.me.key(), ["arky", "me"]);
 });
@@ -282,7 +282,7 @@ test("a write invalidates its group's prefix and the keys it names, then runs th
     },
   ]);
   assert.deepEqual(calls.map((call) => [call.method, call.href, call.body]), [
-    ["PATCH", `${apiUrl}/v1/spaces/${space_id}/identities/${ids.user}`, { expected_updated_at: 1, addresses: [] }],
+    ["PUT", `${apiUrl}/v1/spaces/${space_id}/identities/${ids.user}`, { expected_updated_at: 1, addresses: [] }],
   ]);
 });
 
@@ -326,7 +326,7 @@ test("a write sends its request options with the call, also a write without para
   assert.deepEqual(
     calls.map((call) => [call.method, call.href, call.body, call.headers.get("x-request-label"), call.headers.get("x-arky-order-token")]),
     [
-      ["PATCH", `${apiUrl}/v1/spaces/${ids.space}/identities/${ids.user}`, { expected_updated_at: 1 }, "staff page", null],
+      ["PUT", `${apiUrl}/v1/spaces/${ids.space}/identities/${ids.user}`, { expected_updated_at: 1 }, "staff page", null],
       ["POST", `${apiUrl}/v1/spaces/${ids.space}/orders/${ids.order}/payment-action`, null, null, factoryOrderToken],
     ],
   );
@@ -369,7 +369,7 @@ test("a person signed in at the Network space reads and deletes their own record
   const calls = recordFetch(context, (call) => (call.method === "DELETE" ? deleting : me));
   const queryClient = new QueryClient();
   const { hooks: portal } = hooksFor(networkArky(signedInStorage(ids.member, ids.session)), queryClient);
-  assert.deepEqual(portal.me.getSpaces.key(), ["arky", "me", "getSpaces", undefined]);
+  assert.deepEqual(portal.me.getSpaceIds.key(), ["arky", "me", "getSpaceIds", undefined]);
   assert.deepEqual(portal.me.getMe.key(), ["arky", "me", "getMe", undefined]);
   assert.deepEqual(await queryClient.fetchQuery(portal.me.getMe.options()), me);
   assert.deepEqual(Object.keys(portal.space.delegates.find).sort(), [
@@ -451,7 +451,7 @@ test("a delegation change evicts only that client's reads from a shared query ca
   const { hooks, queryClient } = hooksFor(client);
   const other = hooksFor(tokenArky(), queryClient).hooks;
   recordFetch(context, () => [ids.space]);
-  const options = hooks.me.getSpaces.options();
+  const options = hooks.me.getSpaceIds.options();
   await queryClient.fetchQuery(options);
   const unrelated = other.index.find.key({ space_id: ids.space });
   queryClient.setQueryData(unrelated, { items: [], cursor: null });
@@ -469,8 +469,8 @@ test("two stores for one space never share a cached page across identity scopes"
   const shared = hooks("network");
   const local = hooks("space");
   const calls = recordFetch(context, (_, n) => [n === 1 ? "shared" : "private"]);
-  const first = shared.me.getSpaces.options(undefined, { staleTime: Infinity });
-  const second = local.me.getSpaces.options(undefined, { staleTime: Infinity });
+  const first = shared.me.getSpaceIds.options(undefined, { staleTime: Infinity });
+  const second = local.me.getSpaceIds.options(undefined, { staleTime: Infinity });
   assert.notDeepEqual(first.queryKey, second.queryKey);
   assert.deepEqual(await queryClient.fetchQuery(first), ["shared"]);
   assert.deepEqual(await queryClient.fetchQuery(second), ["private"]);

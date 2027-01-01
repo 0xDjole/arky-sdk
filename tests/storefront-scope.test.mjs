@@ -43,7 +43,7 @@ test("requests send no x-arky routing headers, and a caller can't send its own A
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: new SessionStorage(storedAnonymous()) });
   await client.content.collectionRecord.get({ space_id: ids.space, id: ids.picked }, { headers: { Authorization: "Bearer forged" } });
   const sent = calls[0].headers;
-  assert.equal(calls[0].path, `/v1/spaces/${ids.space}/collection-records/${ids.picked}`);
+  assert.equal(calls[0].path, `/v1/spaces/${ids.space}/records/${ids.picked}`);
   assert.equal(sent.get("authorization"), `Bearer ${tokenA}`);
   assert.equal(sent.get("x-arky-space-id"), null);
   assert.equal(sent.get("x-arky-sales-channel-id"), null);
@@ -94,7 +94,7 @@ test("server-side rendering allows public reads but needs request-local storage 
   const serverClient = createArky({ ...idFactories, apiUrl });
   await serverClient.content.collectionRecord.get({ space_id: ids.space, id: ids.picked });
   await assert.rejects(async () => serverClient.auth.ensureSession(ids.space, { type: "checkout" }), /request-local sessionStorage adapter/);
-  await assert.rejects(async () => serverClient.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "a@example.test", language: "bs" } }), /request-local sessionStorage adapter/);
+  await assert.rejects(async () => serverClient.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "a@example.test", language: "bs" }, sms_only: false }), /request-local sessionStorage adapter/);
 });
 
 test("session storage is keyed by API URL, space and scope", (context) => {
@@ -140,10 +140,10 @@ test("a late 401 cannot replay the first account’s request under a new session
     }
     return {};
   });
-  await assert.rejects(client.space.setup({ space_id: ids.space }), { code: "session_changed" });
+  await assert.rejects(client.space.getSetup({ space_id: ids.space }), { code: "session_changed" });
   assert.deepEqual(calls.map((call) => call.headers.get("authorization")), [`Bearer ${tokenA}`]);
   assert.equal(client.session.id, ids.otherSession);
-  await client.space.setup({ space_id: ids.space });
+  await client.space.getSetup({ space_id: ids.space });
   assert.deepEqual(calls.map((call) => call.headers.get("authorization")), [`Bearer ${tokenA}`, `Bearer ${tokenB}`]);
 });
 

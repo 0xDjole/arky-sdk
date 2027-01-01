@@ -291,17 +291,17 @@ test("channel-owned inboxes with embedded agent steps and conversation lifecycle
         : conversationRecord(),
   );
   const api = support();
-  const sale = { sales_channel_id: ids.channel, market_id: ids.market };
   const agentConfig = {
     timezone: "Europe/Sarajevo",
     status: { type: "active" },
     model: { type: "anthropic", provider_id: ids.picked, model_id: "claude-sonnet-4-6", effort: "medium" },
     instructions: "Book check-ups only.",
     confirmation: "explicit",
+    sales: { type: "none" },
     access_ids: [ids.access],
     tools: {
-      slots: { instructions: "", type: { type: "find_slots", ...sale, max_range_days: 14, max_slots: 12 } },
-      book: { instructions: "", type: { type: "book", ...sale } },
+      slots: { instructions: "", type: { type: "find_slots", max_range_days: 14, max_slots: 12 } },
+      book: { instructions: "", type: { type: "book" } },
       move: { instructions: "", type: { type: "move_booking" } },
       cancel: { instructions: "", type: { type: "cancel_booking" } },
       attendance: { instructions: "", type: { type: "confirm_attendance" } },
@@ -316,13 +316,14 @@ test("channel-owned inboxes with embedded agent steps and conversation lifecycle
               mode: "keyword",
               limit: 10,
               preload: {
-                query: "checkup",
-                filters: [{ type: "boolean", key: "published", value: true }],
+                type: "preload",
+                query: { type: "text", text: "checkup" },
+                filters: [{ type: "boolean", field_id: ids.line, value: true }],
                 limit: 5,
               },
             },
-            { collection_id: replyRuleId, index_id: proposalId, mode: "semantic", limit: 10 },
-            { collection_id: returnsRuleId, index_id: inviteId, mode: "hybrid", limit: 10 },
+            { collection_id: replyRuleId, index_id: proposalId, mode: "semantic", limit: 10, preload: { type: "none" } },
+            { collection_id: returnsRuleId, index_id: inviteId, mode: "hybrid", limit: 10, preload: { type: "none" } },
           ],
         },
       },
@@ -330,28 +331,27 @@ test("channel-owned inboxes with embedded agent steps and conversation lifecycle
         instructions: "Find catalog services.",
         type: {
           type: "find_items",
-          ...sale,
-          index_id: addressId,
+          mode: "hybrid",
           limit: 12,
           preload: {
-            query: "dental",
-            mode: "hybrid",
-            types: ["booking_service"],
-            price: { min_amount: 1000, max_amount: 5000 },
+            type: "preload",
+            query: { type: "text", text: "dental" },
+            types: { type: "booking_services" },
+            price: { type: "between", min_amount: 1000, max_amount: 5000 },
             price_basis: { type: "booking_per_visit" },
             limit: 4,
           },
         },
       },
-      locations: { instructions: "", type: { type: "find_locations", preload: 5 } },
-      orders: { instructions: "", type: { type: "find_orders", preload: null } },
-      subscriptions: { instructions: "", type: { type: "find_subscriptions", preload: 3 } },
+      locations: { instructions: "", type: { type: "find_locations", preload: { type: "count", limit: 5 } } },
+      orders: { instructions: "", type: { type: "find_orders", preload: { type: "none" } } },
+      subscriptions: { instructions: "", type: { type: "find_subscriptions", preload: { type: "count", limit: 3 } } },
       identity: { instructions: "", type: { type: "read_identity", preload: true } },
       company: { instructions: "", type: { type: "read_company", preload: false } },
       records: { instructions: "", type: { type: "read_records", record_ids: [promptId], preload: true } },
       links: { instructions: "", type: { type: "read_links", links: [], follow: { type: "none" }, max_uses: 2, preload: true } },
       notes: { instructions: "", type: { type: "save_record", collection_id: promptId, status: "draft", fields: { type: "selected", field_ids: [ids.line] } } },
-      person: { instructions: "", type: { type: "hand_to_step", step_key: "team" } },
+      person: { instructions: "", type: { type: "hand_to_step", step_id: "team" } },
     },
     on_end_extract: [
       { key: "summary", trigger: { type: "on_idle", after: 1_800_000 }, collection_id: promptId, status: "active", fields: { type: "selected", field_ids: [ids.line, ids.otherLine] }, instructions: "Sum the talk up." },
@@ -389,7 +389,7 @@ test("channel-owned inboxes with embedded agent steps and conversation lifecycle
     channels: [{ key: "web", step_key: "start", default_language: "en", type: { type: "chat" }, steps: chatSteps }],
   };
   const phoneSteps = [
-    { key: "hours", type: { type: "working_hours", timezone: "Europe/Sarajevo", hours: { weekly_availability: { monday: [{ from: 28_800_000, to: 57_600_000 }] }, date_overrides: {} }, open_step_key: "menu", closed_step_key: "closed" } },
+    { key: "hours", type: { type: "branch_working_hours", timezone: "Europe/Sarajevo", hours: { weekly_availability: { monday: [{ from: 28_800_000, to: 57_600_000 }] }, date_overrides: {} }, open_step_key: "menu", closed_step_key: "closed" } },
     { key: "menu", type: { type: "menu_play", media_id: "6c1e9a47-2b58-4f03-8d6a-1e7c3b9f5a20", options: [{ digit: 1, next_step_key: "agent" }, { digit: 2, next_step_key: "places" }], no_answer_step_key: "ring" } },
     { key: "places", type: { type: "menu_speak", text: { bs: "Za Sarajevo pritisnite jedan." }, options: [{ digit: 1, next_step_key: "ring" }], no_answer_step_key: "closed" } },
     { key: "agent", type: { type: "voice_agent", config: agentConfig, voice: { type: "eleven_labs", provider_id: ids.picked, voice_id: "support" }, greeting: { bs: "Dobar dan." }, verification: "pin_or_link", recording: { type: "keep", period: 30 }, max_duration: 600_000, silence_timeout: 15_000, hand_over_step_key: "ring" } },
@@ -409,7 +409,7 @@ test("channel-owned inboxes with embedded agent steps and conversation lifecycle
         default_language: "bs",
         type: { type: "sms", provider_id: phoneNumberId },
         steps: [
-          { key: "assistant", type: { type: "phone_message_agent", config: agentConfig, verification: "caller_id", hand_over_step_key: "team" } },
+          { key: "assistant", type: { type: "message_agent", config: agentConfig, verification: "caller_id", hand_over_step_key: "team" } },
           { key: "team", type: { type: "hand_off_to_team" } },
         ],
       },
@@ -579,7 +579,7 @@ test("a call read keeps a recording that is starting or failed and a proposal re
     identity_id: ids.user,
     acting: { type: "self_only" },
     command: { type: "cancel_booking", order_id: ids.order, order_line_id: ids.line },
-    state: { type: "refused", confirmation: { type: "spoken", caller_text: "Yes, cancel it.", proof: "caller_id" }, reason: "not_sold", at: 1_900_000_003_000 },
+    state: { type: "refused", confirmation: { type: "spoken", caller_text: { type: "text", text: "Yes, cancel it." }, proof: "caller_id" }, reason: "not_sold", at: 1_900_000_003_000 },
   };
   const starting = callMessage({ recording: { type: "starting", claim }, proposals: [proposal] });
   const failed = callMessage({ recording: { type: "failed", error }, proposals: [proposal] });
@@ -594,7 +594,7 @@ test("a call read keeps a recording that is starting or failed and a proposal re
 
 test("a call read keeps a booking the caller confirmed via phone_link delivery and the link refusals, as the Server sends them", async (context) => {
   const interval = { from: 1_900_000_600_000, to: 1_900_002_400_000 };
-  const terms = { booking_service_id: ids.picked, service_updated_at: at, offering_updated_at: at, price_id: ids.line, price_updated_at: at, unit_price: 0 };
+  const terms = { service_updated_at: at, offering_updated_at: at, price_id: ids.line, price_updated_at: at, unit_price: 0 };
   const command = {
     type: "book",
     sales_channel_id: "8cbd3bc5-dc3e-4696-a11a-a7e75979f9ba",
@@ -608,10 +608,11 @@ test("a call read keeps a booking the caller confirmed via phone_link delivery a
     record: { type: "none" },
     delivery: { type: "phone_link", number: "+38761234567" },
   };
-  const confirmation = { type: "spoken", caller_text: "Yes, text me the link.", proof: "caller_id" };
+  const confirmation = { type: "spoken", caller_text: { type: "text", text: "Yes, text me the link." }, proof: "caller_id" };
   const sent = { id: proposalId, step_id: stepId, identity_id: ids.user, acting: { type: "self_only" }, command, state: { type: "link_sent", confirmation, at: 1_900_000_004_000 } };
+  const erasedSent = { id: proposalId, step_id: stepId, identity_id: ids.user, acting: { type: "self_only" }, command, state: { type: "link_sent", confirmation: { type: "spoken", caller_text: { type: "none" }, proof: "caller_id" }, at: 1_900_000_004_500 } };
   const refusals = ["contact_proof_required", "link_unavailable", "too_many_links", "authority_changed"].map((reason) => ({ ...sent, state: { type: "refused", confirmation, reason, at: 1_900_000_005_000 } }));
-  const message = callMessage({ proposals: [sent, ...refusals] });
+  const message = callMessage({ proposals: [sent, erasedSent, ...refusals] });
   const calls = recordFetch(context, () => message);
   assert.deepEqual(await support().call.get({ space_id: SPACE_ID, conversation_id: conversationId, message_id: messageId }), message);
   assert.equal(calls.length, 1);
@@ -695,10 +696,10 @@ test("staff start a chat with a user, with or without files, and a reply carries
   const calls = recordFetch(context, () => answer);
   const api = support().inboxConversation;
   const start = { space_id: SPACE_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, language: "bs", subject: "Nalaz", text: "Nalaz je stigao." };
-  assert.deepEqual(await api.startChat(start), answer);
+  assert.deepEqual(await api.startWithIdentity(start), answer);
   const scan = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "scan.png", { type: "image/png" });
   const report = new File(["%PDF-1.4 %%EOF"], "report.pdf", { type: "application/pdf" });
-  await api.startChat({ ...start, files: [scan, report] });
+  await api.startWithIdentity({ ...start, files: [scan, report] });
   await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Evo slike.", delivery: "chat", files: [scan] });
   await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", delivery: "chat", files: [] });
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
@@ -730,7 +731,7 @@ test("staff text a user straight into their Phone thread of one inbox and reopen
   const texted = { conversation: thread, message: messageRecord(staffReply("Vrijeme je za kontrolu.", { type: "outgoing", message_ids: ["9e3b5d17-2c48-4a60-8f1d-7b2e4c6a9d03"] })) };
   const calls = recordFetch(context, (call) => call.path.endsWith("/reopen") ? reopened : texted);
   const api = support().inboxConversation;
-  assert.deepEqual(await api.sendIdentityPhoneMessage({ space_id: SPACE_ID, identity_id: ids.user, inbox_id: inboxId, id: messageId, text: "Vrijeme je za kontrolu." }), texted);
+  assert.deepEqual(await api.sendIdentityPhoneMessage({ space_id: SPACE_ID, identity_id: ids.user, inbox_id: inboxId, id: messageId, text: "Vrijeme je za kontrolu.", resolve: false }), texted);
   await api.sendIdentityPhoneMessage({ space_id: SPACE_ID, identity_id: ids.user, inbox_id: promptId, id: promptId, text: "Vidimo se.", resolve: true });
   assert.deepEqual(await api.reopen({ space_id: SPACE_ID, conversation_id: conversationId, newest_message_sequence: 4 }), reopened);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -850,8 +851,7 @@ test("conversation invites are created, listed, revoked, and redeemed exclusivel
     space_id: SPACE_ID,
     conversation_id: conversationId,
     by_identity_id: ids.member,
-    role: "space",
-    target: { type: "identity", identity_id: ids.member },
+    target: { type: "party", identity_id: ids.member },
     expires_at: at + 3_600_000,
     status: { type: "pending" },
     created_at: at,
@@ -859,7 +859,7 @@ test("conversation invites are created, listed, revoked, and redeemed exclusivel
   };
   const createdReply = { invite, token: "inv_secret_token" };
   const revokedInvite = { ...invite, status: { type: "revoked", at: at + 5_000 }, updated_at: at + 5_000 };
-  const redeemedReply = { conversation_id: conversationId, role: "space", invite: { ...invite, status: { type: "accepted", identity_id: ids.member, at: at + 2_000 } } };
+  const redeemedReply = { conversation_id: conversationId, invite: { ...invite, status: { type: "accepted", identity_id: ids.member, at: at + 2_000 } } };
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET") return { items: [invite], cursor: null };
     if (call.method === "DELETE") return revokedInvite;
@@ -873,7 +873,6 @@ test("conversation invites are created, listed, revoked, and redeemed exclusivel
       space_id: SPACE_ID,
       conversation_id: conversationId,
       id: inviteId,
-      role: "space",
       target: { type: "identity", identity_id: ids.member },
       expires_in_seconds: 3600,
     }),
@@ -892,12 +891,12 @@ test("conversation invites are created, listed, revoked, and redeemed exclusivel
     redeemedReply,
   );
   await assert.rejects(
-    async () => api.createInvite({ space_id: SPACE_ID, conversation_id: conversationId, id: "not-uuid", role: "space", target: { type: "identity", identity_id: ids.member } }),
+    async () => api.createInvite({ space_id: SPACE_ID, conversation_id: conversationId, id: "not-uuid", target: { type: "identity", identity_id: ids.member } }),
     TypeError,
   );
   const base = `/v1/spaces/${SPACE_ID}/inbox-conversations/${conversationId}/invites`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", base, {}, { id: inviteId, role: "space", target: { type: "identity", identity_id: ids.member }, expires_in_seconds: 3600 }],
+    ["POST", base, {}, { id: inviteId, target: { type: "identity", identity_id: ids.member }, expires_in_seconds: 3600 }],
     ["GET", base, { cursor: "next" }, null],
     ["DELETE", `${base}/${inviteId}`, { expected_updated_at: String(at) }, null],
     ["POST", `/v1/spaces/${ids.space}/inbox-conversations/invites/redeem`, {}, { token: "inv_secret_token", pin: "1234" }],
@@ -970,7 +969,7 @@ test("findClient lists the patient's own chats with read positions and no staff 
   const page = { items: [storefrontConversation()], cursor: "threads:3" };
   const calls = recordFetch(context, () => page);
   const params = { index: "conversations", limit: 20, cursor: "threads:2" };
-  const found = await storefront().support.inboxConversation.findClient({ space_id: ids.space, ...params });
+  const found = await storefront().support.inboxConversation.findOwn({ space_id: ids.space, ...params });
   assert.deepEqual(found, page);
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${ids.space}/inbox-conversations/query`, {}, params],
@@ -983,7 +982,7 @@ test("a signed-in user pages her chats via support.inboxConversation.find and re
   assert.equal("findAll" in client.support.inboxConversation, false);
   assert.deepEqual(await client.support.inboxConversation.find({ space_id: ids.space, index: "conversations", limit: 20, cursor: "threads:2" }), { items: [], cursor: null });
   assert.deepEqual(await client.support.inboxConversation.findMessages({ space_id: ids.space, conversation_id: conversationId, after_sequence: 7 }), { items: [], cursor: null });
-  assert.deepEqual(await client.support.inboxConversation.findClientMessages({ space_id: ids.space, conversation_id: conversationId, after_sequence: 7 }), { items: [], cursor: null });
+  assert.deepEqual(await client.support.inboxConversation.findOwnMessages({ space_id: ids.space, conversation_id: conversationId, after_sequence: 7 }), { items: [], cursor: null });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", `/v1/spaces/${ids.space}/inbox-conversations/query`, {}, { index: "conversations", limit: 20, cursor: "threads:2" }],
     ["GET", `/v1/spaces/${ids.space}/inbox-conversations/${conversationId}/messages`, { after_sequence: "7" }, null],

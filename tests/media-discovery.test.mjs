@@ -97,7 +97,7 @@ test('A spoken prompt is made under the app-picked media id with its login and v
 test('The one type of a file says who may see it and what it is, and only a public file has an address', () => {
   const file = url => ({ size_bytes: 10, sha256: 'a'.repeat(64), ...(url ? { url } : {}) });
   const picture = url => ({ ...file(url), width_px: 20, height_px: 10 });
-  const sizes = url => Object.fromEntries(['original', 'thumbnail', 'small', 'medium', 'large'].map(size => [size, picture(url && `${url}/${size}`)]));
+  const sizes = url => ['thumbnail', 'small', 'medium', 'large'].map(size => ({ type: size, image: picture(url && `${url}/${size}`) }));
   const media = type => ({ id: '6c1e9a47-2b58-4f03-8d6a-1e7c3b9f5a20', space_id: SPACE_ID, file_name: 'file', type, created_at: 1, updated_at: 1 });
   const known = [
     ['public_image', 'public', 'image'], ['public_video', 'public', 'video'], ['public_audio', 'public', 'audio'], ['public_pdf', 'public', 'pdf'],
@@ -108,10 +108,10 @@ test('The one type of a file says who may see it and what it is, and only a publ
     assert.equal(mediaVisibility({ type }), visibility, type);
     assert.equal(mediaContentType({ type }), content, type);
   }
-  const image = media({ type: 'public_image', generation_id: 'generation', alt: { type: 'none' }, format: 'png', ...sizes('https://media.test/logo') });
+  const image = media({ type: 'public_image', generation_id: 'generation', alt: { type: 'none' }, format: 'png', original: picture('https://media.test/logo/original'), sizes: sizes('https://media.test/logo') });
   assert.equal(getImageUrl(image), 'https://media.test/logo/original');
   assert.equal(getImageUrl(image, 'small'), 'https://media.test/logo/small');
   assert.equal(getImageUrl(media({ type: 'public_pdf', generation_id: 'generation', original: file('https://media.test/menu.pdf') })), 'https://media.test/menu.pdf');
-  assert.equal(getImageUrl(media({ type: 'private_space_image', format: 'png', ...sizes(null) })), null);
+  assert.equal(getImageUrl(media({ type: 'private_space_image', format: 'png', sizes: sizes(null) })), null);
   assert.equal(getImageUrl(null), null);
 });

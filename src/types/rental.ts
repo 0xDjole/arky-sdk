@@ -1,5 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { OptionalText, PostalAddressInput, SortDirection, When } from "./common";
+import type { Tracking } from "./fulfillment";
 import type { ProductReference } from "./product";
 import type { ReturnStatus } from "./return";
 
@@ -11,31 +12,27 @@ export type RentalEndCause =
 export type RentalStatus =
   | { type: "waiting" }
   | { type: "withdrawn"; withdrawn_at: EpochMilliseconds }
-  | { type: "active"; grant_item_id: string }
+  | { type: "active" }
   | {
-      type: "ending_manual";
-      grant_item_id: string;
+      type: "ending_by_space";
       requested_at: EpochMilliseconds;
       reason: string;
       return_due: When;
     }
   | {
-      type: "ending_platform";
-      grant_item_id: string;
+      type: "ending_by_platform";
       requested_at: EpochMilliseconds;
       cause: RentalEndCause;
     }
   | {
-      type: "closed_manual";
-      grant_item_id: string;
+      type: "closed_by_space";
       requested_at: EpochMilliseconds;
       reason: string;
       return_due: When;
       closed_at: EpochMilliseconds;
     }
   | {
-      type: "closed_platform";
-      grant_item_id: string;
+      type: "closed_by_platform";
       requested_at: EpochMilliseconds;
       cause: RentalEndCause;
       closed_at: EpochMilliseconds;
@@ -75,9 +72,7 @@ export type RentalReplacementMethod =
   | { type: "pickup" };
 
 export interface RentalReplacement {
-  predecessor_inventory_unit_id: string;
   predecessor_fulfillment_line_id: string;
-  predecessor_unit_index: number;
   overlap_authorized: boolean;
 }
 
@@ -91,7 +86,6 @@ export type RentalCommand =
       method: RentalReplacementMethod;
     }
   | { type: "end"; reason: string; return_due: When }
-  | { type: "close" }
   | { type: "resume" }
   | { type: "cancel_issue"; fulfillment_id: string; fulfillment_line_id: string };
 
@@ -140,14 +134,13 @@ export interface ActOnRentalParams extends GetRentalParams {
 export type UserRentalStatus =
   | { type: "waiting" }
   | { type: "withdrawn"; withdrawn_at: EpochMilliseconds }
-  | { type: "active"; grant_item_id: string }
+  | { type: "active" }
   | {
       type: "ending";
-      grant_item_id: string;
       requested_at: EpochMilliseconds;
       return_due: When;
     }
-  | { type: "closed"; grant_item_id: string; closed_at: EpochMilliseconds };
+  | { type: "closed"; closed_at: EpochMilliseconds };
 
 export type UserRentalUnitDelivery =
   | {
@@ -161,6 +154,7 @@ export type UserRentalUnitDelivery =
       fulfillment_id: string;
       fulfillment_line_id: string;
       unit_index: number;
+      trackings: Tracking[];
       sent_at: EpochMilliseconds;
     }
   | {
@@ -168,11 +162,12 @@ export type UserRentalUnitDelivery =
       fulfillment_id: string;
       fulfillment_line_id: string;
       unit_index: number;
+      trackings: Tracking[];
       sent_at: EpochMilliseconds;
       delivered_at: EpochMilliseconds;
     };
 
-export type RentalReturnDisposition = "restocked" | "written_off";
+export type RentalReturnDisposition = "restocked" | "set_aside" | "written_off";
 
 export type RentalReturnState =
   | { type: "awaiting_receipt" }
@@ -219,7 +214,7 @@ export type FindUserRentalsParams = FindUserRentalsPage & { space_id: string } &
     | { grant_ids?: string[]; company_id?: string; company_location_id: string }
   );
 
-export type ClientRentalFindParams = FindUserRentalsParams &
+export type StorefrontRentalFindParams = FindUserRentalsParams &
   Pick<RentalFindParams, "index" | "status" | "sort_field" | "sort_direction">;
 
 export interface GetUserRentalParams {

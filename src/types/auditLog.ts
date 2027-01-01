@@ -1,7 +1,9 @@
 import type { DataResidency, RetentionPolicy, SpaceRetention } from "./common";
 import type { EpochMilliseconds } from "./time";
-import type { InvoiceNumberingTarget } from "./invoice";
+import type { InvoiceCounterTarget } from "./invoice";
+import type { JobTypeName } from "./job";
 import type { CheckoutMode } from "./permission";
+import type { PriceChoice } from "./price";
 
 export type AuditActor =
   | { type: "session"; identity_id: string; session_id: string }
@@ -11,8 +13,8 @@ export type AuditActor =
   | { type: "api_token"; identity_id: string; api_token_id: string }
   | { type: "api_token_with_ip"; identity_id: string; api_token_id: string; ip: string }
   | { type: "agent"; step_id: string; conversation_message_id: string }
-  | { type: "anonymous" }
-  | { type: "anonymous_with_ip"; ip: string }
+  | { type: "no_session" }
+  | { type: "no_session_with_ip"; ip: string }
   | { type: "platform" };
 
 export type AuditSubjectType =
@@ -29,13 +31,14 @@ export type AuditSubjectType =
   | "booking_offering"
   | "access_offering"
   | "company_location"
-  | "company_access_grant"
+  | "company_grant"
   | "subscription"
   | "company"
   | "price"
-  | "space_access_grant"
+  | "space_grant"
+  | "direct_grant"
   | "agent_access_grant"
-  | "default_access_grant"
+  | "everyone_access_grant"
   | "api_token"
   | "access"
   | "conversation"
@@ -66,8 +69,6 @@ export type AuditSubjectType =
   | "fiscal_device_token"
   | "fiscal_receipt"
   | "suppression"
-  | "phone_number"
-  | "email_address"
   | "inbox"
   | "sales_channel"
   | "zone"
@@ -76,7 +77,7 @@ export type AuditSubjectType =
   | "shipping_method"
   | "order_credit"
   | "invoice"
-  | "payment_method"
+  | "saved_card"
   | "experiment"
   | "session"
   | "layout"
@@ -84,7 +85,12 @@ export type AuditSubjectType =
   | "index"
   | "job";
 
-export type AuditCollectionAudit = { type: "none" } | { type: "reads" } | { type: "writes" } | { type: "reads_and_writes" };
+export interface AuditSubject {
+  type: AuditSubjectType;
+  id: string;
+}
+
+export type AuditCollectionAudit = { type: "none" } | { type: "writes" } | { type: "reads_and_writes" };
 
 export type AuditConfirmationMethod = { type: "phone_code" } | { type: "phone_link" } | { type: "email_code" } | { type: "email_link" };
 
@@ -94,45 +100,65 @@ export interface AuditConfirmationProof {
 }
 
 export type AuditLogType =
-  | { type: "space_access_grant_created"; grant_id: string }
-  | { type: "space_access_grant_updated"; grant_id: string }
-  | { type: "space_access_grant_deleted"; grant_id: string }
-  | { type: "space_identity_access_grant_created"; grant_id: string; identity_id: string }
-  | { type: "space_identity_access_grant_updated"; grant_id: string; identity_id: string }
-  | { type: "space_identity_access_grant_deleted"; grant_id: string; identity_id: string }
-  | { type: "agent_access_grant_created"; grant_id: string; step_id: string; inbox_id: string }
-  | { type: "agent_access_grant_updated"; grant_id: string; step_id: string; inbox_id: string }
-  | { type: "agent_access_grant_deleted"; grant_id: string; step_id: string; inbox_id: string }
-  | { type: "default_access_grant_created"; grant_id: string }
-  | { type: "default_access_grant_updated"; grant_id: string }
-  | { type: "default_access_grant_deleted"; grant_id: string }
+  | { type: "space_grant_invite_created"; grant_id: string; access_ids: string[] }
+  | { type: "space_grant_invite_updated"; grant_id: string; access_ids: string[] }
+  | { type: "space_grant_invite_deleted"; grant_id: string; access_ids: string[] }
+  | { type: "space_grant_created"; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "space_grant_updated"; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "space_grant_enabled"; grant_id: string; identity_id: string }
+  | { type: "space_grant_disabled"; grant_id: string; identity_id: string }
+  | { type: "space_grant_deleted"; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "identity_direct_grant_created"; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "identity_direct_grant_updated"; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "identity_direct_grant_deleted"; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "company_direct_grant_created"; grant_id: string; company_id: string; access_ids: string[] }
+  | { type: "company_direct_grant_updated"; grant_id: string; company_id: string; access_ids: string[] }
+  | { type: "company_direct_grant_deleted"; grant_id: string; company_id: string; access_ids: string[] }
+  | { type: "agent_access_grant_created"; grant_id: string; step_id: string; inbox_id: string; access_ids: string[] }
+  | { type: "agent_access_grant_updated"; grant_id: string; step_id: string; inbox_id: string; access_ids: string[] }
+  | { type: "agent_access_grant_deleted"; grant_id: string; step_id: string; inbox_id: string; access_ids: string[] }
+  | { type: "everyone_access_grant_created"; grant_id: string; access_ids: string[] }
+  | { type: "everyone_access_grant_updated"; grant_id: string; access_ids: string[] }
+  | { type: "everyone_access_grant_deleted"; grant_id: string; access_ids: string[] }
   | { type: "access_created"; access_id: string }
   | { type: "access_updated"; access_id: string }
   | { type: "access_deleted"; access_id: string }
-  | { type: "identity_delegate_granted"; identity_id: string; delegate_identity_id: string; grant_id: string }
-  | { type: "identity_delegate_revoked"; identity_id: string; delegate_identity_id: string; grant_id: string }
+  | { type: "delegate_grant_created"; identity_id: string; delegate_identity_id: string; grant_id: string; access_ids: string[] }
+  | { type: "delegate_grant_deleted"; identity_id: string; delegate_identity_id: string; grant_id: string; access_ids: string[] }
+  | { type: "delegate_grant_invite_created"; identity_id: string; grant_id: string; access_ids: string[] }
+  | { type: "delegate_grant_invite_updated"; identity_id: string; grant_id: string; access_ids: string[] }
+  | { type: "delegate_grant_invite_deleted"; identity_id: string; grant_id: string; access_ids: string[] }
   | { type: "identity_created"; identity_id: string }
+  | { type: "identity_added"; identity_id: string }
   | { type: "identity_updated"; identity_id: string }
   | { type: "identity_read"; identity_id: string }
+  | { type: "identity_file_read"; identity_id: string }
   | { type: "identity_list_read" }
   | { type: "identity_erased"; identity_id: string }
   | { type: "identity_merged"; source_identity_id: string; target_identity_id: string }
   | { type: "identity_exported"; identity_id: string }
-  | { type: "identity_recovery_started"; identity_id: string; recovery_id: string }
-  | { type: "identity_recovery_refused"; identity_id: string; recovery_id: string }
-  | { type: "identity_recovery_completed"; identity_id: string; recovery_id: string }
-  | { type: "identity_suspended"; identity_id: string; reason: string }
+  | { type: "identity_recovery_started"; identity_id: string; session_id: string }
+  | { type: "identity_recovery_refused"; identity_id: string }
+  | { type: "identity_recovery_completed" }
+  | { type: "identity_suspended"; identity_id: string }
   | { type: "identity_unsuspended"; identity_id: string }
   | { type: "space_created" }
   | { type: "space_updated" }
+  | { type: "space_suspended" }
+  | { type: "space_resumed" }
+  | { type: "space_archiving" }
+  | { type: "space_archived" }
+  | { type: "space_network_type_changed" }
+  | { type: "space_ownership_transferred"; from_identity_id: string; to_identity_id: string }
+  | { type: "space_test_delivery_updated" }
   | {
       type: "space_privacy_changed";
       residency_from: DataResidency;
       residency_to: DataResidency;
-      retention_from: SpaceRetention;
-      retention_to: SpaceRetention;
+      retention_from: SpaceRetention[];
+      retention_to: SpaceRetention[];
     }
-  | { type: "space_deleted" }
+  | { type: "space_deleted"; space_id: string }
   | { type: "location_created"; location_id: string }
   | { type: "location_updated"; location_id: string }
   | { type: "location_deleted"; location_id: string }
@@ -155,27 +181,28 @@ export type AuditLogType =
   | { type: "api_token_created"; identity_id: string; api_token_id: string }
   | { type: "api_token_deleted"; identity_id: string; api_token_id: string }
   | { type: "api_token_revoked"; identity_id: string; api_token_id: string }
-  | { type: "job_retried"; job_id: string }
-  | { type: "job_dismissed"; job_id: string }
+  | { type: "job_retried"; job_id: string; job_type: JobTypeName }
+  | { type: "job_dismissed"; job_id: string; job_type: JobTypeName }
   | { type: "session_revoked"; identity_id: string; session_id: string }
   | { type: "space_open_dispute_acknowledged"; payment_id: string }
-  | { type: "sign_in_succeeded"; identity_id: string; session_id: string }
+  | { type: "space_retained_records_acknowledged" }
+  | { type: "sign_in_succeeded" }
   | { type: "sign_in_failed"; identity_id: string }
   | { type: "sign_in_failed_unknown_identity" }
-  | { type: "pin_set"; identity_id: string }
-  | { type: "pin_verified"; identity_id: string; session_id: string }
+  | { type: "pin_set" }
+  | { type: "pin_verified"; identity_id: string }
   | { type: "pin_failed"; identity_id: string }
   | { type: "pin_locked"; identity_id: string }
-  | { type: "pin_changed"; identity_id: string }
+  | { type: "pin_changed" }
   | { type: "company_location_created"; company_id: string; company_location_id: string }
   | { type: "company_location_updated"; company_id: string; company_location_id: string }
   | { type: "company_location_deleted"; company_id: string; company_location_id: string }
-  | { type: "company_access_grant_created"; company_id: string; grant_id: string }
-  | { type: "company_access_grant_updated"; company_id: string; grant_id: string }
-  | { type: "company_access_grant_deleted"; company_id: string; grant_id: string }
-  | { type: "company_identity_access_grant_created"; company_id: string; grant_id: string; identity_id: string }
-  | { type: "company_identity_access_grant_updated"; company_id: string; grant_id: string; identity_id: string }
-  | { type: "company_identity_access_grant_deleted"; company_id: string; grant_id: string; identity_id: string }
+  | { type: "company_grant_invite_created"; company_id: string; grant_id: string; access_ids: string[] }
+  | { type: "company_grant_invite_updated"; company_id: string; grant_id: string; access_ids: string[] }
+  | { type: "company_grant_invite_deleted"; company_id: string; grant_id: string; access_ids: string[] }
+  | { type: "company_grant_created"; company_id: string; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "company_grant_updated"; company_id: string; grant_id: string; identity_id: string; access_ids: string[] }
+  | { type: "company_grant_deleted"; company_id: string; grant_id: string; identity_id: string; access_ids: string[] }
   | { type: "company_created"; company_id: string }
   | { type: "company_updated"; company_id: string }
   | { type: "company_deleted"; company_id: string }
@@ -227,9 +254,9 @@ export type AuditLogType =
   | { type: "inbox_created"; inbox_id: string }
   | { type: "inbox_updated"; inbox_id: string }
   | { type: "inbox_deleted"; inbox_id: string }
-  | { type: "promotion_code_created"; promotion_code_id: string }
-  | { type: "promotion_code_updated"; promotion_code_id: string }
-  | { type: "promotion_code_deleted"; promotion_code_id: string }
+  | { type: "promotion_code_created"; promotion_code_id: string; promotion_id: string }
+  | { type: "promotion_code_updated"; promotion_code_id: string; promotion_id: string }
+  | { type: "promotion_code_deleted"; promotion_code_id: string; promotion_id: string }
   | { type: "promotion_created"; promotion_id: string }
   | { type: "promotion_updated"; promotion_id: string }
   | { type: "promotion_deleted"; promotion_id: string }
@@ -239,9 +266,9 @@ export type AuditLogType =
   | { type: "access_offering_created"; access_offering_id: string }
   | { type: "access_offering_updated"; access_offering_id: string }
   | { type: "access_offering_deleted"; access_offering_id: string }
-  | { type: "price_created"; price_id: string }
-  | { type: "price_updated"; price_id: string }
-  | { type: "price_deleted"; price_id: string }
+  | { type: "price_created"; price_id: string; price_list_id: string; choice: PriceChoice }
+  | { type: "price_updated"; price_id: string; price_list_id: string; choice: PriceChoice }
+  | { type: "price_deleted"; price_id: string; price_list_id: string; choice: PriceChoice }
   | { type: "product_created"; product_id: string }
   | { type: "product_updated"; product_id: string }
   | { type: "product_deleted"; product_id: string }
@@ -261,14 +288,13 @@ export type AuditLogType =
   | { type: "inventory_item_updated"; inventory_item_id: string }
   | { type: "inventory_item_deleted"; inventory_item_id: string }
   | { type: "inventory_level_created"; inventory_level_id: string }
-  | { type: "inventory_level_updated"; inventory_level_id: string }
   | { type: "inventory_level_deleted"; inventory_level_id: string }
   | { type: "inventory_unit_created"; inventory_unit_id: string }
   | { type: "inventory_unit_updated"; inventory_unit_id: string }
   | { type: "inventory_movement_created"; inventory_movement_id: string }
-  | { type: "booking_offering_created"; booking_offering_id: string }
-  | { type: "booking_offering_updated"; booking_offering_id: string }
-  | { type: "booking_offering_deleted"; booking_offering_id: string }
+  | { type: "booking_offering_created"; booking_offering_id: string; booking_service_id: string }
+  | { type: "booking_offering_updated"; booking_offering_id: string; booking_service_id: string }
+  | { type: "booking_offering_deleted"; booking_offering_id: string; booking_service_id: string }
   | { type: "booking_resource_created"; booking_resource_id: string }
   | { type: "booking_resource_updated"; booking_resource_id: string }
   | { type: "booking_resource_deleted"; booking_resource_id: string }
@@ -281,20 +307,18 @@ export type AuditLogType =
   | { type: "layout_created"; layout_id: string }
   | { type: "layout_updated"; layout_id: string }
   | { type: "layout_deleted"; layout_id: string }
-  | { type: "layout_element_created"; layout_element_id: string }
-  | { type: "layout_element_updated"; layout_element_id: string }
-  | { type: "layout_element_deleted"; layout_element_id: string }
+  | { type: "layout_element_created"; layout_element_id: string; layout_id: string }
+  | { type: "layout_element_updated"; layout_element_id: string; layout_id: string }
+  | { type: "layout_element_deleted"; layout_element_id: string; layout_id: string }
   | { type: "cart_created"; cart_id: string }
   | { type: "cart_updated"; cart_id: string }
-  | { type: "cart_converted"; cart_id: string }
   | { type: "cart_offer_sent"; cart_id: string }
   | { type: "cart_confirmed"; cart_id: string; order_id: string; confirmation_id: string; mode: CheckoutMode; proofs: AuditConfirmationProof[] }
-  | { type: "order_created"; order_id: string }
+  | { type: "order_created"; cart_id: string; order_id: string }
   | { type: "order_updated"; order_id: string }
   | { type: "order_confirmed"; order_id: string }
-  | { type: "order_payment_received"; order_id: string }
   | { type: "order_cancelled"; order_id: string }
-  | { type: "order_receipt_resend_requested"; order_id: string }
+  | { type: "order_copy_resend_requested"; order_id: string }
   | { type: "order_product_line_updated"; order_id: string; order_line_id: string }
   | { type: "order_product_line_cancelled"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_updated"; order_id: string; order_line_id: string }
@@ -306,17 +330,17 @@ export type AuditLogType =
   | { type: "order_booking_line_cancelled"; order_id: string; order_line_id: string }
   | { type: "order_booking_line_reminder_requested"; order_id: string; order_line_id: string; automation_node_id: string }
   | { type: "order_credit_created"; order_id: string; order_credit_id: string }
-  | { type: "order_credit_voided"; reason: string; order_id: string; order_credit_id: string }
+  | { type: "order_credit_voided"; order_id: string; order_credit_id: string }
   | { type: "subscription_activated"; grant_id: string }
   | { type: "subscription_updated"; grant_id: string }
   | { type: "subscription_blocked"; grant_id: string }
   | { type: "subscription_paused"; grant_id: string }
   | { type: "subscription_resumed"; grant_id: string }
-  | { type: "subscription_cancelled"; grant_id: string }
+  | { type: "subscription_ended"; grant_id: string }
   | { type: "subscription_cancellation_accepted"; grant_id: string }
   | { type: "subscription_switched"; grant_id: string }
   | { type: "subscription_renewal_skipped"; grant_id: string }
-  | { type: "subscription_payment_method_changed"; grant_id: string }
+  | { type: "subscription_saved_card_changed"; grant_id: string }
   | { type: "fulfillment_created"; fulfillment_id: string }
   | { type: "fulfillment_ready"; fulfillment_id: string }
   | { type: "fulfillment_dispatched"; fulfillment_id: string }
@@ -327,11 +351,11 @@ export type AuditLogType =
   | { type: "return_requested"; return_id: string }
   | { type: "return_opened"; return_id: string }
   | { type: "return_approved"; return_id: string }
-  | { type: "return_destination_decided"; return_id: string }
+  | { type: "return_location_chosen"; return_id: string }
   | { type: "return_declined"; return_id: string }
   | { type: "return_cancelled"; return_id: string }
   | { type: "return_received"; return_id: string }
-  | { type: "return_disposed"; return_id: string }
+  | { type: "return_decided"; return_id: string }
   | { type: "return_missing"; return_id: string }
   | { type: "return_tracking_updated"; return_id: string }
   | { type: "return_closed"; return_id: string }
@@ -345,11 +369,12 @@ export type AuditLogType =
   | { type: "refund_created"; order_id: string; payment_id: string; refund_id: string }
   | { type: "refund_succeeded"; order_id: string; payment_id: string; refund_id: string }
   | { type: "refund_failed"; order_id: string; payment_id: string; refund_id: string }
-  | { type: "payment_created"; payment_id: string }
-  | { type: "payment_updated"; payment_id: string }
-  | { type: "payment_paid"; payment_id: string }
-  | { type: "payment_failed"; payment_id: string }
-  | { type: "payment_hold_resolved"; payment_id: string }
+  | { type: "payment_created"; order_id: string; payment_id: string }
+  | { type: "payment_updated"; order_id: string; payment_id: string }
+  | { type: "payment_paid"; order_id: string; payment_id: string }
+  | { type: "payment_failed"; order_id: string; payment_id: string }
+  | { type: "payment_voided"; order_id: string; payment_id: string }
+  | { type: "payment_hold_resolved"; order_id: string; payment_id: string }
   | { type: "payment_option_created"; payment_option_id: string }
   | { type: "payment_option_updated"; payment_option_id: string }
   | { type: "fiscal_device_created"; fiscal_device_id: string }
@@ -362,16 +387,16 @@ export type AuditLogType =
   | { type: "fiscal_receipt_delivery_requested"; fiscal_receipt_id: string }
   | { type: "fiscal_receipt_settled"; fiscal_receipt_id: string }
   | { type: "fiscal_receipts_issued"; order_id: string }
-  | { type: "invoice_issued"; order_invoice_id: string }
+  | { type: "invoice_issued"; order_id: string; order_invoice_id: string }
   | { type: "invoice_reissued"; order_id: string; order_invoice_id: string; reversal_order_invoice_id: string; replacement_order_invoice_id: string }
-  | { type: "outside_invoice_attached"; order_invoice_id: string }
-  | { type: "outside_invoice_detached"; order_invoice_id: string }
-  | { type: "outside_credit_note_attached"; order_invoice_id: string }
-  | { type: "outside_credit_note_detached"; order_invoice_id: string }
-  | { type: "invoice_numbers_confirmed"; target: InvoiceNumberingTarget }
-  | { type: "payment_method_created"; payment_method_id: string }
-  | { type: "payment_method_updated"; payment_method_id: string }
-  | { type: "payment_method_revoked"; payment_method_id: string };
+  | { type: "outside_invoice_attached"; order_id: string; order_invoice_id: string }
+  | { type: "outside_invoice_detached"; order_id: string; order_invoice_id: string }
+  | { type: "outside_credit_note_attached"; order_id: string; order_invoice_id: string }
+  | { type: "outside_credit_note_detached"; order_id: string; order_invoice_id: string }
+  | { type: "invoice_counter_confirmed"; target: InvoiceCounterTarget }
+  | { type: "saved_card_created"; saved_card_id: string }
+  | { type: "saved_card_updated"; saved_card_id: string }
+  | { type: "saved_card_revoked"; saved_card_id: string };
 
 export type AuditResult = "allowed" | "refused";
 

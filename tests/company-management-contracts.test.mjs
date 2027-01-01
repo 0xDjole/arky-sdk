@@ -21,7 +21,7 @@ const address = {
   phone: null,
   email: null,
 };
-const standardCheckout = { payment: { type: "standard_checkout", billing_address: { type: "none" } }, allowed_payment_option_ids: [], purchase_order_number_required: false };
+const standardCheckout = { payment: { type: "standard_checkout", billing_address: { type: "none" } }, allowed_payment_option_ids: [], order_rules: [] };
 const definitions = [
   {
     path: ["companies"],
@@ -34,9 +34,9 @@ const definitions = [
     deletion: "record",
   },
   {
-    path: ["companies", "identityAccess"],
-    route: "company-identity-access",
-    index: "company-identity-access",
+    path: ["companies", "grants"],
+    route: "company-grants",
+    index: "company_grant_search",
     create: { company_id: selectedSpaceId, invite: { type: "key_by_phone", key: "buyer-7", number: "+38761222333", language: "en" }, access_ids: [otherId], locations: { type: "all" } },
     update: { access_ids: [selectedSpaceId, otherId], locations: { type: "ids", company_location_ids: [otherId] }, status: { type: "disabled" } },
     query: { company_id: selectedSpaceId, identity_id: otherId, access_id: otherId },
@@ -96,7 +96,7 @@ const getApi = (client, path) => path.reduce((owner, key) => owner[key], client)
 const createAdminClient = () => createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-test("a company membership names the company's accesses for an invited contact and survives exact reads", async (context) => {
+test("a company grant names the company's accesses for an invited contact and survives exact reads", async (context) => {
   const access_ids = [otherId, id];
   const invite = { type: "email", email: "buyer@example.test", language: "bs" };
   const record = { id, space_id: spaceId, company_id: selectedSpaceId, identity_scope: { type: "space" }, access_ids, locations: { type: "all" }, status: { type: "invited_email", email: invite.email, language: invite.language }, access: "write", created_at: now, updated_at: now };
@@ -105,15 +105,15 @@ test("a company membership names the company's accesses for an invited contact a
     calls.push({ path: new URL(url).pathname, body: init.body ? JSON.parse(init.body) : null });
     return response(record);
   });
-  const api = createAdminClient().companies.identityAccess;
+  const api = createAdminClient().companies.grants;
   assert.deepEqual(await api.create({ space_id: spaceId, id, company_id: selectedSpaceId, invite, access_ids, locations: { type: "all" } }), record);
   assert.deepEqual(calls[0].body, { id, company_id: selectedSpaceId, invite, access_ids, locations: { type: "all" } });
   for (const removed of ["grants", "scope", "email", "language", "identity_id"]) assert.equal(removed in calls[0].body, false, removed);
-  assert.equal(calls[0].path, `/v1/spaces/${spaceId}/company-identity-access`);
+  assert.equal(calls[0].path, `/v1/spaces/${spaceId}/company-grants`);
   assert.deepEqual(await api.get({ space_id: spaceId, id }), record);
-  assert.equal(calls[1].path, `/v1/spaces/${spaceId}/company-identity-access/${id}`);
+  assert.equal(calls[1].path, `/v1/spaces/${spaceId}/company-grants/${id}`);
   assert.deepEqual(await api.resendInvite({ space_id: spaceId, id, expected_updated_at: now }), record);
-  assert.deepEqual(calls[2], { path: `/v1/spaces/${spaceId}/company-identity-access/${id}/resend-invite`, body: { expected_updated_at: now } });
+  assert.deepEqual(calls[2], { path: `/v1/spaces/${spaceId}/company-grants/${id}/resend-invite`, body: { expected_updated_at: now } });
   assert.equal(calls.length, 3);
 });
 
@@ -130,7 +130,7 @@ test("company and location tax registrations are submitted and reviewed with the
     return response({ id });
   });
   const client = createAdminClient();
-  const registration = { country: "BA", region: { type: "text", text: "FBiH" }, identifier: "4200000000000" };
+  const registration = { type: "tax_id", country: "BA", region: { type: "text", text: "FBiH" }, identifier: "4200000000000" };
   await client.companies.location.submitTaxRegistration({ space_id: spaceId, id, expected_updated_at: now, registration });
   await client.companies.location.reviewTaxRegistration({ space_id: spaceId, id, expected_updated_at: now + 1, registration, review: { type: "rejected", reason: { type: "text", text: "Unknown number" } } });
   await client.companies.submitTaxRegistration({ space_id: spaceId, id: otherId, expected_updated_at: now + 2, registration });
@@ -209,38 +209,39 @@ for (const definition of definitions) {
     for (const invented of [undefined, "record-1", id.toUpperCase()]) {
       await assert.rejects(async () => api.create({ ...definition.create, id: invented, space_id: selectedSpaceId }), TypeError);
     }
-    const signal = new AbortController().signal;
+    const controller = new AbortController();
     await assert.rejects(async () => api.get({ id: "one/segment?only" }), TypeError);
-    await api.get({ space_id: spaceId, id: "one/segment?only", ...scope }, { signal, headers: { "x-client-trace": "company-contract" } });
+    await api.get({ space_id: spaceId, id: "one/segment?only", ...scope }, { signal: controller.signal, headers: { "x-client-trace": "company-contract" } });
     assert.equal(calls.at(-1).target.pathname, `/v1/spaces/${spaceId}/${definition.route}/one%2Fsegment%3Fonly`);
     assert.equal(calls.at(-1).target.search, scopeSearch);
     assert.equal(calls.at(-1).headers.get("x-client-trace"), "company-contract");
-    assert.equal(calls.at(-1).signal, signal);
+    assert.ok(calls.at(-1).signal instanceof AbortSignal);
+    assert.equal(calls.at(-1).signal.aborted, false);
   });
 }
 
 test("a company or one of its locations is assigned to a subscription under the app's subscription id", async (context) => {
   const calls = [];
-  const member = (subject) => ({ id, space_id: spaceId, access_offering_id: otherId, access_id: ids.access, subject, target: { type: "self_subject" }, status: { type: "active" }, created_at: now, updated_at: now });
+  const assigned = (party) => ({ id, space_id: spaceId, access_offering_id: otherId, access_id: ids.access, party, target: { type: "self_party" }, status: { type: "active" }, created_at: now, updated_at: now });
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
     const call = { method: init.method, path: new URL(url).pathname, query: new URL(url).search, body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
-    return response(call.method === "GET" ? { items: [], cursor: null } : member(call.body.subject));
+    return response(call.method === "GET" ? { items: [], cursor: null } : assigned(call.body.party));
   });
   const arky = createAdminClient();
   const api = arky.commerce.subscription;
   const company = { type: "company", company_id: selectedSpaceId };
   const location = { type: "company_location", company_location_id: selectedSpaceId };
-  assert.deepEqual((await api.assign({ space_id: spaceId, id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, valid_until: { type: "never" } })).subject, company);
-  await api.assign({ space_id: spaceId, id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, valid_until: { type: "at", at: now } });
+  assert.deepEqual((await api.assign({ space_id: spaceId, id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, party: company, target: { type: "self_party" }, valid_until: { type: "never" } })).party, company);
+  await api.assign({ space_id: spaceId, id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, party: location, target: { type: "self_party" }, valid_until: { type: "at", at: now } });
   await api.find({ space_id: spaceId, index: "subscriptions", company_id: selectedSpaceId, access_offering_id: otherId, limit: 10 });
   assert.deepEqual(calls, [
-    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, valid_until: { type: "never" } } },
-    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: location, target: { type: "self_subject" }, valid_until: { type: "at", at: now } } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, party: company, target: { type: "self_party" }, valid_until: { type: "never" } } },
+    { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/assign`, query: "", body: { id, access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, party: location, target: { type: "self_party" }, valid_until: { type: "at", at: now } } },
     { method: "POST", path: `/v1/spaces/${spaceId}/subscriptions/query`, query: "", body: { index: "subscriptions", company_id: selectedSpaceId, access_offering_id: otherId, limit: 10 } },
   ]);
   for (const removed of ["add", "remove", "join", "execute", "findCommands", "update", "delete"]) assert.equal(removed in api, false, removed);
-  await assert.rejects(async () => api.assign({ space_id: spaceId, id: "member-1", access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, subject: company, target: { type: "self_subject" }, valid_until: { type: "never" } }), TypeError);
+  await assert.rejects(async () => api.assign({ space_id: spaceId, id: "grant-1", access_offering_id: otherId, access_plan_id: ids.plan, access_id: ids.access, party: company, target: { type: "self_party" }, valid_until: { type: "never" } }), TypeError);
   assert.equal(calls.length, 3);
 });
 
@@ -335,13 +336,13 @@ test("a buyer reads their company access as the rules of their accesses, their m
   access.company = locationsOnly.company;
   access.rules = locationsOnly.rules;
   assert.deepEqual(await shop.getAccess({ space_id, id: selectedSpaceId }), locationsOnly);
-  await shop.identityAccess.find({ space_id, index: "company-identity-access", limit: 10 });
+  await shop.grants.find({ space_id, index: "company_grant_search", limit: 10 });
   await shop.location.find({ space_id, index: "company-locations", company_id: selectedSpaceId, limit: 5 });
   await shop.location.get({ space_id, id: otherId });
   assert.deepEqual(calls.map(({ method, path, query }) => [method, path, query]), [
     ["GET", `${clientBase}/companies/${selectedSpaceId}/access`, {}],
     ["GET", `${clientBase}/companies/${selectedSpaceId}/access`, {}],
-    ["POST", `${clientBase}/company-identity-access/query`, {}],
+    ["POST", `${clientBase}/company-grants/query`, {}],
     ["POST", `${clientBase}/company-locations/query`, {}],
     ["GET", `${clientBase}/company-locations/${otherId}`, {}],
   ]);
@@ -378,22 +379,22 @@ test("a company manager changes the company, its locations and its members throu
   await shop.location.create({ space_id, ...locationCreate });
   await shop.location.update({ space_id, id: otherId, ...locationUpdate });
   assert.deepEqual(await shop.location.delete({ space_id, id: otherId, expected_updated_at: now + 2 }), { deleted: true });
-  await shop.identityAccess.find({ space_id, index: "company-identity-access", company_id: selectedSpaceId, limit: 10 });
-  await shop.identityAccess.create({ space_id, ...membershipCreate });
-  await shop.identityAccess.update({ space_id, id, ...membershipUpdate });
-  assert.deepEqual(await shop.identityAccess.delete({ space_id, id, expected_updated_at: now + 4 }), { deleted: true });
-  await shop.identityAccess.resendInvite({ space_id, id: "membership/one", expected_updated_at: now + 5 });
+  await shop.grants.find({ space_id, index: "company_grant_search", company_id: selectedSpaceId, limit: 10 });
+  await shop.grants.create({ space_id, ...membershipCreate });
+  await shop.grants.update({ space_id, id, ...membershipUpdate });
+  assert.deepEqual(await shop.grants.delete({ space_id, id, expected_updated_at: now + 4 }), { deleted: true });
+  await shop.grants.resendInvite({ space_id, id: "grant/one", expected_updated_at: now + 5 });
   await shop.findAssignableAccess({ space_id, id: selectedSpaceId, limit: 10 });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["PUT", `${clientBase}/companies/${selectedSpaceId}`, {}, companyUpdate],
     ["POST", `${clientBase}/company-locations`, {}, locationCreate],
     ["PUT", `${clientBase}/company-locations/${otherId}`, {}, locationUpdate],
     ["DELETE", `${clientBase}/company-locations/${otherId}`, { expected_updated_at: String(now + 2) }, null],
-    ["POST", `${clientBase}/company-identity-access/query`, {}, { index: "company-identity-access", company_id: selectedSpaceId, limit: 10 }],
-    ["POST", `${clientBase}/company-identity-access`, {}, membershipCreate],
-    ["PUT", `${clientBase}/company-identity-access/${id}`, {}, membershipUpdate],
-    ["DELETE", `${clientBase}/company-identity-access/${id}`, { expected_updated_at: String(now + 4) }, null],
-    ["POST", `${clientBase}/company-identity-access/membership%2Fone/resend-invite`, {}, { expected_updated_at: now + 5 }],
+    ["POST", `${clientBase}/company-grants/query`, {}, { index: "company_grant_search", company_id: selectedSpaceId, limit: 10 }],
+    ["POST", `${clientBase}/company-grants`, {}, membershipCreate],
+    ["PUT", `${clientBase}/company-grants/${id}`, {}, membershipUpdate],
+    ["DELETE", `${clientBase}/company-grants/${id}`, { expected_updated_at: String(now + 4) }, null],
+    ["POST", `${clientBase}/company-grants/grant%2Fone/resend-invite`, {}, { expected_updated_at: now + 5 }],
     ["GET", `${clientBase}/companies/${selectedSpaceId}/assignable-access`, { limit: "10" }, null],
   ]);
   assert.equal("status" in calls[0].body, false);
@@ -416,13 +417,13 @@ test("a client company location or membership is created only under the app's ca
   const shop = storefrontCompanies();
   const space_id = storefrontIdentity.spaceId;
   for (const invented of [undefined, "depot-1", otherId.toUpperCase()]) {
-    await assert.rejects(async () => shop.location.create({ space_id, id: invented, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", shipping_address: null, billing_address: null, status: { type: "active" } }), {
+    await assert.rejects(async () => shop.location.create({ space_id, id: invented, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", contact: null, shipping_address: null, billing_address: null, status: { type: "active" } }), {
       name: "TypeError",
       message: "The company location id must be a canonical UUID v4 picked by the app",
     });
-    await assert.rejects(async () => shop.identityAccess.create({ space_id, id: invented, company_id: selectedSpaceId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, access_ids: [id], locations: { type: "all" } }), {
+    await assert.rejects(async () => shop.grants.create({ space_id, id: invented, company_id: selectedSpaceId, invite: { type: "email", email: "buyer@example.test", language: "bs" }, access_ids: [id], locations: { type: "all" } }), {
       name: "TypeError",
-      message: "The company identity access id must be a canonical UUID v4 picked by the app",
+      message: "The company grant id must be a canonical UUID v4 picked by the app",
     });
   }
   assert.equal(calls.length, 0);
@@ -445,9 +446,9 @@ test("the store's companies binds spaceId for getAccess, findAccess, update, loc
     return response({ id: otherId });
   });
   const shop = spaceCompanies();
-  assert.deepEqual(Object.keys(shop).sort(), ["create", "find", "findAssignableAccess", "findLocations", "findMemberships", "get", "getAccess", "identityAccess", "location", "update"]);
+  assert.deepEqual(Object.keys(shop).sort(), ["create", "find", "findAssignableAccess", "findGrants", "findLocations", "get", "getAccess", "grants", "location", "update"]);
   assert.deepEqual(Object.keys(shop.location).sort(), ["create", "delete", "find", "get", "update"]);
-  assert.deepEqual(Object.keys(shop.identityAccess).sort(), ["create", "delete", "find", "get", "resendInvite", "update"]);
+  assert.deepEqual(Object.keys(shop.grants).sort(), ["create", "delete", "find", "get", "resendInvite", "update"]);
   assert.equal("access" in shop, false);
   const companyUpdate = { expected_updated_at: now, legal_name: "Buyer 2", contact: null, billing_address: address };
   const locationCreate = { id: otherId, company_id: selectedSpaceId, key: "buyer", legal_name: "Depot", contact: { email: "depot@example.test", language: "bs" }, shipping_address: address, billing_address: null, status: { type: "active" } };
@@ -460,11 +461,11 @@ test("the store's companies binds spaceId for getAccess, findAccess, update, loc
   await shop.location.create(locationCreate);
   await shop.location.update({ id: otherId, ...locationUpdate, key: "renamed" });
   assert.deepEqual(await shop.location.delete({ id: otherId, expected_updated_at: now + 2 }), { deleted: true });
-  await shop.identityAccess.get({ id });
-  await shop.identityAccess.create(membershipCreate);
-  await shop.identityAccess.update({ id, ...membershipUpdate });
-  assert.deepEqual(await shop.identityAccess.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
-  await shop.identityAccess.resendInvite({ id, expected_updated_at: now + 5 });
+  await shop.grants.get({ id });
+  await shop.grants.create(membershipCreate);
+  await shop.grants.update({ id, ...membershipUpdate });
+  assert.deepEqual(await shop.grants.delete({ id, expected_updated_at: now + 4 }), { deleted: true });
+  await shop.grants.resendInvite({ id, expected_updated_at: now + 5 });
   await shop.findAssignableAccess({ id: selectedSpaceId });
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["GET", `${clientBase}/companies/${selectedSpaceId}/access`, {}, null],
@@ -473,11 +474,11 @@ test("the store's companies binds spaceId for getAccess, findAccess, update, loc
     ["POST", `${clientBase}/company-locations`, {}, locationCreate],
     ["PUT", `${clientBase}/company-locations/${otherId}`, {}, locationUpdate],
     ["DELETE", `${clientBase}/company-locations/${otherId}`, { expected_updated_at: String(now + 2) }, null],
-    ["GET", `${clientBase}/company-identity-access/${id}`, {}, null],
-    ["POST", `${clientBase}/company-identity-access`, {}, membershipCreate],
-    ["PUT", `${clientBase}/company-identity-access/${id}`, {}, membershipUpdate],
-    ["DELETE", `${clientBase}/company-identity-access/${id}`, { expected_updated_at: String(now + 4) }, null],
-    ["POST", `${clientBase}/company-identity-access/${id}/resend-invite`, {}, { expected_updated_at: now + 5 }],
+    ["GET", `${clientBase}/company-grants/${id}`, {}, null],
+    ["POST", `${clientBase}/company-grants`, {}, membershipCreate],
+    ["PUT", `${clientBase}/company-grants/${id}`, {}, membershipUpdate],
+    ["DELETE", `${clientBase}/company-grants/${id}`, { expected_updated_at: String(now + 4) }, null],
+    ["POST", `${clientBase}/company-grants/${id}/resend-invite`, {}, { expected_updated_at: now + 5 }],
     ["GET", `${clientBase}/companies/${selectedSpaceId}/assignable-access`, {}, null],
   ]);
   for (const call of calls) {
@@ -487,24 +488,24 @@ test("the store's companies binds spaceId for getAccess, findAccess, update, loc
   }
 });
 
-test("staff query companies, company locations, and company memberships through flat entity .find", async (context) => {
+test("staff query companies, company locations, and company grants through flat entity .find", async (context) => {
   const calls = recordFetch(context, () => ({ items: [], cursor: null }));
   const admin = createArky({ apiUrl, apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
   await admin.companies.find({ space_id: ids.space, index: "companies", ids: [ids.company] });
   await admin.companies.location.find({ space_id: ids.space, index: "company-locations", ids: [ids.companyLocation, ids.otherCompanyLocation] });
-  await admin.companies.identityAccess.find({ space_id: ids.space, index: "company-identity-access", company_id: ids.company, email: "buyer@example.test" });
-  await admin.companies.identityAccess.find({ space_id: ids.space, index: "company-identity-access", company_id: ids.company, identity_id: ids.user });
+  await admin.companies.grants.find({ space_id: ids.space, index: "company_grant_search", company_id: ids.company, email: "buyer@example.test" });
+  await admin.companies.grants.find({ space_id: ids.space, index: "company_grant_search", company_id: ids.company, identity_id: ids.user });
   await admin.companies.find({ space_id: ids.space, index: "companies", tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: 2 });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", `/v1/spaces/${ids.space}/companies/query`, { index: "companies", ids: [ids.company] }],
     ["POST", `/v1/spaces/${ids.space}/company-locations/query`, { index: "company-locations", ids: [ids.companyLocation, ids.otherCompanyLocation] }],
-    ["POST", `/v1/spaces/${ids.space}/company-identity-access/query`, { index: "company-identity-access", company_id: ids.company, email: "buyer@example.test" }],
-    ["POST", `/v1/spaces/${ids.space}/company-identity-access/query`, { index: "company-identity-access", company_id: ids.company, identity_id: ids.user }],
+    ["POST", `/v1/spaces/${ids.space}/company-grants/query`, { index: "company_grant_search", company_id: ids.company, email: "buyer@example.test" }],
+    ["POST", `/v1/spaces/${ids.space}/company-grants/query`, { index: "company_grant_search", company_id: ids.company, identity_id: ids.user }],
     ["POST", `/v1/spaces/${ids.space}/companies/query`, { index: "companies", tax_registration_country: "HR", tax_registration_identifier: "HR12345678901", limit: 2 }],
   ]);
 });
 
-test("the site's company, location and member answers say what the caller itself may do with each record", async (context) => {
+test("the site's company, location and grant answers say what the caller itself may do with each record", async (context) => {
   const space_id = storefrontIdentity.spaceId;
   const clientBase = `/v1/spaces/${space_id}`;
   const company = { id: selectedSpaceId, access: "write" };
@@ -512,7 +513,7 @@ test("the site's company, location and member answers say what the caller itself
   const membership = { id, company_id: selectedSpaceId, access: "read" };
   context.mock.method(globalThis, "fetch", async (url) => {
     const target = new URL(url);
-    if (target.pathname === `${clientBase}/company-identity-access/query`) return response({ items: [membership], cursor: null });
+    if (target.pathname === `${clientBase}/company-grants/query`) return response({ items: [membership], cursor: null });
     if (target.pathname.startsWith(`${clientBase}/company-locations/`)) return response(location);
     return response(company);
   });
@@ -521,10 +522,10 @@ test("the site's company, location and member answers say what the caller itself
 
   assert.equal((await shop.update({ space_id, id: selectedSpaceId, expected_updated_at: now, key: "buyer", legal_name: "Buyer", contact: null, billing_address: null })).access, "write");
   assert.equal((await shop.location.get({ space_id, id: otherId })).access, "read");
-  assert.deepEqual((await shop.identityAccess.find({ space_id, index: "company-identity-access", limit: 10 })).items.map((item) => item.access), ["read"]);
+  assert.deepEqual((await shop.grants.find({ space_id, index: "company_grant_search", limit: 10 })).items.map((item) => item.access), ["read"]);
 });
 
-test("company buyers page their own memberships and reached locations through scoped reads", async (context) => {
+test("company parties page their own grants and reached locations through scoped reads", async (context) => {
   const calls = [];
   const base = `/v1/spaces/${storefrontIdentity.spaceId}`;
   context.mock.method(globalThis, "fetch", async (url, init = {}) => {
@@ -534,13 +535,13 @@ test("company buyers page their own memberships and reached locations through sc
     return response({ items: [{ id, access: "read" }], cursor: "more" });
   });
   const companies = spaceCompanies();
-  const memberships = await companies.findMemberships({ limit: 5, cursor: "next", identity_id: otherId });
-  assert.equal(memberships.cursor, "more");
+  const grants = await companies.findGrants({ limit: 5, cursor: "next", identity_id: otherId });
+  assert.equal(grants.cursor, "more");
   const locations = await companies.findLocations({ company_id: selectedSpaceId, limit: 1 });
   assert.equal(locations.items[0].access, "read");
   await assert.rejects(async () => companies.findLocations({}), TypeError);
   assert.deepEqual(calls, [
-    ["GET", `${base}/company-identity-access/me`, { limit: "5", cursor: "next" }],
+    ["GET", `${base}/company-grants/me`, { limit: "5", cursor: "next" }],
     ["GET", `${base}/companies/${selectedSpaceId}/locations`, { limit: "1" }],
   ]);
 });

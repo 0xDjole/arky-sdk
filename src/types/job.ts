@@ -1,3 +1,4 @@
+import type { OptionalText } from "./common";
 import type { MigrationProgress, MigrationSegment } from "./accessOffering";
 import type { EpochMilliseconds } from "./time";
 
@@ -5,14 +6,15 @@ export type JobTypeName =
   | "access_plan_migration"
   | "incoming_payment"
   | "incoming_email"
-  | "incoming_phone_message"
+  | "incoming_message"
   | "call_cleanup";
 
 export type MigrationCursor = { type: "start" } | { type: "after"; cursor: string };
 
 export type AccessPlanMigrationStatus =
   | { type: "running"; cursor: MigrationCursor }
-  | { type: "paused"; cursor: MigrationCursor; reason: string }
+  | { type: "paused"; cursor: MigrationCursor }
+  | { type: "approval_changed"; cursor: MigrationCursor }
   | { type: "completed"; at: EpochMilliseconds }
   | { type: "stopped"; at: EpochMilliseconds };
 
@@ -59,6 +61,7 @@ export type JobType =
       payment_option_id: string;
       report: IncomingPaymentReport;
       received_at: EpochMilliseconds;
+      last_error: OptionalText;
       attempts: number;
     }
   | {
@@ -70,7 +73,7 @@ export type JobType =
       attempts: number;
     }
   | {
-      type: "incoming_phone_message";
+      type: "incoming_message";
       provider_id: string;
       message: IncomingPhone;
       received_at: EpochMilliseconds;

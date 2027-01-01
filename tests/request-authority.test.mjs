@@ -19,10 +19,10 @@ test("per-request headers never choose a bearer or a represented identity, inclu
   const headers = { aUtHoRiZaTiOn: "Bearer caller", "x-Arky-Act-as": ids.otherUser, "X-Trace": "ok" };
   const apiToken = `arky_api_${"a".repeat(43)}`;
   await createArky({ apiUrl, apiToken }).me.getMe({ headers });
-  await createArky({ apiUrl, ...fixedIdFactories }).space.setup(setupTarget, { headers });
+  await createArky({ apiUrl, ...fixedIdFactories }).space.getSetup(setupTarget, { headers });
   const client = createArky(options());
   client.setActAs(ids.member);
-  await client.space.setup(setupTarget, { headers });
+  await client.space.getSetup(setupTarget, { headers });
   assert.deepEqual(calls.map(({ headers }) => [
     headers.get("authorization"), headers.get("x-arky-act-as"), headers.get("x-trace"),
   ]), [[`Bearer ${apiToken}`, null, "ok"], [null, null, "ok"], [`Bearer ${accessToken}`, ids.member, "ok"]]);
@@ -151,14 +151,14 @@ test("signing in as B while A's setup is pending gives B a separate request and 
     if (call.path === "/v1/identities/me") return signedInUser(ids.otherUser);
     return call.headers.get("authorization") === "Bearer account-B" ? setup("b") : pending;
   });
-  const first = assert.rejects(client.space.setup(setupTarget), changed);
+  const first = assert.rejects(client.space.getSetup(setupTarget), changed);
   const channel = { type: "email", email: "user@example.test", language: "en" };
-  await client.auth.requestCode({ ...setupTarget, channel });
+  await client.auth.requestCode({ ...setupTarget, channel, sms_only: false });
   await client.auth.verify({ ...setupTarget, code: "111111" });
   assert.equal(client.session.identity_id, ids.otherUser);
-  assert.deepEqual(await client.space.setup(setupTarget), setup("b"));
+  assert.deepEqual(await client.space.getSetup(setupTarget), setup("b"));
   finish(setup("a"));
   await first;
-  assert.deepEqual(await client.space.setup(setupTarget), setup("b"));
+  assert.deepEqual(await client.space.getSetup(setupTarget), setup("b"));
   assert.equal(calls.filter((call) => call.path.endsWith("/setup")).length, 2);
 });

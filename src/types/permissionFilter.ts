@@ -19,7 +19,7 @@ export type PermissionStandardSpaceAccessFilter =
   | { type: "accesses"; access_ids: string[] };
 
 export type PermissionParentIdentityFilter =
-  | { type: "ids"; identity_ids: string[] }
+  | { type: "by_id"; identity_ids: string[] }
   | { type: "with_access"; access_ids: string[] }
   | {
       type: "in_records";
@@ -31,7 +31,7 @@ export type PermissionParentIdentityFilter =
   | { type: "own" };
 
 export type PermissionIdentityFilter =
-  | { type: "ids"; identity_ids: string[] }
+  | { type: "by_id"; identity_ids: string[] }
   | { type: "with_access"; access_ids: string[] }
   | { type: "booked_on_resources"; booking_resource_ids: string[] }
   | { type: "booked_on_services"; booking_service_ids: string[] }
@@ -47,7 +47,7 @@ export type PermissionIdentityFilter =
     }
   | { type: "own" };
 
-export type LocationScope = { type: "all" } | { type: "selected"; location_ids: string[] };
+export type LocationScope = { type: "all" } | { type: "by_id"; location_ids: string[] };
 
 export type PermissionBookingFilter =
   | { type: "on_resources"; booking_resource_ids: string[] }
@@ -55,7 +55,7 @@ export type PermissionBookingFilter =
   | { type: "own" };
 
 export type PermissionBookingResourceFilter =
-  | { type: "ids"; booking_resource_ids: string[] }
+  | { type: "by_id"; booking_resource_ids: string[] }
   | { type: "at_locations"; location_ids: string[] }
   | { type: "own" };
 

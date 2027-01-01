@@ -20,7 +20,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     space_id: spaceId,
     key: "memberships",
     ownership: "exclusive",
-    conditions: [],
     status: { type: "active" },
     created_at: 1,
     updated_at: 2,
@@ -54,7 +53,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     id: offeringId,
     key: "memberships",
     ownership: "exclusive",
-    conditions: [],
     status: { type: "active" },
   });
   await arky.commerce.accessOffering.update({
@@ -63,7 +61,6 @@ test("admin and client accessOffering endpoints use exact routes and query scope
     expected_updated_at: 2,
     key: "memberships",
     ownership: "exclusive",
-    conditions: [],
     status: { type: "active" },
   });
   await arky.commerce.accessOffering.delete({ space_id: spaceId, id: offeringId, expected_updated_at: 2 });
@@ -90,9 +87,9 @@ test("admin and client accessOffering endpoints use exact routes and query scope
   assert.equal(calls[1].url.pathname, `/v1/spaces/${spaceId}/access-offerings/${offeringId}`);
   assert.equal(calls[2].url.pathname, `/v1/spaces/${spaceId}/access-offerings/by-key/memberships`);
   assert.equal(calls[3].method, "POST");
-  assert.deepEqual(calls[3].body, { id: offeringId, key: "memberships", ownership: "exclusive", conditions: [], status: { type: "active" } });
+  assert.deepEqual(calls[3].body, { id: offeringId, key: "memberships", ownership: "exclusive", status: { type: "active" } });
   assert.equal(calls[4].method, "PUT");
-  assert.deepEqual(calls[4].body, { expected_updated_at: 2, key: "memberships", ownership: "exclusive", conditions: [], status: { type: "active" } });
+  assert.deepEqual(calls[4].body, { expected_updated_at: 2, key: "memberships", ownership: "exclusive", status: { type: "active" } });
   assert.equal(calls[4].url.pathname, `/v1/spaces/${spaceId}/access-offerings/${offeringId}`);
   assert.equal(calls[5].method, "DELETE");
   assert.equal(calls[5].url.searchParams.get("expected_updated_at"), "2");
@@ -137,6 +134,7 @@ test("admin accessGrant endpoints manage identity-direct and company-direct gran
     id: grantId,
     identity_id: identityId,
     access_id: accessId,
+    issuance: {},
     valid_until: { type: "never" },
   });
   await arky.accessGrant.updateIdentityDirect({
@@ -144,6 +142,7 @@ test("admin accessGrant endpoints manage identity-direct and company-direct gran
     id: grantId,
     expected_updated_at: 2,
     access_id: accessId,
+    issuance: {},
     valid_until: { type: "never" },
   });
   const deletedIdentity = await arky.accessGrant.deleteIdentityDirect({
@@ -159,6 +158,7 @@ test("admin accessGrant endpoints manage identity-direct and company-direct gran
     company_id: companyId,
     locations: { type: "ids", company_location_ids: [locationId] },
     access_id: accessId,
+    issuance: {},
     valid_until: { type: "never" },
   });
   await arky.accessGrant.updateCompanyDirect({
@@ -167,6 +167,7 @@ test("admin accessGrant endpoints manage identity-direct and company-direct gran
     expected_updated_at: 2,
     locations: { type: "all" },
     access_id: accessId,
+    issuance: {},
     valid_until: { type: "never" },
   });
   const deletedCompany = await arky.accessGrant.deleteCompanyDirect({
@@ -216,8 +217,8 @@ test("access plans keep the offering in the route and issued access fixed on upd
     expected_updated_at: 100, key: "monthly-2027", position: 2, status: { type: "archived" },
     fee_tax: { type: "taxed", tax_category_id: identityId, document_item: { type: "named", name: "Membership", unit: "month" } },
     switches: [
-      { to_access_plan_id: companyId, actor: "buyer", mode: { type: "one_time_on_confirmation" }, commitment: "keep", usage: "continue_compatible" },
-      { to_access_plan_id: locationId, actor: "operator", mode: { type: "restart_period_on_confirmation", unused: "forfeit" }, commitment: "start_new", usage: "fresh" },
+      { to_access_plan_id: companyId, actor: "buyer", mode: { type: "one_time_on_confirmation" }, stay: "keep", usage: "continue_compatible" },
+      { to_access_plan_id: locationId, actor: "operator", mode: { type: "restart_period_on_confirmation", unused: "forfeit" }, stay: "start_new", usage: "fresh" },
     ],
   };
   const path = `/v1/spaces/${spaceId}/access-offerings/${offeringId}/plans`;

@@ -1,4 +1,4 @@
-import type { ApiConfig, ClientWriteContext } from "../services/clientTypes";
+import type { ApiConfig, StorefrontWriteContext } from "../services/clientTypes";
 import { runDurableCreate } from "../services/durableCreate";
 import { ArkyError } from "../types/apiError";
 import type { RequestOptions } from "../types/api";
@@ -16,7 +16,7 @@ import { requireId } from "../utils/ids";
 import { checkFlatQuery } from "../utils/indexQuery";
 import { spacePath } from "./paths";
 
-export const createActionsApi = (apiConfig: ApiConfig, writeContext?: ClientWriteContext) => ({
+export const createActionsApi = (apiConfig: ApiConfig, writeContext?: StorefrontWriteContext) => ({
   find(params: ActionFindParams, options?: RequestOptions): Promise<PaginatedResponse<Action>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
@@ -42,9 +42,14 @@ export const createActionsApi = (apiConfig: ApiConfig, writeContext?: ClientWrit
     const post = (id: string) =>
       apiConfig.httpClient.post<void>(
         spacePath(params.space_id, "actions/track"),
-        params.data !== undefined ? { id, key: params.key, data: params.data } : { id, key: params.key },
+        {
+          id,
+          ...(params.key !== undefined ? { key: params.key } : {}),
+          ...(params.data !== undefined ? { data: params.data } : {}),
+        },
         options,
       );
+    await writeContext?.prepareSession?.(params.space_id);
     if (writeContext?.hasSession && !writeContext.hasSession()) {
       throw new ArkyError("no_session", "An action needs a session first");
     }

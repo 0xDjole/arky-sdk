@@ -114,17 +114,17 @@ function availabilityEntry({ bookingOfferingId = offeringId, bookingResourceId =
   };
 }
 
-function openSlot(from, to, { interval = { from, to }, supplements = [], bookingResourceId = resourceId } = {}) {
+function openSlot(from, to, { interval = { from, to }, addons = [], bookingResourceId = resourceId } = {}) {
   return {
     from,
     to,
     spots: 1,
     interval,
     resources: [{ rule_id: roomRuleId, booking_resource_id: bookingResourceId, resource_key: `resource-${bookingResourceId.slice(0, 8)}`, units: 1, intervals: [interval] }],
-    supplements,
+    addons,
     picks: [
       { type: "resource", rule_id: roomRuleId, booking_resource_id: bookingResourceId },
-      ...supplements.map((extra) => ({
+      ...addons.map((extra) => ({
         type: "offering",
         rule_id: extra.rule_id,
         booking_offering_id: extra.booking_offering_id,
@@ -150,7 +150,7 @@ function massageAfter(from) {
 function visitEntry() {
   const from = Date.UTC(year, month, 10, 9);
   const main = { from, to: from + hour };
-  return availabilityEntry({ days: [{ date: day(10), slots: [openSlot(from, main.to + hour, { interval: main, supplements: [massageAfter(main.to)] })] }] });
+  return availabilityEntry({ days: [{ date: day(10), slots: [openSlot(from, main.to + hour, { interval: main, addons: [massageAfter(main.to)] })] }] });
 }
 
 function stayEntry() {
@@ -240,7 +240,7 @@ async function pickStay(calendar) {
 
 test("an overnight stay is a slot across midnight, shown as a date range", async (context) => {
   calendarServer(context);
-  const calendar = calendarStore().commerce.bookingCalendar({ buyer: user });
+  const calendar = calendarStore().commerce.bookingCalendar({ party: user });
   const slot = await pickStay(calendar);
   assert.equal(slot.is_multi_day, true);
   assert.equal(slot.booking_offering_id, offeringId);
@@ -257,7 +257,7 @@ test("an overnight stay is a slot across midnight, shown as a date range", async
 test("addToCart creates the cart of the calendar's buyer and price list and takes the line id from the factory", async (context) => {
   const calls = calendarServer(context);
   const store = calendarStore();
-  const scope = { buyer: user, price_list_id: ids.otherPriceList };
+  const scope = { party: user, price_list_id: ids.otherPriceList };
   const calendar = store.commerce.bookingCalendar(scope);
   const slot = await pickStay(calendar);
   const cart = await calendar.addToCart({ slot });
@@ -267,11 +267,12 @@ test("addToCart creates the cart of the calendar's buyer and price list and take
   assert.equal(store.commerce.checkoutFlow(scope).cart.booking_lines.get().length, 1);
   const create = calls.find((call) => call.path === "/v1/spaces/5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19/carts");
   assert.deepEqual(create.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
-  assert.deepEqual(create.body, { id: factoryId(1), buyer: user, market_id: ids.market });
+  assert.deepEqual(create.body, { id: factoryId(1), party: user, market_id: ids.market, place_of_sale: { type: "none" } });
   const add = calls.find((call) => call.path.endsWith("/lines"));
   assert.deepEqual(add.body.line, {
     id: factoryId(2),
     price_id: ids.price,
+    record_ids: [],
     type: {
       type: "booking",
       booking_offering_id: offeringId,
@@ -279,6 +280,8 @@ test("addToCart creates the cart of the calendar's buyer and price list and take
       requested_interval: { from: slot.from, to: slot.to },
       guests: 1,
       picks: [],
+      pass_session: { type: "none" },
+      allow_overbook: false,
     },
   });
   assert.equal(calendar.state.get().selected_slot, null);
@@ -287,7 +290,7 @@ test("addToCart creates the cart of the calendar's buyer and price list and take
 
 test("a slot of another booking service is refused before anything is sent", async (context) => {
   const calls = calendarServer(context);
-  const calendar = calendarStore().commerce.bookingCalendar({ buyer: user });
+  const calendar = calendarStore().commerce.bookingCalendar({ party: user });
   const slot = await pickStay(calendar);
   const other = { ...slot, booking_service_id: ids.product };
   assert.throws(() => calendar.selectSlot({ slot: other }), TypeError);
@@ -302,7 +305,7 @@ test("a month read covers a day on each side and shows a slot of the 1st before 
   const calls = calendarServer(context, {
     pages: [[availabilityEntry({ timezone: "Europe/Sarajevo", days: [{ date: day(1), slots: [openSlot(from, from + hour)] }] })]],
   });
-  const calendar = calendarStore().commerce.bookingCalendar({ buyer: user });
+  const calendar = calendarStore().commerce.bookingCalendar({ party: user });
   await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   const [read] = availabilityReads(calls);
   assert.ok(from < Date.UTC(year, month, 1));
@@ -330,7 +333,7 @@ test("every offering is read, up to 20 a page, following the cursor while a page
       })],
     ],
   });
-  const calendar = calendarStore().commerce.bookingCalendar({ buyer: user });
+  const calendar = calendarStore().commerce.bookingCalendar({ party: user });
   const state = await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   const reads = availabilityReads(calls);
   assert.deepEqual(reads.map((read) => read.query.limit), ["20", "20"]);
@@ -356,7 +359,7 @@ test("slots show in their resource's timezone, and a chosen zone files them by i
   calendarServer(context, {
     pages: [[availabilityEntry({ timezone: "Europe/Sarajevo", days: [{ date: day(10), slots: [openSlot(from, to)] }] })]],
   });
-  const calendar = calendarStore().commerce.bookingCalendar({ buyer: user });
+  const calendar = calendarStore().commerce.bookingCalendar({ party: user });
   const state = await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   assert.equal(state.timezone, null);
   calendar.selectDate({ date: day(10) });
@@ -383,7 +386,7 @@ test("month changes read the shown month while the cart holds a booking of anoth
     lines: [bookingLine(otherOfferingId, Date.UTC(year, month + 2, 3, 10))],
   });
   const store = calendarStore(idSequence(factoryId(1)));
-  const scope = { buyer: user };
+  const scope = { party: user };
   await store.commerce.cart(scope).create();
   assert.equal(store.commerce.cart(scope).booking_lines.get().length, 1);
   const calendar = store.commerce.bookingCalendar(scope);
@@ -399,7 +402,7 @@ test("a booking of the same service in the cart opens the calendar on the month 
     lines: [bookingLine(otherOfferingId, Date.UTC(year, month + 5, 3, 10)), bookingLine(offeringId, end)],
   });
   const store = calendarStore(idSequence(factoryId(1)));
-  const scope = { buyer: user };
+  const scope = { party: user };
   await store.commerce.cart(scope).create();
   const calendar = store.commerce.bookingCalendar(scope);
   const state = await calendar.select({ booking_service_id: serviceId, location_id: locationId });
@@ -413,7 +416,7 @@ test("a booking of the same service in the cart opens the calendar on the month 
 test("a chosen resource books that resource, and the read names the branch", async (context) => {
   const calls = calendarServer(context);
   const store = calendarStore();
-  const scope = { buyer: user };
+  const scope = { party: user };
   const calendar = store.commerce.bookingCalendar(scope);
   await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   await calendar.selectResource({ booking_resource_id: resourceId });
@@ -431,7 +434,7 @@ test("a chosen resource books that resource, and the read names the branch", asy
 
 test("the guests, the offering and the picks of a visit go with every read and into the cart line", async (context) => {
   const calls = calendarServer(context, { pages: [[visitEntry()]] });
-  const calendar = calendarStore().commerce.bookingCalendar({ buyer: user });
+  const calendar = calendarStore().commerce.bookingCalendar({ party: user });
   const selection = {
     guests: 2,
     booking_offering_id: offeringId,
@@ -448,8 +451,8 @@ test("the guests, the offering and the picks of a visit go with every read and i
   const from = Date.UTC(year, month, 10, 9);
   assert.deepEqual({ from: slot.from, to: slot.to }, { from, to: from + 2 * hour }, "a slot covers the whole visit");
   assert.deepEqual(slot.interval, { from, to: from + hour }, "the main service has its own time");
-  assert.deepEqual(slot.supplements, [massageAfter(from + hour)]);
-  await calendar.addToCart({ slot, record_ids: [ids.submission], session: { type: "from_grant", grant_id: ids.accessGrant, grant_item_id: ids.access } });
+  assert.deepEqual(slot.addons, [massageAfter(from + hour)]);
+  await calendar.addToCart({ slot, record_ids: [ids.submission], pass_session: { type: "from_grant", grant_id: ids.accessGrant, grant_item_id: ids.access } });
   const add = calls.find((call) => call.path.endsWith("/lines"));
   assert.deepEqual(add.body.line, {
     id: factoryId(2),
@@ -462,14 +465,15 @@ test("the guests, the offering and the picks of a visit go with every read and i
       requested_interval: { from, to: from + 2 * hour },
       guests: 2,
       picks: selection.picks,
-      session: { type: "from_grant", grant_id: ids.accessGrant, grant_item_id: ids.access },
+      pass_session: { type: "from_grant", grant_id: ids.accessGrant, grant_item_id: ids.access },
+      allow_overbook: false,
     },
   });
 });
 
 test("an extra service nobody chose a resource for is booked with open resources, and a new selection reads the month again", async (context) => {
   const calls = calendarServer(context, { pages: [[visitEntry()]] });
-  const calendar = calendarStore().commerce.bookingCalendar({ buyer: user });
+  const calendar = calendarStore().commerce.bookingCalendar({ party: user });
   await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   calendar.setTimezone({ timezone: "UTC" });
   calendar.selectDate({ date: day(10) });
@@ -500,7 +504,7 @@ test("an extra service nobody chose a resource for is booked with open resources
 test("signing out resets the calendar, and a language change writes its slot texts again", async (context) => {
   const calls = calendarServer(context);
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, locale: "en", market: "bih", sessionStorage: signedInStorage() });
-  const calendar = store.commerce.bookingCalendar({ buyer: user });
+  const calendar = store.commerce.bookingCalendar({ party: user });
   await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   calendar.setTimezone({ timezone: "UTC" });
   calendar.selectDate({ date: day(10) });

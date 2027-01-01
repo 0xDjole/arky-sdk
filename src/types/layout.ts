@@ -1,3 +1,4 @@
+import type { DoorSwing } from "./common";
 import type { EpochMilliseconds } from "./time";
 import type { Coordinates } from "./common";
 
@@ -309,7 +310,7 @@ export const LAYOUT_MODELS = [
 export type LayoutModel = { type: (typeof LAYOUT_MODELS)[number] } | { type: "custom"; key: string };
 
 export type LayoutWallOpening =
-  | { type: "door"; center_cm: number; width_cm: number; height_cm: number }
+  | { type: "door"; center_cm: number; width_cm: number; height_cm: number; swing: DoorSwing }
   | { type: "window"; center_cm: number; sill_cm: number; width_cm: number; height_cm: number };
 
 export type LayoutElementType =
@@ -384,9 +385,9 @@ export interface UpdateLayoutParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  key: string;
-  type: LayoutType;
-  backgrounds: LayoutBackground[];
+  key?: string;
+  type?: LayoutType;
+  backgrounds?: LayoutBackground[];
 }
 
 export interface DeleteLayoutParams {

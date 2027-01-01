@@ -1,6 +1,6 @@
 import type { IdentityScope } from "./session";
 import type { Days, EpochMilliseconds } from "./time";
-import type { EmailContact, OptionalAddress, OptionalText, PostalAddress, PostalAddressInput, SortDirection } from "./common";
+import type { Currency, EmailContact, OptionalAddress, OptionalText, PostalAddress, PostalAddressInput, SortDirection } from "./common";
 import type { PermissionAction, AccessRuleType } from "./permission";
 import type { CompanyGrantInvite, CompanyGrantLocations, CompanyGrantStatus } from "./access";
 
@@ -13,47 +13,38 @@ export type TaxRegistrationStatus =
   | { type: "verified"; verified_at: EpochMilliseconds }
   | { type: "rejected"; rejected_at: EpochMilliseconds; reason: OptionalText };
 
-export interface TaxRegistration {
-  country: string;
-  region: OptionalText;
-  identifier: string;
-  status: TaxRegistrationStatus;
-}
+export type TaxRegistration =
+  | { type: "tax_id"; country: string; region: OptionalText; identifier: string; status: TaxRegistrationStatus }
+  | { type: "vat_id"; country: string; identifier: string; status: TaxRegistrationStatus };
 
-export interface VerifiedTaxRegistration {
-  country: string;
-  region: OptionalText;
-  identifier: string;
-  verified_at: EpochMilliseconds;
-}
+export type VerifiedTaxRegistration =
+  | { type: "tax_id"; country: string; region: OptionalText; identifier: string; verified_at: EpochMilliseconds }
+  | { type: "vat_id"; country: string; identifier: string; verified_at: EpochMilliseconds };
 
-export type BuyerTax =
+export type PartyTax =
   | { type: "standard"; registrations: TaxRegistration[] }
-  | { type: "reverse_charge"; registration: VerifiedTaxRegistration }
+  | { type: "reverse_charge"; registrations: VerifiedTaxRegistration[] }
   | { type: "exempt"; reason: string; registrations: TaxRegistration[] };
 
-export type ClientTaxRegistrationStatus =
+export type StorefrontTaxRegistrationStatus =
   | { type: "unverified" }
   | { type: "verified"; verified_at: EpochMilliseconds }
   | { type: "rejected"; rejected_at: EpochMilliseconds };
 
-export interface ClientTaxRegistration {
-  country: string;
-  region: OptionalText;
-  identifier: string;
-  status: ClientTaxRegistrationStatus;
-}
+export type StorefrontTaxRegistration =
+  | { type: "tax_id"; country: string; region: OptionalText; identifier: string; status: StorefrontTaxRegistrationStatus }
+  | { type: "vat_id"; country: string; identifier: string; status: StorefrontTaxRegistrationStatus };
 
-export type ClientBuyerTax =
-  | { type: "standard"; registrations: ClientTaxRegistration[] }
-  | { type: "reverse_charge"; registration: VerifiedTaxRegistration }
-  | { type: "exempt"; reason: string; registrations: ClientTaxRegistration[] };
+export type StorefrontPartyTax =
+  | { type: "standard"; registrations: StorefrontTaxRegistration[] }
+  | { type: "reverse_charge"; registrations: VerifiedTaxRegistration[] }
+  | { type: "exempt"; reason: string; registrations: StorefrontTaxRegistration[] };
 
 export interface SetCompanyTaxParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  tax: BuyerTax;
+  tax: PartyTax;
 }
 
 export type PaymentTerms =
@@ -65,10 +56,14 @@ export type CompanyPaymentPolicy =
   | { type: "on_account_due_on_receipt"; billing_address: PostalAddress }
   | { type: "on_account_net"; term: number; billing_address: PostalAddress };
 
+export type CompanyOrderRule =
+  | { type: "purchase_order_number" }
+  | { type: "credit_limit"; currency: Currency; limit_minor: number };
+
 export interface CompanyPurchasingPolicy {
   payment: CompanyPaymentPolicy;
   allowed_payment_option_ids: string[];
-  purchase_order_number_required: boolean;
+  order_rules: CompanyOrderRule[];
 }
 
 export type CompanyPaymentPolicyInput =
@@ -79,16 +74,16 @@ export type CompanyPaymentPolicyInput =
 export interface CompanyPurchasingPolicyInput {
   payment: CompanyPaymentPolicyInput;
   allowed_payment_option_ids: string[];
-  purchase_order_number_required: boolean;
+  order_rules: CompanyOrderRule[];
 }
 
-export interface ClientCompany {
+export interface StorefrontCompany {
   id: string;
   space_id: string;
   key: string;
   legal_name: string;
   contact: EmailContact | null;
-  tax: ClientBuyerTax;
+  tax: StorefrontPartyTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyStatus;
   access: PermissionAction;
@@ -102,21 +97,21 @@ export interface Company {
   key: string;
   legal_name: string;
   contact: EmailContact | null;
-  tax: BuyerTax;
+  tax: PartyTax;
   purchasing: CompanyPurchasingPolicy;
   status: CompanyStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
-export interface ClientCompanyLocation {
+export interface StorefrontCompanyLocation {
   id: string;
   space_id: string;
   company_id: string;
   key: string;
   legal_name: string;
   contact: EmailContact | null;
-  tax: ClientBuyerTax;
+  tax: StorefrontPartyTax;
   purchasing: CompanyPurchasingPolicy;
   shipping_address: PostalAddress | null;
   status: CompanyStatus;
@@ -132,7 +127,7 @@ export interface CompanyLocation {
   key: string;
   legal_name: string;
   contact: EmailContact | null;
-  tax: BuyerTax;
+  tax: PartyTax;
   purchasing: CompanyPurchasingPolicy;
   shipping_address: PostalAddress | null;
   status: CompanyStatus;
@@ -140,11 +135,10 @@ export interface CompanyLocation {
   updated_at: EpochMilliseconds;
 }
 
-export interface CompanyIdentityAccess {
+export interface CompanyGrant {
   id: string;
   space_id: string;
   company_id: string;
-  identity_scope: IdentityScope;
   access_ids: string[];
   locations: CompanyGrantLocations;
   status: CompanyGrantStatus;
@@ -153,11 +147,10 @@ export interface CompanyIdentityAccess {
   updated_at: EpochMilliseconds;
 }
 
-export interface ClientCompanyIdentityAccess {
+export interface StorefrontCompanyGrant {
   id: string;
   space_id: string;
   company_id: string;
-  identity_scope: IdentityScope;
   access_ids: string[];
   locations: CompanyGrantLocations;
   status: CompanyGrantStatus;
@@ -166,12 +159,12 @@ export interface ClientCompanyIdentityAccess {
   updated_at: EpochMilliseconds;
 }
 
-export type ClientAccessCompany =
-  | ({ type: "company" } & ClientCompany)
+export type StorefrontAccessCompany =
+  | ({ type: "company" } & StorefrontCompany)
   | { type: "locations"; id: string; key: string; legal_name: string; status: CompanyStatus };
 
-export interface CompanyUserAccess {
-  company: ClientAccessCompany;
+export interface OwnCompanyAccess {
+  company: StorefrontAccessCompany;
   locations: CompanyGrantLocations;
   rules: AccessRuleType[];
 }
@@ -181,8 +174,8 @@ export interface CreateCompanyParams {
   id: string;
   key: string;
   legal_name: string;
-  contact?: EmailContact | null;
-  billing_address?: PostalAddressInput | null;
+  contact: EmailContact | null;
+  billing_address: PostalAddressInput | null;
   status: CompanyStatus;
 }
 
@@ -259,7 +252,7 @@ export interface CreateCompanyLocationParams {
   company_id: string;
   key: string;
   legal_name: string;
-  contact?: EmailContact | null;
+  contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyStatus;
@@ -287,11 +280,9 @@ export interface UpdateCompanyLocationParams {
   status: CompanyStatus;
 }
 
-export interface CompanyTaxRegistrationInput {
-  country: string;
-  region: OptionalText;
-  identifier: string;
-}
+export type CompanyTaxRegistrationInput =
+  | { type: "tax_id"; country: string; region: OptionalText; identifier: string }
+  | { type: "vat_id"; country: string; identifier: string };
 
 export type CompanyTaxRegistrationReview =
   | { type: "verified" }
@@ -344,24 +335,24 @@ export interface FindCompanyLocationsByIdsParams {
 
 export type FindCompanyLocationsParams = FindCompanyLocationsByCompanyParams | FindCompanyLocationsByIdsParams;
 
-export interface ClientFindCompanyLocationsParams {
+export interface StorefrontFindCompanyLocationsParams {
   space_id: string;
   company_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface ClientGetCompanyLocationParams {
+export interface StorefrontGetCompanyLocationParams {
   space_id: string;
   id: string;
 }
 
-export interface ClientGetCompanyAccessParams {
+export interface StorefrontGetCompanyAccessParams {
   space_id: string;
   id: string;
 }
 
-export interface ClientUpdateCompanyParams {
+export interface StorefrontUpdateCompanyParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -370,19 +361,19 @@ export interface ClientUpdateCompanyParams {
   billing_address: PostalAddressInput | null;
 }
 
-export interface ClientCreateCompanyLocationParams {
+export interface StorefrontCreateCompanyLocationParams {
   space_id: string;
   id: string;
   company_id: string;
   key: string;
   legal_name: string;
-  contact?: EmailContact | null;
+  contact: EmailContact | null;
   shipping_address: PostalAddressInput | null;
   billing_address: PostalAddressInput | null;
   status: CompanyStatus;
 }
 
-export interface ClientUpdateCompanyLocationParams {
+export interface StorefrontUpdateCompanyLocationParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -393,13 +384,13 @@ export interface ClientUpdateCompanyLocationParams {
   status: CompanyStatus;
 }
 
-export interface ClientDeleteCompanyLocationParams {
+export interface StorefrontDeleteCompanyLocationParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface CreateCompanyIdentityAccessParams {
+export interface CreateCompanyGrantParams {
   space_id: string;
   identity_scope?: IdentityScope;
   id: string;
@@ -409,27 +400,27 @@ export interface CreateCompanyIdentityAccessParams {
   locations: CompanyGrantLocations;
 }
 
-export interface GetCompanyIdentityAccessParams {
+export interface GetCompanyGrantParams {
   space_id: string;
   id: string;
 }
 
-export interface UpdateCompanyIdentityAccessParams {
+export interface UpdateCompanyGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
   locations: CompanyGrantLocations;
-  status?: { type: "active" } | { type: "disabled" };
+  status: { type: "active" } | { type: "disabled" } | null;
 }
 
-export interface DeleteCompanyIdentityAccessParams {
+export interface DeleteCompanyGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export type FindCompanyIdentityAccessBySearchParams = {
+export type FindCompanyGrantBySearchParams = {
   space_id: string;
   identity_scope?: never;
   email?: never;
@@ -438,7 +429,7 @@ export type FindCompanyIdentityAccessBySearchParams = {
   cursor?: string | null;
 } & ({ company_id?: string; identity_id?: never } | { company_id?: never; identity_id?: string });
 
-export interface FindCompanyIdentityAccessByIdentityParams {
+export interface FindCompanyGrantByIdentityParams {
   space_id: string;
   identity_scope?: never;
   company_id: string;
@@ -449,7 +440,7 @@ export interface FindCompanyIdentityAccessByIdentityParams {
   cursor?: never;
 }
 
-export interface FindCompanyIdentityAccessByEmailParams {
+export interface FindCompanyGrantByEmailParams {
   space_id: string;
   identity_scope?: IdentityScope;
   company_id: string;
@@ -460,18 +451,18 @@ export interface FindCompanyIdentityAccessByEmailParams {
   cursor?: never;
 }
 
-export type FindCompanyIdentityAccessParams =
-  | FindCompanyIdentityAccessBySearchParams
-  | FindCompanyIdentityAccessByIdentityParams
-  | FindCompanyIdentityAccessByEmailParams;
+export type FindCompanyGrantParams =
+  | FindCompanyGrantBySearchParams
+  | FindCompanyGrantByIdentityParams
+  | FindCompanyGrantByEmailParams;
 
-export interface ClientFindCompanyIdentityAccessParams {
+export interface StorefrontFindCompanyGrantsParams {
   space_id: string;
   limit?: number;
   cursor?: string | null;
 }
 
-export interface ClientCreateCompanyIdentityAccessParams {
+export interface StorefrontCreateCompanyGrantParams {
   space_id: string;
   identity_scope?: IdentityScope;
   id: string;
@@ -481,28 +472,28 @@ export interface ClientCreateCompanyIdentityAccessParams {
   locations: CompanyGrantLocations;
 }
 
-export interface ClientUpdateCompanyIdentityAccessParams {
+export interface StorefrontUpdateCompanyGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
   locations: CompanyGrantLocations;
-  status?: { type: "active" } | { type: "disabled" };
+  status?: { type: "active" } | { type: "disabled" } | null;
 }
 
-export interface ClientDeleteCompanyIdentityAccessParams {
+export interface StorefrontDeleteCompanyGrantParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface ClientResendCompanyInviteParams {
+export interface StorefrontResendCompanyInviteParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
 }
 
-export interface ClientFindCompanyAssignableAccessParams {
+export interface StorefrontFindCompanyAssignableAccessParams {
   space_id: string;
   id: string;
   limit?: number;
@@ -534,7 +525,7 @@ export interface CompanyLocationFindParams {
   cursor?: string | null;
 }
 
-export interface CompanyIdentityAccessFindParams {
+export interface CompanyGrantFindParams {
   space_id: string;
   index: string;
   company_id?: string;
@@ -544,6 +535,6 @@ export interface CompanyIdentityAccessFindParams {
   cursor?: string | null;
 }
 
-export interface ClientCompanyIdentityAccessFindParams extends CompanyIdentityAccessFindParams {
+export interface StorefrontCompanyGrantFindParams extends CompanyGrantFindParams {
   company_id: string;
 }

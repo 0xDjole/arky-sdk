@@ -62,13 +62,13 @@ test("a refund is a record of its own on its payment: create, record receipts, c
   for (const removed of ["createRefund", "recordMadeRefund", "recordRefundReceipt", "cancelRefund", "resolveRefund", "allocateRefund"]) {
     assert.equal(removed in payments(), false, removed);
   }
-  await api.create({ space_id: spaceId, payment_id: paymentId, id: refundId, money, reason: "buyer_request", application, notify_buyer: true });
-  await api.recordReceipt({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 2, receipt: { type: "sent", reference: "SEPA-1", method: { type: "bank_transfer" } } });
+  await api.create({ space_id: spaceId, payment_id: paymentId, id: refundId, money, reason: "party_request", application, notify_party: true });
+  await api.recordOutcome({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 2, receipt: { type: "sent", reference: "SEPA-1", method: { type: "bank_transfer" } } });
   await api.cancel({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 3 });
   await api.resolve({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 4, outcome: { type: "made", transaction_id: "18446744073709551615" } });
   const base = `/v1/spaces/${spaceId}/payments/${paymentId}/refunds`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", base, { id: refundId, money, reason: "buyer_request", application, notify_buyer: true }],
+    ["POST", base, { id: refundId, money, reason: "party_request", application, notify_party: true }],
     ["POST", `${base}/${refundId}/receipts`, { expected_updated_at: 2, receipt: { type: "sent", reference: "SEPA-1", method: { type: "bank_transfer" } } }],
     ["POST", `${base}/${refundId}/cancel`, { expected_updated_at: 3 }],
     ["POST", `${base}/${refundId}/resolve`, { expected_updated_at: 4, outcome: { type: "made", transaction_id: "18446744073709551615" } }],
@@ -96,7 +96,7 @@ test("money commands refuse an invented id or space before any request", async (
   const api = payments();
   const cases = [
     [() => api.record({ space_id: spaceId, order_id: ids.order, fiscal_device_id: null, payments: [{ id: "payment", payment_option_id: ids.paymentOption, money, method: { type: "cash" }, reference: null }] }), "The payment id must be a canonical UUID v4 picked by the app"],
-    [() => refunds().create({ space_id: spaceId, payment_id: paymentId, id: refundId.toUpperCase(), money, reason: "other", application, notify_buyer: false }), "The refund id must be a canonical UUID v4 picked by the app"],
+    [() => refunds().create({ space_id: spaceId, payment_id: paymentId, id: refundId.toUpperCase(), money, reason: "other", application, notify_party: false }), "The refund id must be a canonical UUID v4 picked by the app"],
     [() => api.void({ space_id: "space", payment_id: paymentId, expected_updated_at: 1, reason: "Wrong" }), "A Space target must be an explicit canonical UUID-v4"],
   ];
   for (const [call, message] of cases) await assert.rejects(async () => call(), { name: "TypeError", message });
@@ -106,7 +106,7 @@ test("money commands refuse an invented id or space before any request", async (
 test("a refused money command is propagated once with its code and never retried", async (context) => {
   for (const status of [403, 409, 422, 503]) {
     const calls = recordFetch(context, () => errorResponse(status, "PAYMENT.REFUSED", "Refused"));
-    await assert.rejects(refunds().create({ space_id: spaceId, payment_id: paymentId, id: refundId, money, reason: "duplicate", application, notify_buyer: false }), (error) => error.statusCode === status && error.code === "PAYMENT.REFUSED");
+    await assert.rejects(refunds().create({ space_id: spaceId, payment_id: paymentId, id: refundId, money, reason: "duplicate", application, notify_party: false }), (error) => error.statusCode === status && error.code === "PAYMENT.REFUSED");
     assert.equal(calls.length, 1);
     context.mock.restoreAll();
   }
@@ -114,12 +114,12 @@ test("a refused money command is propagated once with its code and never retried
 
 test("a refund made in Monri's back office is recorded under the app's refund id with its transaction", async (context) => {
   const calls = recordFetch(context, () => ({ id: paymentId }));
-  const request = { space_id: spaceId, payment_id: paymentId, id: refundId, money, reason: "buyer_request", application, notify_buyer: true, transaction_id: "monri-refund-42", cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" };
+  const request = { space_id: spaceId, payment_id: paymentId, id: refundId, money, reason: "party_request", application, notify_party: true, transaction_id: "monri-refund-42", cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" };
   const before = structuredClone(request);
   assert.deepEqual(await refunds().recordMade(request), { id: paymentId });
   assert.deepEqual(request, before);
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `/v1/spaces/${spaceId}/payments/${paymentId}/refunds/made`, {}, { id: refundId, money, reason: "buyer_request", application, notify_buyer: true, transaction_id: "monri-refund-42", cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
+    ["POST", `/v1/spaces/${spaceId}/payments/${paymentId}/refunds/made`, {}, { id: refundId, money, reason: "party_request", application, notify_party: true, transaction_id: "monri-refund-42", cashier_name: "Ana Kovač", cashier_tax_id: "01234567890" }],
   ]);
   for (const id of [undefined, "refund-1", refundId.toUpperCase()]) {
     await assert.rejects(async () => refunds().recordMade({ ...request, id }), {

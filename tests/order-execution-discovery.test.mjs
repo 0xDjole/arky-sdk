@@ -72,8 +72,8 @@ const rentalReplacement = () => ({
 const fulfillment = (overrides = {}) => ({
   id: factoryId(10),
   space_id,
-  type: { type: "order_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "asap" } },
-  method: { type: "manual_delivery", destination: address, location: { type: "assigned", location_id: factoryId(40) }, trackings: [] },
+  location_id: factoryId(40),
+  type: { type: "manual_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "asap" }, trackings: [] },
   holds: [],
   status: { type: "open" },
   lines: [orderProduct()],
@@ -210,16 +210,20 @@ test("only a fulfillment that is still in the building can be split, and a repla
 test("execution, trackings, waiting time and holds are read from the fulfillment itself", () => {
   assert.equal(fulfillmentExecution(fulfillment()), null);
   assert.equal(fulfillmentExecution(fulfillment({ status: { type: "cancelled", cancelled_at: now } })), null);
-  for (const status of [{ type: "dispatched", execution }, { type: "delivered", execution, delivered_at: now }, { type: "collected", execution }]) {
+  for (const status of [
+    { type: "dispatched", dispatched_at: now, timing: execution.timing },
+    { type: "delivered", dispatched_at: now, delivered_at: now, timing: execution.timing },
+    { type: "collected", collected_at: now, timing: execution.timing },
+  ]) {
     assert.deepEqual(fulfillmentExecution(fulfillment({ status })), execution);
   }
   const location_id = factoryId(40);
-  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "manual_delivery", destination: address, location: { type: "unassigned" }, trackings: [tracking] } })), [tracking]);
-  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "automatic_delivery", destination: address, location_id, trackings: [tracking] } })), [tracking]);
-  assert.deepEqual(fulfillmentTrackings(fulfillment({ method: { type: "pickup", location_id } })), []);
+  assert.deepEqual(fulfillmentTrackings(fulfillment({ type: { type: "manual_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "asap" }, trackings: [tracking] } })), [tracking]);
+  assert.deepEqual(fulfillmentTrackings(fulfillment({ type: { type: "automatic_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "asap" }, trackings: [tracking] } })), [tracking]);
+  assert.deepEqual(fulfillmentTrackings(fulfillment({ type: { type: "pickup", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "asap" } } })), []);
 
   const later = fulfillment({
-    type: { type: "order_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "window", window: { from: now + 1, to: now + 10 } } },
+    type: { type: "manual_delivery", order_id: ids.order, order_delivery_id: factoryId(30), timing: { type: "window", window: { from: now + 1, to: now + 10 } }, trackings: [] },
   });
   assert.equal(isFulfillmentScheduled(later, now), true);
   assert.equal(isFulfillmentScheduled(later, now + 1), false);

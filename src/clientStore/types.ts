@@ -1,44 +1,44 @@
-import type { ContactName, EmailContact, PlaceOfSale, PostalAddress, PostalAddressInput, TimeRange } from "../types/common";
+import type { ContactName, EmailContact, PlaceOfSale, PostalAddress, PostalAddressInput, PurchaseOrder, TimeRange } from "../types/common";
 import type { IdentityScope } from "../types/session";
 import type { EpochMilliseconds } from "../types/time";
-import type { ClientContext, CreateArkyConfig } from "../index";
+import type { StorefrontContext, CreateArkyConfig } from "../index";
 import type { ArkyErrorInfo } from "../types/apiError";
 import type {
-  ClientCart,
+  StorefrontCart,
   CartBookingSession,
-  CartBuyer,
+  CartParty,
   CartDeliveryDestination,
   CartDeliveryDestinationInput,
   CartDeliveryInput,
   CartLineInput,
   CartSubscriptionDeliveries,
-  ClientCartQuote,
+  StorefrontCartQuote,
   CheckoutPaymentChoice,
   QuoteForm,
   SubscriptionDeliveryChoices,
-  ClientCheckoutCartInput,
-  ClientCurrentCartParams,
+  StorefrontCheckoutCartInput,
+  StorefrontCurrentCartParams,
 } from "../types/cart";
 import type {
   CartConfirmation,
   CartConfirmationProof,
-  CheckoutChallengeMethod,
+  CheckoutCodeMethod,
 } from "../types/checkoutPolicy";
-import type { ClientPrice } from "../types/price";
-import type { CheckoutPaymentAction, ClientPaymentMethodSetupStart, Payment } from "../types/payment";
+import type { StorefrontPrice } from "../types/price";
+import type { CheckoutPaymentAction, StorefrontSavedCardSetupStart, Payment } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
 import type {
   AvailabilityResponse,
-  AvailabilitySupplement,
+  AvailabilityAddon,
   BookingPick,
   BookingSlotSelection,
-  ClientBookingOffering,
-  ClientBookingService,
+  StorefrontBookingOffering,
+  StorefrontBookingService,
 } from "../types/product";
 
-export type ArkyStoreConfig = Omit<CreateArkyConfig, "sessionContext"> & ClientContext & { identity_scope?: IdentityScope };
+export type ArkyStoreConfig = Omit<CreateArkyConfig, "sessionContext"> & StorefrontContext & { identity_scope?: IdentityScope };
 
-export type ArkyCartScope = ClientCurrentCartParams & { price_list_id?: string };
+export type ArkyCartScope = StorefrontCurrentCartParams & { price_list_id?: string };
 
 export interface ArkyCartStatus {
   loading: boolean;
@@ -88,8 +88,8 @@ export interface ArkySetBillingAddressParams {
   billing_address: PostalAddressInput | null;
 }
 
-export interface ArkySetBuyerParams {
-  buyer: CartBuyer;
+export interface ArkySetPartyParams {
+  party: CartParty;
 }
 
 export interface ArkySetPlaceOfSaleParams {
@@ -127,9 +127,9 @@ export interface ArkyCartReviewParams {
   email: string | null;
 }
 
-export interface ArkyCartIssueChallengeParams {
+export interface ArkyCartIssueCodeParams {
   confirmation_id: string;
-  method: CheckoutChallengeMethod;
+  method: CheckoutCodeMethod;
   continuation?: string | null;
 }
 
@@ -146,6 +146,7 @@ export interface ArkyCartCheckoutParams {
   contact_email: EmailContact | null;
   contact_phone?: string | null;
   contact_name?: ContactName;
+  purchase_order?: PurchaseOrder;
   payment: CheckoutPaymentChoice;
   confirmation?: CartConfirmationProof | null;
   clear_after_checkout?: boolean;
@@ -158,8 +159,8 @@ export interface ArkyPlacedCheckout {
   number: string | null;
   payment_id: string | null;
   payment_action: CheckoutPaymentAction;
-  payment_method_id: string | null;
-  payment_method_setup: ClientPaymentMethodSetupStart | null;
+  saved_card_id: string | null;
+  payment_method_setup: StorefrontSavedCardSetupStart | null;
 }
 
 export type ArkyCheckoutErrorCode =
@@ -177,8 +178,8 @@ export type ArkyCheckoutPaymentMode = "payment_option" | "on_account";
 export interface ArkyCheckoutState {
   step: ArkyCheckoutStep;
   busy: boolean;
-  cart: ClientCart | null;
-  quote: ClientCartQuote | null;
+  cart: StorefrontCart | null;
+  quote: StorefrontCartQuote | null;
   contact_email: EmailContact | null;
   contact_phone: string | null;
   contact_name: ContactName;
@@ -188,7 +189,7 @@ export interface ArkyCheckoutState {
   payment_mode: ArkyCheckoutPaymentMode;
   confirmation: CartConfirmation | null;
   confirmation_proof: CartConfirmationProof | null;
-  pending: ClientCheckoutCartInput | null;
+  pending: StorefrontCheckoutCartInput | null;
   placed: ArkyPlacedCheckout | null;
   payment: Payment | null;
   outcome: PaymentOutcome | null;
@@ -207,7 +208,7 @@ export interface ArkyCheckoutShipToParams {
 
 export interface ArkySelectShippingParams {
   delivery_id: string;
-  shipping_rate_id: string;
+  shipping_method_id: string;
 }
 
 export interface ArkySelectPaymentOptionParams {
@@ -215,8 +216,8 @@ export interface ArkySelectPaymentOptionParams {
   mode?: ArkyCheckoutPaymentMode;
 }
 
-export interface ArkyCheckoutIssueChallengeParams {
-  method: CheckoutChallengeMethod;
+export interface ArkyCheckoutIssueCodeParams {
+  method: CheckoutCodeMethod;
   confirmation_id?: string;
   continuation?: string | null;
 }
@@ -233,6 +234,7 @@ export interface ArkyCheckoutPlaceParams {
   save_payment_method?: boolean;
   payment_method_terms?: string;
   on_account?: boolean;
+  purchase_order?: PurchaseOrder;
   confirmation?: CartConfirmationProof | null;
 }
 
@@ -257,12 +259,12 @@ export interface ArkyBookingSlot {
   location_id: string;
   booking_resource_id: string;
   booking_offering_id: string;
-  price: ClientPrice;
+  price: StorefrontPrice;
   from: EpochMilliseconds;
   to: EpochMilliseconds;
   interval: TimeRange;
   spots: number;
-  supplements: AvailabilitySupplement[];
+  addons: AvailabilityAddon[];
   picks: BookingPick[];
   timezone: string;
   time_text: string;
@@ -277,10 +279,10 @@ export interface ArkyBookingCalendarResource {
 }
 
 export interface ArkyBookingCalendarState {
-  booking_service: ClientBookingService | null;
+  booking_service: StorefrontBookingService | null;
   location_id: string | null;
   selection: Required<BookingSlotSelection>;
-  booking_choices: ClientBookingOffering[];
+  booking_choices: StorefrontBookingOffering[];
   booking_choices_cursor: string | null;
   booking_resources: ArkyBookingCalendarResource[];
   selected_booking_resource_id: string | null;
@@ -321,5 +323,5 @@ export interface ArkyAddSlotToCartParams {
   slot: ArkyBookingSlot;
   id?: string;
   record_ids?: string[];
-  session?: CartBookingSession;
+  pass_session?: CartBookingSession;
 }

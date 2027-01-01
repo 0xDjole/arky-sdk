@@ -69,8 +69,8 @@ test("a fulfillment is packed with exact unit selections and lot references, and
   await api.execute({ ...request, command: { type: "undo_packing" } });
   assert.deepEqual(request, before);
   assert.deepEqual(calls.map(({ href, method, body }) => ({ href, method, body })), [
-    { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/${fulfillmentId}/execute`, method: "POST", body: { expected_updated_at: revision, command: { type: "pack", lines }, fiscal_device_id: null } },
-    { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/${fulfillmentId}/execute`, method: "POST", body: { expected_updated_at: revision, command: { type: "undo_packing" }, fiscal_device_id: null } },
+    { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/${fulfillmentId}/command`, method: "POST", body: { expected_updated_at: revision, command: { type: "pack", lines }, fiscal_device_id: null } },
+    { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/${fulfillmentId}/command`, method: "POST", body: { expected_updated_at: revision, command: { type: "undo_packing" }, fiscal_device_id: null } },
   ]);
   await assert.rejects(async () => api.execute({ ...request, space_id: undefined }), TypeError);
   assert.equal(calls.length, 2);
@@ -80,18 +80,18 @@ test("handing over carries the loaded version, the desk device and the command w
   const calls = recordFetch(context, () => work());
   const api = commerce().fulfillment;
   assert.deepEqual(Object.keys(api).sort(), [
-    "execute", "find", "findByOrder", "findByRental", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "updateTracking",
+    "execute", "find", "findByOrder", "findByRental", "findItems", "get", "getPickupCash", "getUnitSlots", "markDelivered", "recordPickupCash", "undoDispatch", "updateTracking",
   ]);
   for (const removed of ["fulfillmentJob", "fulfillmentOrder", "fulfillmentPartner", "fulfillmentRoutingPolicy", "fulfillmentRouting", "shipment", "pickup", "shippingLabel", "shippingLabelRefund", "merchantDebit", "merchantDebitReversal", "invoice"]) {
     assert.equal(removed in commerce(), false, removed);
   }
   const tracking = { carrier: "Courier", number: "TRACK-42", url: { type: "text", text: "https://tracking.example.test/42" } };
   const commands = [
-    { type: "ready", notify_user: false },
-    { type: "ready", notify_user: true },
-    { type: "fulfill", timing: { type: "on_time" }, notify_user: true, trackings: [tracking], lot_references: [{ fulfillment_line_id: "line", lot_reference: "batch-42" }] },
-    { type: "fulfill", timing: { type: "late", reason: "User agreed to a later collection" }, notify_user: false, trackings: [], lot_references: [] },
-    { type: "fulfill", timing: { type: "on_time" }, notify_user: true },
+    { type: "ready", notify_party: false },
+    { type: "ready", notify_party: true },
+    { type: "fulfill", timing: { type: "on_time" }, notify_party: true, trackings: [tracking], lot_references: [{ fulfillment_line_id: "line", lot_reference: "batch-42" }] },
+    { type: "fulfill", timing: { type: "late", reason: "User agreed to a later collection" }, notify_party: false, trackings: [], lot_references: [] },
+    { type: "fulfill", timing: { type: "on_time" }, notify_party: true },
   ];
   for (const [index, command] of commands.entries()) {
     const fiscal_device_id = index % 2 === 0 ? deskDevice : null;
@@ -101,8 +101,8 @@ test("handing over carries the loaded version, the desk device and the command w
     assert.deepEqual(request, before);
     assert.deepEqual(calls.at(-1).body, { expected_updated_at: revision, command, fiscal_device_id });
     assert.equal(calls.at(-1).method, "POST");
-    assert.equal(calls.at(-1).href, `${baseUrl}/v1/spaces/${spaceId}/fulfillments/fulfillment%2Fid/execute`);
-    for (const moved of ["action", "notify_user", "trackings", "lot_references"]) assert.equal(moved in calls.at(-1).body, false, moved);
+    assert.equal(calls.at(-1).href, `${baseUrl}/v1/spaces/${spaceId}/fulfillments/fulfillment%2Fid/command`);
+    for (const moved of ["action", "notify_party", "trackings", "lot_references"]) assert.equal(moved in calls.at(-1).body, false, moved);
   }
   assert.equal("trackings" in calls.at(-1).body.command, false);
   assert.equal("lot_references" in calls.at(-1).body.command, false);
@@ -117,11 +117,11 @@ test("tracking changes and delivery confirmation carry the loaded version", asyn
   const calls = recordFetch(context, () => work());
   await commerce().fulfillment.updateTracking({ space_id: spaceId, fulfillment_id: "fulfillment/id", expected_updated_at: revision, trackings: [tracking] });
   await commerce().fulfillment.updateTracking({ space_id: spaceId, fulfillment_id: "fulfillment/id", expected_updated_at: revision + 1, trackings: [] });
-  await commerce().fulfillment.markDelivered({ space_id: spaceId, fulfillment_id: "fulfillment/id", expected_updated_at: revision + 1, delivered_at, notify_user: true });
+  await commerce().fulfillment.markDelivered({ space_id: spaceId, fulfillment_id: "fulfillment/id", expected_updated_at: revision + 1, delivered_at, notify_party: true });
   assert.deepEqual(calls.map(({ href, method, body }) => ({ href, method, body })), [
     { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/fulfillment%2Fid/tracking`, method: "POST", body: { expected_updated_at: revision, trackings: [tracking] } },
     { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/fulfillment%2Fid/tracking`, method: "POST", body: { expected_updated_at: revision + 1, trackings: [] } },
-    { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/fulfillment%2Fid/delivered`, method: "POST", body: { expected_updated_at: revision + 1, delivered_at, notify_user: true } },
+    { href: `${baseUrl}/v1/spaces/${spaceId}/fulfillments/fulfillment%2Fid/delivered`, method: "POST", body: { expected_updated_at: revision + 1, delivered_at, notify_party: true } },
   ]);
 });
 
@@ -143,7 +143,7 @@ test("warehouse commands carry the loaded version and the exact command, and a s
     assert.deepEqual(request, before);
     assert.deepEqual(calls.at(-1).body, { expected_updated_at: revision, command, fiscal_device_id: null });
     assert.equal(calls.at(-1).method, "POST");
-    assert.equal(calls.at(-1).href, `${baseUrl}/v1/spaces/${spaceId}/fulfillments/work%2Fid/execute`);
+    assert.equal(calls.at(-1).href, `${baseUrl}/v1/spaces/${spaceId}/fulfillments/work%2Fid/command`);
   }
   await assert.rejects(async () => api.execute({ space_id: spaceId, fulfillment_id: "work/id", expected_updated_at: revision, command: { ...commands[1], fulfillment_id: "split-1" }, fiscal_device_id: null }), {
     name: "TypeError",

@@ -1,6 +1,6 @@
 {
   "name": "arky-sdk",
-  "version": "0.41.0",
+  "version": "0.46.1",
   "description": "Official TypeScript SDK for Arky - website backend for custom frontends",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -54,9 +54,11 @@
   ],
   "scripts": {
     "check:public-surface": "node scripts/check-public-surface.mjs",
+    "check:handbook": "node scripts/check-handbook.mjs",
     "prebuild": "node scripts/check-no-any.mjs && npm run check:public-surface",
     "build": "tsup",
     "test": "npm run build && node --test tests/*.test.mjs",
+    "prepublishOnly": "npm test && npm run check:handbook",
     "dev": "tsup --watch",
     "clean": "rm -rf dist",
     "prepare": "npm run build"

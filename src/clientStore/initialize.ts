@@ -1,7 +1,6 @@
 import { atom, computed } from "nanostores";
 import { bindRequestLifetime, requestLifetime } from "../services/requestAuthority";
 import { CartError } from "../types/cartSelection";
-import { isIndexCursorConflict } from "../types/apiError";
 import type { PublicLocation, PublicMarket, SpaceListing, SpaceSetup } from "../types/client";
 import type { GetCountryParams, Market, Location, LocationFindParams, MarketFindParams } from "../types/market";
 import type {
@@ -12,9 +11,9 @@ import type {
 } from "../types/automation";
 import type { PaginatedResponse } from "../types/common";
 import type { RequestOptions } from "../types/api";
-import type { ClientCollectionRecordFindParams } from "../types/lookup";
+import type { StorefrontCollectionRecordFindParams } from "../types/lookup";
 import type { LiveEvent, LiveSubscribeInput, LiveSubscribeOptions } from "../types/live";
-import type { ClientSession } from "../services/clientSessions";
+import type { StorefrontSession } from "../services/clientSessions";
 import { isValidKey } from "../utils/keyValidation";
 import { createOrderToken, isOrderToken } from "../utils/orderToken";
 import { defaultCreateId, requireId } from "../utils/ids";
@@ -22,44 +21,44 @@ import { requireSpaceId } from "../utils/spaceTarget";
 import {
   createArky,
   type ArkyClient,
-  type ClientContext,
-  type ClientTarget,
-  type EnterClientSignInPinParams,
+  type StorefrontContext,
+  type StorefrontTarget,
+  type EnterStorefrontSignInPinParams,
   type OrderFromLinkParams,
-  type RequestClientSignInCodeParams,
-  type VerifyClientSignInCodeParams,
+  type RequestStorefrontSignInCodeParams,
+  type VerifyStorefrontSignInCodeParams,
 } from "../index";
 import { bindStoreCartScope, type AnonymousAction } from "../services/visitorStoreSupport";
 import type {
-  ClientCompanyIdentityAccessFindParams,
-  ClientCompanyLocation,
+  StorefrontCompanyGrantFindParams,
+  StorefrontCompanyLocation,
   Company,
   CompanyFindParams,
-  CompanyIdentityAccess,
+  CompanyGrant,
   CompanyLocation,
   CompanyLocationFindParams,
-  CreateCompanyIdentityAccessParams,
-  ClientCreateCompanyLocationParams,
+  CreateCompanyGrantParams,
+  StorefrontCreateCompanyLocationParams,
   CreateCompanyParams,
-  DeleteCompanyIdentityAccessParams,
+  DeleteCompanyGrantParams,
   DeleteCompanyLocationParams,
-  GetCompanyIdentityAccessParams,
+  GetCompanyGrantParams,
   GetCompanyLocationParams,
   GetCompanyParams,
   ResendCompanyInviteParams,
-  UpdateCompanyIdentityAccessParams,
-  ClientUpdateCompanyLocationParams,
-  ClientUpdateCompanyParams,
-  ClientFindCompanyAssignableAccessParams,
-  ClientFindCompanyIdentityAccessParams,
-  ClientFindCompanyLocationsParams,
-  ClientGetCompanyAccessParams,
+  StorefrontUpdateCompanyGrantParams,
+  StorefrontUpdateCompanyLocationParams,
+  StorefrontUpdateCompanyParams,
+  StorefrontFindCompanyAssignableAccessParams,
+  StorefrontFindCompanyGrantsParams,
+  StorefrontFindCompanyLocationsParams,
+  StorefrontGetCompanyAccessParams,
 } from "../types/company";
 import type {
   AggregateCollectionRecordsParams,
-  ClientCollection,
-  ClientCreateCollectionRecordParams,
-  ClientUpdateCollectionRecordParams,
+  StorefrontCollection,
+  StorefrontCreateCollectionRecordParams,
+  StorefrontUpdateCollectionRecordParams,
   CollectionRecord,
   CollectionRecordStatus,
   CreateMediaParams,
@@ -97,38 +96,37 @@ import type {
   ResendDelegateInviteParams,
   VerifyDelegateHandoverChannelParams,
 } from "../types/delegate";
-import type { RecordExperimentExposureParams, UseExperimentParams, UseExperimentsParams } from "../types/experiment";
+import type { RecordExperimentSightingParams, UseExperimentParams, UseExperimentsParams } from "../types/experiment";
 import type { FindUserOrderFulfillmentsParams, GetMinimumProgressParams } from "../types/fulfillment";
 import type {
   AnswerBookingByLinkParams,
-  CancelOrderProductItemParams,
-  ClientAnswerOrderBookingItemParams,
-  ClientCancelOrderBookingItemParams,
-  ClientCheckoutOrderPaymentParams,
-  ClientDisputeOrderIdentityParams,
-  ClientDownloadOrderAssetParams,
-  ClientFindOrderPaymentsParams,
-  ClientFindOrderProductsParams,
-  ClientFindOrdersPaymentsParams,
-  ClientGetOrderParams,
-  ClientOrderFindParams,
-  ClientOrderInvoiceParams,
-  ClientOrderPaymentParams,
-  ClientRescheduleOrderBookingItemParams,
-  ClientResumeOrderPaymentParams,
-  ClientRetainedOrderTokenParams,
+  StorefrontAnswerOrderBookingItemParams,
+  StorefrontCancelOrderBookingItemParams,
+  StorefrontCheckoutOrderPaymentParams,
+  StorefrontDisputeOrderIdentityParams,
+  StorefrontDownloadOrderFileParams,
+  StorefrontFindOrderPaymentsParams,
+  StorefrontFindOrderProductsParams,
+  StorefrontFindOrdersPaymentsParams,
+  StorefrontGetOrderParams,
+  StorefrontOrderFindParams,
+  StorefrontOrderInvoiceParams,
+  StorefrontOrderPaymentParams,
+  StorefrontRescheduleOrderBookingItemParams,
+  StorefrontResumeOrderPaymentParams,
+  StorefrontRetainedOrderTokenParams,
   Order,
 } from "../types/order";
 import type { CatalogAccess, CatalogFindParams, CatalogItem, GetCatalogAccessParams } from "../types/price";
 import type {
-  FindClientAccessOfferingsParams,
-  GetClientAccessOfferingByKeyParams,
-  GetClientAccessOfferingParams,
+  FindStorefrontAccessOfferingsParams,
+  GetStorefrontAccessOfferingByKeyParams,
+  GetStorefrontAccessOfferingParams,
 } from "../types/accessOffering";
 import type {
   CancelSubscriptionParams,
   ChangeSubscriptionTermsParams,
-  ClientSubscriptionFindParams,
+  StorefrontSubscriptionFindParams,
   FindSubscriptionHistoryParams,
   GetSubscriptionCalendarParams,
   GetSubscriptionDeliveryOptionsParams,
@@ -138,63 +136,65 @@ import type {
   JoinFreeSubscriptionParams,
   JoinNewsletterParams,
   PauseSubscriptionParams,
+  ResumeSubscriptionParams,
   ReviewSwitchSubscriptionParams,
-  SelectSubscriptionPaymentMethodParams,
+  SelectSubscriptionSavedCardParams,
   SkipNextSubscriptionRenewalParams,
-  SubscriptionActionParams,
   SubscriptionDetail,
   SwitchSubscriptionParams,
   WithdrawSubscriptionTermsParams,
 } from "../types/subscription";
 import type {
-  ClientCancelPaymentMethodSetupParams,
-  ClientFindPaymentMethodsParams,
-  ClientGetPaymentMethodParams,
-  ClientPaymentMethod,
-  ClientPaymentMethodSetupStart,
-  ClientRequestPaymentMethodSetupParams,
-  ClientRevokePaymentMethodParams,
+  StorefrontCancelSavedCardSetupParams,
+  StorefrontFindSavedCardsParams,
+  StorefrontGetSavedCardParams,
+  StorefrontSavedCard,
+  StorefrontSavedCardSetupStart,
+  StorefrontRequestSavedCardSetupParams,
+  StorefrontRevokeSavedCardParams,
 } from "../types/payment";
 import type {
   BookingResourceFindParams,
   BookingServiceFindParams,
-  ClientBookingResource,
-  ClientBookingService,
-  DownloadLibraryAssetParams,
-  FindClientBookingOfferingsByIdsParams,
-  FindClientBookingOfferingsParams,
-  FindClientBookingResourcesByIdsParams,
-  FindClientBookingServicesByIdsParams,
-  FindClientProductVariantsByIdsParams,
-  FindClientProductVariantsParams,
-  FindClientProductsByIdsParams,
-  FindLibraryAssetsParams,
+  StorefrontBookingResource,
+  StorefrontBookingResourceFindParams,
+  StorefrontBookingService,
+  StorefrontBookingServiceFindParams,
+  DownloadDigitalLibraryFileParams,
+  FindStorefrontBookingOfferingsByIdsParams,
+  FindStorefrontBookingOfferingsParams,
+  FindStorefrontBookingResourcesByIdsParams,
+  FindStorefrontBookingServicesByIdsParams,
+  FindStorefrontProductVariantsByIdsParams,
+  FindStorefrontProductVariantsParams,
+  FindStorefrontProductsByIdsParams,
+  FindDigitalLibraryFilesParams,
   FindLibraryParams,
-  GetClientAvailabilityParams,
-  GetClientBookingOfferingParams,
-  GetClientBookingResourceParams,
-  GetClientBookingServiceByKeyParams,
-  GetClientBookingServiceParams,
-  GetClientProductByKeyParams,
-  GetClientProductParams,
-  GetClientProductVariantByIdParams,
-  GetClientProductVariantParams,
+  GetStorefrontAvailabilityParams,
+  GetStorefrontBookingOfferingParams,
+  GetStorefrontBookingResourceParams,
+  GetStorefrontBookingServiceByKeyParams,
+  GetStorefrontBookingServiceParams,
+  GetStorefrontProductByKeyParams,
+  GetStorefrontProductParams,
+  GetStorefrontProductVariantByIdParams,
+  GetStorefrontProductVariantParams,
   GetLibraryProductParams,
-  LibraryGrant,
-  LibraryGrantsFindParams,
+  DigitalPurchase,
+  DigitalPurchasesFindParams,
 } from "../types/product";
 import type {
-  ClientPromotion,
+  StorefrontPromotion,
   GetPromotionByKeyParams,
   GetPromotionCodeByCodeParams,
   GetPromotionParams,
 } from "../types/promotion";
-import type { ClientRentalFindParams, GetRentalParams, UserRental } from "../types/rental";
+import type { StorefrontRentalFindParams, GetRentalParams, UserRental } from "../types/rental";
 import type {
   CancelReturnParams,
-  ClientReturn,
-  ClientReturnDetail,
-  ClientReturnFindParams,
+  StorefrontReturn,
+  StorefrontReturnDetail,
+  StorefrontReturnFindParams,
   CreateReturnParams,
   FindRentalReturnOptionsParams,
   FindReturnsByOrderParams,
@@ -204,15 +204,15 @@ import type {
   UpdateReturnTrackingsParams,
 } from "../types/return";
 import type {
-  ClientAgentProposalParams,
-  ClientInboxConversation,
-  ClientInboxConversationMessage,
-  ClientFindInboxConversationMessagesParams,
-  ClientFindInboxConversationsParams,
-  ClientGetInboxConversationMediaLinkParams,
-  ClientGetInboxConversationMessageParams,
-  ClientGetInboxConversationParams,
-  MarkClientInboxConversationReadParams,
+  StorefrontAgentProposalParams,
+  StorefrontInboxConversation,
+  StorefrontInboxConversationMessage,
+  StorefrontFindInboxConversationMessagesParams,
+  StorefrontFindInboxConversationsParams,
+  StorefrontGetInboxConversationMediaLinkParams,
+  StorefrontGetInboxConversationMessageParams,
+  StorefrontGetInboxConversationParams,
+  MarkStorefrontInboxConversationReadParams,
   RedeemInboxConversationInviteParams,
   RedeemInboxConversationInviteReply,
   SendInboxConversationMessageParams,
@@ -249,11 +249,11 @@ interface CachedScope<T> {
   relabel?: () => void;
 }
 
-interface ClientInboxConversationSurface {
-  findClient(
-    params: ClientFindInboxConversationsParams,
+interface StorefrontInboxConversationSurface {
+  findOwn(
+    params: StorefrontFindInboxConversationsParams,
     options?: RequestOptions,
-  ): Promise<PaginatedResponse<ClientInboxConversation>>;
+  ): Promise<PaginatedResponse<StorefrontInboxConversation>>;
 }
 
 function cleanContextKey(value: string | undefined, label: string): string {
@@ -262,32 +262,14 @@ function cleanContextKey(value: string | undefined, label: string): string {
   return key;
 }
 
-function withNullCursor<TParams extends object>(params: TParams): TParams {
-  return { ...params, cursor: null };
-}
-
-async function withCursorReset<TParams extends { cursor?: string | null }, TItem>(
-  params: TParams,
-  run: (nextParams: TParams) => Promise<PaginatedResponse<TItem>>,
-): Promise<PaginatedResponse<TItem>> {
-  try {
-    return await run(params);
-  } catch (error) {
-    if (params.cursor !== undefined && params.cursor !== null && isIndexCursorConflict(error)) {
-      return run(withNullCursor(params));
-    }
-    throw error;
-  }
-}
-
-function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
+function initializeStoreCore(target: StorefrontTarget, config: ArkyStoreConfig) {
   const spaceId = requireSpaceId(target?.spaceId);
   const salesChannelId = requireId(target?.salesChannelId, "sales channel");
   const client = createArky({
     ...config,
     sessionContext: { space_id: spaceId, identity_scope: config?.identity_scope },
   });
-  const session = atom<ClientSession | null>(client.session);
+  const session = atom<StorefrontSession | null>(client.session);
   const setup = atom<SpaceSetup | null>(null);
   const catalog_access = atom<CatalogAccess | null>(null);
   const locale = atom(config.locale?.trim() ?? "");
@@ -297,7 +279,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
   const currency = computed(market, (value) => value?.currency ?? null);
 
   let contextRevision = 0;
-  let sessionRequest: Promise<ClientSession | null> | null = null;
+  let sessionRequest: Promise<StorefrontSession | null> | null = null;
   let setupRequest: { key: string; read: Promise<SpaceSetup> } | null = null;
   let marketRequest: { key: string; read: Promise<Market | PublicMarket> } | null = null;
   let catalogAccessRequest: { key: string; read: Promise<CatalogAccess> } | null = null;
@@ -341,7 +323,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     for (const invalidate of contextInvalidators) invalidate();
   }
 
-  function sameBuyer(left: ClientSession | null, right: ClientSession | null): boolean {
+  function sameActorSession(left: StorefrontSession | null, right: StorefrontSession | null): boolean {
     return left?.id === right?.id && left?.identity_id === right?.identity_id && left?.type === right?.type;
   }
 
@@ -425,7 +407,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         ? currentRead.read
         : (async () => {
             const [result, value] = await Promise.all([
-              client.space.setup({ space_id: spaceId }, options),
+              client.space.getSetup({ space_id: spaceId }, options),
               key ? resolveMarket(key, options) : Promise.resolve(null),
             ]);
             if (revision !== contextRevision || key !== market_key.get()) {
@@ -448,12 +430,12 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     return value.key === key ? value.id : undefined;
   }
 
-  async function ensureSession(): Promise<ClientSession | null> {
+  async function ensureSession(): Promise<StorefrontSession | null> {
     synchronizeSession();
     if (client.hasSession) return client.session;
     if (!sessionRequest) {
-      sessionRequest = client
-        .ensureVisitorSession(spaceId, { type: "checkout" })
+      sessionRequest = client.auth
+        .ensureSession(spaceId, { type: "checkout" })
         .then(() => client.session)
         .finally(() => {
           sessionRequest = null;
@@ -464,7 +446,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     return result;
   }
 
-  function setContext(context: ClientContext): void {
+  function setContext(context: StorefrontContext): void {
     if (context.market !== undefined) {
       const nextMarket = cleanContextKey(context.market, "market");
       if (nextMarket !== market_key.get()) {
@@ -494,7 +476,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
     if (!current || (requestedSession && requestedRevision !== revision)) {
       throw new CartError("context_changed", "The buyer or the store context changed; reload the cart");
     }
-    const isCurrent = () => revision === contextRevision && sameBuyer(client.session, current);
+    const isCurrent = () => revision === contextRevision && sameActorSession(client.session, current);
     return {
       identityId: current.identity_id,
       marketId: resolvedMarketId,
@@ -599,7 +581,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         appOrderToken,
         ...marketContext(marketKey),
       },
-      { buyer: scope.buyer, ...(scope.price_list_id !== undefined ? { price_list_id: scope.price_list_id } : {}) },
+      { party: scope.party, ...(scope.price_list_id !== undefined ? { price_list_id: scope.price_list_id } : {}) },
     );
     return storeCachedScope(cartStores, key, { value: store, invalidate });
   }
@@ -665,7 +647,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         return client.actAs;
       },
       setActAs: client.setActAs,
-      getSetup: (options?: RequestOptions) => client.space.setup({ space_id: spaceId }, options),
+      getSetup: (options?: RequestOptions) => client.space.getSetup({ space_id: spaceId }, options),
       loadCatalogAccess,
       setContext,
       getMarket: () => market_key.get(),
@@ -699,11 +681,11 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           );
         },
         ensureSession: (action: AnonymousAction = { type: "checkout" }) => client.auth.ensureSession(spaceId, action),
-        requestCode: (params: Omit<RequestClientSignInCodeParams, "space_id">) =>
+        requestCode: (params: Omit<RequestStorefrontSignInCodeParams, "space_id">) =>
           client.auth.requestCode({ space_id: spaceId, ...params }),
-        verify: (params: Omit<VerifyClientSignInCodeParams, "space_id">) =>
+        verify: (params: Omit<VerifyStorefrontSignInCodeParams, "space_id">) =>
           client.auth.verify({ space_id: spaceId, ...params }),
-        enterPin: (params: Omit<EnterClientSignInPinParams, "space_id">) =>
+        enterPin: (params: Omit<EnterStorefrontSignInPinParams, "space_id">) =>
           client.auth.enterPin({ space_id: spaceId, ...params }),
       },
       me: {
@@ -736,16 +718,16 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           find: (options?: RequestOptions) => client.space.country.find(options),
           get: (params: GetCountryParams, options?: RequestOptions) => client.space.country.get(params, options),
         },
-        listing: (options?: RequestOptions) => client.space.listing({ space_id: spaceId }, options),
-        children: (params: Omit<FindSpaceChildrenParams, "space_id">, options?: RequestOptions) =>
-          client.space.children({ space_id: spaceId, ...params }, options),
+        getListing: (options?: RequestOptions) => client.space.getListing({ space_id: spaceId }, options),
+        findStandardSpacesByIds: (params: Omit<FindSpaceChildrenParams, "space_id">, options?: RequestOptions) =>
+          client.space.findStandardSpacesByIds({ space_id: spaceId, ...params }, options),
         findChildren: (params: Omit<SpaceChildrenFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<SpaceListing>> =>
-          withCursorReset(params, (next) => client.space.findChildren({ space_id: spaceId, ...next }, options)),
+          client.space.findChildren({ space_id: spaceId, ...params }, options),
         getChildByKey: (params: Omit<GetSpaceChildByKeyParams, "space_id">, options?: RequestOptions) =>
           client.space.getChildByKey({ space_id: spaceId, ...params }, options),
         location: {
           find: (params: Omit<LocationFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Location>> =>
-            withCursorReset(params, (next) => client.space.location.find({ space_id: spaceId, ...next }, options)),
+            client.space.location.find({ space_id: spaceId, ...params }, options),
           get: (params: WithoutSpace<SpaceRecordParams>, options?: RequestOptions): Promise<Location | PublicLocation> =>
             client.space.location.get({ space_id: spaceId, ...params }, options),
           getByKey: (params: WithoutSpace<SpaceRecordByKeyParams>, options?: RequestOptions): Promise<Location | PublicLocation> =>
@@ -753,7 +735,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
         },
         market: {
           find: (params: Omit<MarketFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Market>> =>
-            withCursorReset(params, (next) => client.space.market.find({ space_id: spaceId, ...next }, options)),
+            client.space.market.find({ space_id: spaceId, ...params }, options),
           get: (params: WithoutSpace<SpaceRecordParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
             client.space.market.get({ space_id: spaceId, ...params }, options),
           getByKey: (params: WithoutSpace<SpaceRecordByKeyParams>, options?: RequestOptions): Promise<Market | PublicMarket> =>
@@ -780,9 +762,9 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       content: {
         collection: {
-          get: (params: WithoutSpace<GetCollectionParams>, options?: RequestOptions): Promise<ClientCollection> =>
+          get: (params: WithoutSpace<GetCollectionParams>, options?: RequestOptions): Promise<StorefrontCollection> =>
             client.content.collection.get({ space_id: spaceId, ...params }, options),
-          getByKey: (params: WithoutSpace<GetCollectionByKeyParams>, options?: RequestOptions): Promise<ClientCollection> =>
+          getByKey: (params: WithoutSpace<GetCollectionByKeyParams>, options?: RequestOptions): Promise<StorefrontCollection> =>
             client.content.collection.getByKey({ space_id: spaceId, ...params }, options),
           findRecords: (
             params: {
@@ -810,13 +792,13 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           },
         },
         collectionRecord: {
-          find: (params: ClientCollectionRecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>> =>
-            withCursorReset(params, (next) => client.content.collectionRecord.find({ space_id: spaceId, ...next }, options)),
+          find: (params: StorefrontCollectionRecordFindParams, options?: RequestOptions): Promise<PaginatedResponse<CollectionRecord>> =>
+            client.content.collectionRecord.find({ space_id: spaceId, ...params }, options),
           aggregate: (
             params: WithoutSpace<AggregateCollectionRecordsParams>,
             options?: RequestOptions,
           ): Promise<PaginatedResponse<RecordAggregateGroup>> =>
-            withCursorReset(params, (next) => client.content.collectionRecord.aggregate({ space_id: spaceId, ...next }, options)),
+            client.content.collectionRecord.aggregate({ space_id: spaceId, ...params }, options),
           findLinked: (
             params: WithoutSpace<FindLinkedCollectionRecordsParams>,
             options?: RequestOptions,
@@ -826,9 +808,9 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.content.collectionRecord.get({ space_id: spaceId, ...params }, options),
           getByKey: (params: WithoutSpace<GetCollectionRecordByKeyParams>, options?: RequestOptions) =>
             client.content.collectionRecord.getByKey({ space_id: spaceId, ...params }, options),
-          create: (params: WithoutSpace<ClientCreateCollectionRecordParams>, options?: RequestOptions) =>
+          create: (params: WithoutSpace<StorefrontCreateCollectionRecordParams>, options?: RequestOptions) =>
             client.content.collectionRecord.create({ space_id: spaceId, ...params }, options),
-          update: (params: WithoutSpace<ClientUpdateCollectionRecordParams>, options?: RequestOptions) =>
+          update: (params: WithoutSpace<StorefrontUpdateCollectionRecordParams>, options?: RequestOptions) =>
             client.content.collectionRecord.update({ space_id: spaceId, ...params }, options),
           fileLink: (params: WithoutSpace<CollectionRecordFileLinkParams>, options?: RequestOptions) =>
             client.content.collectionRecord.fileLink({ space_id: spaceId, ...params }, options),
@@ -853,34 +835,28 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       commerce: {
         accessOffering: {
-          find: (params: WithoutCommerceScope<FindClientAccessOfferingsParams> = {}, options?: RequestOptions) =>
+          find: (params: WithoutCommerceScope<FindStorefrontAccessOfferingsParams> = {}, options?: RequestOptions) =>
             client.commerce.accessOffering.catalog.find(
-              commerceContext<WithoutCommerceScope<FindClientAccessOfferingsParams>, FindClientAccessOfferingsParams>(params),
+              commerceContext<WithoutCommerceScope<FindStorefrontAccessOfferingsParams>, FindStorefrontAccessOfferingsParams>(params),
               options,
             ),
-          get: (params: WithoutCommerceScope<GetClientAccessOfferingParams>, options?: RequestOptions) =>
+          get: (params: WithoutCommerceScope<GetStorefrontAccessOfferingParams>, options?: RequestOptions) =>
             client.commerce.accessOffering.catalog.get(
-              commerceContext<WithoutCommerceScope<GetClientAccessOfferingParams>, GetClientAccessOfferingParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontAccessOfferingParams>, GetStorefrontAccessOfferingParams>(params),
               options,
             ),
-          getByKey: (params: WithoutCommerceScope<GetClientAccessOfferingByKeyParams>, options?: RequestOptions) =>
+          getByKey: (params: WithoutCommerceScope<GetStorefrontAccessOfferingByKeyParams>, options?: RequestOptions) =>
             client.commerce.accessOffering.catalog.getByKey(
-              commerceContext<WithoutCommerceScope<GetClientAccessOfferingByKeyParams>, GetClientAccessOfferingByKeyParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontAccessOfferingByKeyParams>, GetStorefrontAccessOfferingByKeyParams>(params),
               options,
             ),
         },
         catalog: {
           find: (
             params: Omit<CatalogFindParams, "space_id">,
-            options?: RequestOptions & {
-              resetStaleCursor?: boolean;
-            },
-          ): Promise<PaginatedResponse<CatalogItem>> => {
-            const { resetStaleCursor = true, ...requestOptions } = options ?? {};
-            const run = (next: typeof params) =>
-              client.commerce.catalog.find({ ...next, space_id: spaceId } as CatalogFindParams, requestOptions);
-            return resetStaleCursor ? withCursorReset(params, run) : run(params);
-          },
+            options?: RequestOptions,
+          ): Promise<PaginatedResponse<CatalogItem>> =>
+            client.commerce.catalog.find({ ...params, space_id: spaceId } as CatalogFindParams, options),
           getAccess: (params: WithoutCommerceScope<GetCatalogAccessParams> = {}, options?: RequestOptions) =>
             client.commerce.catalog.getAccess(
               commerceContext<WithoutCommerceScope<GetCatalogAccessParams>, GetCatalogAccessParams>(params),
@@ -888,213 +864,212 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             ),
         },
         product: {
-          get: (params: WithoutCommerceScope<GetClientProductParams>, options?: RequestOptions) =>
+          get: (params: WithoutCommerceScope<GetStorefrontProductParams>, options?: RequestOptions) =>
             client.commerce.catalog.getProduct(
-              commerceContext<WithoutCommerceScope<GetClientProductParams>, GetClientProductParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontProductParams>, GetStorefrontProductParams>(params),
               options,
             ),
-          getByKey: (params: WithoutCommerceScope<GetClientProductByKeyParams>, options?: RequestOptions) =>
+          getByKey: (params: WithoutCommerceScope<GetStorefrontProductByKeyParams>, options?: RequestOptions) =>
             client.commerce.catalog.getProductByKey(
-              commerceContext<WithoutCommerceScope<GetClientProductByKeyParams>, GetClientProductByKeyParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontProductByKeyParams>, GetStorefrontProductByKeyParams>(params),
               options,
             ),
-          findByIds: (params: WithoutCommerceScope<FindClientProductsByIdsParams>, options?: RequestOptions) =>
+          findByIds: (params: WithoutCommerceScope<FindStorefrontProductsByIdsParams>, options?: RequestOptions) =>
             client.commerce.catalog.findProductsByIds(
-              commerceContext<WithoutCommerceScope<FindClientProductsByIdsParams>, FindClientProductsByIdsParams>(params),
+              commerceContext<WithoutCommerceScope<FindStorefrontProductsByIdsParams>, FindStorefrontProductsByIdsParams>(params),
               options,
             ),
         },
         productVariant: {
-          find: (params: WithoutCommerceScope<FindClientProductVariantsParams>, options?: RequestOptions) =>
+          find: (params: WithoutCommerceScope<FindStorefrontProductVariantsParams>, options?: RequestOptions) =>
             client.commerce.catalog.findProductVariants(
-              commerceContext<WithoutCommerceScope<FindClientProductVariantsParams>, FindClientProductVariantsParams>(params),
+              commerceContext<WithoutCommerceScope<FindStorefrontProductVariantsParams>, FindStorefrontProductVariantsParams>(params),
               options,
             ),
-          findByIds: (params: WithoutCommerceScope<FindClientProductVariantsByIdsParams>, options?: RequestOptions) =>
+          findByIds: (params: WithoutCommerceScope<FindStorefrontProductVariantsByIdsParams>, options?: RequestOptions) =>
             client.commerce.catalog.findProductVariantsByIds(
-              commerceContext<WithoutCommerceScope<FindClientProductVariantsByIdsParams>, FindClientProductVariantsByIdsParams>(
+              commerceContext<WithoutCommerceScope<FindStorefrontProductVariantsByIdsParams>, FindStorefrontProductVariantsByIdsParams>(
                 params,
               ),
               options,
             ),
-          getById: (params: WithoutCommerceScope<GetClientProductVariantByIdParams>, options?: RequestOptions) =>
+          getById: (params: WithoutCommerceScope<GetStorefrontProductVariantByIdParams>, options?: RequestOptions) =>
             client.commerce.catalog.getProductVariantById(
-              commerceContext<WithoutCommerceScope<GetClientProductVariantByIdParams>, GetClientProductVariantByIdParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontProductVariantByIdParams>, GetStorefrontProductVariantByIdParams>(params),
               options,
             ),
-          get: (params: WithoutCommerceScope<GetClientProductVariantParams>, options?: RequestOptions) =>
+          get: (params: WithoutCommerceScope<GetStorefrontProductVariantParams>, options?: RequestOptions) =>
             client.commerce.catalog.getProductVariant(
-              commerceContext<WithoutCommerceScope<GetClientProductVariantParams>, GetClientProductVariantParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontProductVariantParams>, GetStorefrontProductVariantParams>(params),
               options,
             ),
         },
         bookingService: {
-          find: (params: Omit<BookingServiceFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<ClientBookingService>> =>
-            withCursorReset(params, (next) => client.commerce.bookingService.find({ space_id: spaceId, ...next }, options)),
-          findByIds: (params: WithoutCommerceScope<FindClientBookingServicesByIdsParams>, options?: RequestOptions) =>
+          find: (params: Omit<StorefrontBookingServiceFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<StorefrontBookingService>> =>
+            client.commerce.bookingService.find(commerceContext<Omit<StorefrontBookingServiceFindParams, "space_id">, BookingServiceFindParams>(params), options),
+          findByIds: (params: WithoutCommerceScope<FindStorefrontBookingServicesByIdsParams>, options?: RequestOptions) =>
             client.commerce.catalog.findBookingServicesByIds(
-              commerceContext<WithoutCommerceScope<FindClientBookingServicesByIdsParams>, FindClientBookingServicesByIdsParams>(
+              commerceContext<WithoutCommerceScope<FindStorefrontBookingServicesByIdsParams>, FindStorefrontBookingServicesByIdsParams>(
                 params,
               ),
               options,
             ),
-          get: (params: WithoutCommerceScope<GetClientBookingServiceParams>, options?: RequestOptions) =>
+          get: (params: WithoutCommerceScope<GetStorefrontBookingServiceParams>, options?: RequestOptions) =>
             client.commerce.catalog.getBookingService(
-              commerceContext<WithoutCommerceScope<GetClientBookingServiceParams>, GetClientBookingServiceParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontBookingServiceParams>, GetStorefrontBookingServiceParams>(params),
               options,
             ),
-          getByKey: (params: WithoutCommerceScope<GetClientBookingServiceByKeyParams>, options?: RequestOptions) =>
+          getByKey: (params: WithoutCommerceScope<GetStorefrontBookingServiceByKeyParams>, options?: RequestOptions) =>
             client.commerce.catalog.getBookingServiceByKey(
-              commerceContext<WithoutCommerceScope<GetClientBookingServiceByKeyParams>, GetClientBookingServiceByKeyParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontBookingServiceByKeyParams>, GetStorefrontBookingServiceByKeyParams>(params),
               options,
             ),
-          getAvailability: (params: WithoutCommerceScope<GetClientAvailabilityParams>, options?: RequestOptions) =>
+          getAvailability: (params: WithoutCommerceScope<GetStorefrontAvailabilityParams>, options?: RequestOptions) =>
             client.commerce.catalog.getBookingServiceAvailability(
-              commerceContext<WithoutCommerceScope<GetClientAvailabilityParams>, GetClientAvailabilityParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontAvailabilityParams>, GetStorefrontAvailabilityParams>(params),
               options,
             ),
         },
         promotion: {
-          get: (params: WithoutSpace<GetPromotionParams>, options?: RequestOptions): Promise<ClientPromotion> =>
+          get: (params: WithoutSpace<GetPromotionParams>, options?: RequestOptions): Promise<StorefrontPromotion> =>
             client.commerce.promotion.get({ space_id: spaceId, ...params }, options),
-          getByKey: (params: WithoutSpace<GetPromotionByKeyParams>, options?: RequestOptions): Promise<ClientPromotion> =>
+          getByKey: (params: WithoutSpace<GetPromotionByKeyParams>, options?: RequestOptions): Promise<StorefrontPromotion> =>
             client.commerce.promotion.getByKey({ space_id: spaceId, ...params }, options),
           getCodeByCode: (params: WithoutSpace<GetPromotionCodeByCodeParams>, options?: RequestOptions) =>
             client.commerce.promotionCode.getByCode({ space_id: spaceId, ...params }, options),
         },
         bookingOffering: {
-          find: (params: WithoutCommerceScope<FindClientBookingOfferingsParams>, options?: RequestOptions) =>
+          find: (params: WithoutCommerceScope<FindStorefrontBookingOfferingsParams>, options?: RequestOptions) =>
             client.commerce.catalog.findBookingServiceOfferings(
-              commerceContext<WithoutCommerceScope<FindClientBookingOfferingsParams>, FindClientBookingOfferingsParams>(params),
+              commerceContext<WithoutCommerceScope<FindStorefrontBookingOfferingsParams>, FindStorefrontBookingOfferingsParams>(params),
               options,
             ),
-          get: (params: WithoutCommerceScope<GetClientBookingOfferingParams>, options?: RequestOptions) =>
+          get: (params: WithoutCommerceScope<GetStorefrontBookingOfferingParams>, options?: RequestOptions) =>
             client.commerce.catalog.getBookingOffering(
-              commerceContext<WithoutCommerceScope<GetClientBookingOfferingParams>, GetClientBookingOfferingParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontBookingOfferingParams>, GetStorefrontBookingOfferingParams>(params),
               options,
             ),
-          findByIds: (params: WithoutCommerceScope<FindClientBookingOfferingsByIdsParams>, options?: RequestOptions) =>
+          findByIds: (params: WithoutCommerceScope<FindStorefrontBookingOfferingsByIdsParams>, options?: RequestOptions) =>
             client.commerce.catalog.findBookingOfferingsByIds(
-              commerceContext<WithoutCommerceScope<FindClientBookingOfferingsByIdsParams>, FindClientBookingOfferingsByIdsParams>(
+              commerceContext<WithoutCommerceScope<FindStorefrontBookingOfferingsByIdsParams>, FindStorefrontBookingOfferingsByIdsParams>(
                 params,
               ),
               options,
             ),
         },
         bookingResource: {
-          find: (params: Omit<BookingResourceFindParams, "space_id">, options?: RequestOptions) =>
-            withCursorReset(params, (next) =>
-              clientAnswer<PaginatedResponse<ClientBookingResource>>(
-                client.commerce.bookingResource.find({ space_id: spaceId, ...next }, options),
+          find: (params: Omit<StorefrontBookingResourceFindParams, "space_id">, options?: RequestOptions) =>
+            clientAnswer<PaginatedResponse<StorefrontBookingResource>>(
+              client.commerce.bookingResource.find(
+                commerceContext<Omit<StorefrontBookingResourceFindParams, "space_id">, BookingResourceFindParams>(params),
+                options,
               ),
             ),
-          get: (params: WithoutCommerceScope<GetClientBookingResourceParams>, options?: RequestOptions) =>
+          get: (params: WithoutCommerceScope<GetStorefrontBookingResourceParams>, options?: RequestOptions) =>
             client.commerce.catalog.getBookingResource(
-              commerceContext<WithoutCommerceScope<GetClientBookingResourceParams>, GetClientBookingResourceParams>(params),
+              commerceContext<WithoutCommerceScope<GetStorefrontBookingResourceParams>, GetStorefrontBookingResourceParams>(params),
               options,
             ),
-          findByIds: (params: WithoutCommerceScope<FindClientBookingResourcesByIdsParams>, options?: RequestOptions) =>
+          findByIds: (params: WithoutCommerceScope<FindStorefrontBookingResourcesByIdsParams>, options?: RequestOptions) =>
             client.commerce.catalog.findBookingResourcesByIds(
-              commerceContext<WithoutCommerceScope<FindClientBookingResourcesByIdsParams>, FindClientBookingResourcesByIdsParams>(
+              commerceContext<WithoutCommerceScope<FindStorefrontBookingResourcesByIdsParams>, FindStorefrontBookingResourcesByIdsParams>(
                 params,
               ),
               options,
             ),
         },
         order: {
-          find: (params: Omit<ClientOrderFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Order>> =>
-            withCursorReset(params, (next) => client.commerce.order.find({ space_id: spaceId, ...next }, options)),
-          get: (params: Omit<ClientGetOrderParams, "space_id">, options?: RequestOptions): Promise<Order> =>
+          find: (params: Omit<StorefrontOrderFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Order>> =>
+            client.commerce.order.find({ space_id: spaceId, ...params }, options),
+          get: (params: Omit<StorefrontGetOrderParams, "space_id">, options?: RequestOptions): Promise<Order> =>
             client.commerce.order.get({ space_id: spaceId, ...params }, options),
           fromLink: (params: Omit<OrderFromLinkParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.fromLink({ space_id: spaceId, ...params }, options),
-          retainedToken: (params: Omit<ClientRetainedOrderTokenParams, "space_id">) =>
+          retainedToken: (params: Omit<StorefrontRetainedOrderTokenParams, "space_id">) =>
             client.commerce.order.retainedToken({ space_id: spaceId, ...params }),
           findFulfillments: (params: Omit<FindUserOrderFulfillmentsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.findFulfillments({ space_id: spaceId, ...params }, options),
-          findPayments: (params: Omit<ClientFindOrderPaymentsParams, "space_id">, options?: RequestOptions) =>
+          findPayments: (params: Omit<StorefrontFindOrderPaymentsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.findPayments({ space_id: spaceId, ...params }, options),
-          findOrdersPayments: (params: Omit<ClientFindOrdersPaymentsParams, "space_id">, options?: RequestOptions) =>
+          findOrdersPayments: (params: Omit<StorefrontFindOrdersPaymentsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.findOrdersPayments({ space_id: spaceId, ...params }, options),
-          findProducts: (params: Omit<ClientFindOrderProductsParams, "space_id">, options?: RequestOptions) =>
+          findProducts: (params: Omit<StorefrontFindOrderProductsParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.findProducts({ space_id: spaceId, ...params }, options),
-          getPayment: (params: Omit<ClientOrderPaymentParams, "space_id">, options?: RequestOptions) =>
+          getPayment: (params: Omit<StorefrontOrderPaymentParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.getPayment({ space_id: spaceId, ...params }, options),
-          getInvoice: (params: Omit<ClientOrderInvoiceParams, "space_id">, options?: RequestOptions) =>
+          getInvoice: (params: Omit<StorefrontOrderInvoiceParams, "space_id">, options?: RequestOptions) =>
             client.commerce.orderInvoice.get({ space_id: spaceId, ...params }, options),
-          resumePayment: (params: Omit<ClientResumeOrderPaymentParams, "space_id">, options?: RequestOptions) =>
+          resumePayment: (params: Omit<StorefrontResumeOrderPaymentParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.resumePayment({ space_id: spaceId, ...params }, options),
-          checkoutPayment: (params: Omit<ClientCheckoutOrderPaymentParams, "space_id">, options?: RequestOptions) =>
+          checkoutPayment: (params: Omit<StorefrontCheckoutOrderPaymentParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.checkoutPayment({ space_id: spaceId, ...params }, options),
-          downloadAsset: (params: Omit<ClientDownloadOrderAssetParams, "space_id">, options?: RequestOptions) =>
-            client.commerce.order.downloadAsset({ space_id: spaceId, ...params }, options),
-          cancelProductItem: (params: Omit<CancelOrderProductItemParams, "space_id">, options?: RequestOptions) =>
-            client.commerce.order.cancelProductItem({ space_id: spaceId, ...params }, options),
-          cancelBookingItem: (params: Omit<ClientCancelOrderBookingItemParams, "space_id">, options?: RequestOptions) =>
+          downloadFile: (params: Omit<StorefrontDownloadOrderFileParams, "space_id">, options?: RequestOptions) =>
+            client.commerce.order.downloadFile({ space_id: spaceId, ...params }, options),
+          cancelBookingItem: (params: Omit<StorefrontCancelOrderBookingItemParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.cancelBookingItem({ space_id: spaceId, ...params }, options),
           rescheduleBookingItem: (
-            params: Omit<ClientRescheduleOrderBookingItemParams, "space_id">,
+            params: Omit<StorefrontRescheduleOrderBookingItemParams, "space_id">,
             options?: RequestOptions,
           ) => client.commerce.order.rescheduleBookingItem({ space_id: spaceId, ...params }, options),
-          answerBookingItem: (params: Omit<ClientAnswerOrderBookingItemParams, "space_id">, options?: RequestOptions) =>
+          answerBookingItem: (params: Omit<StorefrontAnswerOrderBookingItemParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.answerBookingItem({ space_id: spaceId, ...params }, options),
           answerBookingByLink: (params: Omit<AnswerBookingByLinkParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.answerBookingByLink({ space_id: spaceId, ...params }, options),
-          disputeIdentity: (params: Omit<ClientDisputeOrderIdentityParams, "space_id">, options?: RequestOptions) =>
+          disputeIdentity: (params: Omit<StorefrontDisputeOrderIdentityParams, "space_id">, options?: RequestOptions) =>
             client.commerce.order.disputeIdentity({ space_id: spaceId, ...params }, options),
         },
         library: {
           findProducts: (params: WithoutSpace<FindLibraryParams> = {}, options?: RequestOptions) =>
-            withCursorReset(params, (next) => client.commerce.library.findProducts({ space_id: spaceId, ...next }, options)),
-          findGrants: (params: Omit<LibraryGrantsFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<LibraryGrant>> =>
-            withCursorReset(params, (next) => client.commerce.library.findGrants({ space_id: spaceId, ...next }, options)),
+            client.commerce.library.findProducts({ space_id: spaceId, ...params }, options),
+          findPurchases: (params: Omit<DigitalPurchasesFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<DigitalPurchase>> =>
+            client.commerce.library.findPurchases({ space_id: spaceId, ...params }, options),
           getProduct: (params: WithoutSpace<GetLibraryProductParams>, options?: RequestOptions) =>
             client.commerce.library.getProduct({ space_id: spaceId, ...params }, options),
-          findAssets: (params: WithoutSpace<FindLibraryAssetsParams>, options?: RequestOptions) =>
-            client.commerce.library.findAssets({ space_id: spaceId, ...params }, options),
-          download: (params: WithoutSpace<DownloadLibraryAssetParams>, options?: RequestOptions) =>
+          findFiles: (params: WithoutSpace<FindDigitalLibraryFilesParams>, options?: RequestOptions) =>
+            client.commerce.library.findFiles({ space_id: spaceId, ...params }, options),
+          download: (params: WithoutSpace<DownloadDigitalLibraryFileParams>, options?: RequestOptions) =>
             client.commerce.library.download({ space_id: spaceId, ...params }, options),
         },
-        paymentMethod: {
+        savedCard: {
           find: (
-            params: WithoutSpace<ClientFindPaymentMethodsParams> = {},
+            params: WithoutSpace<StorefrontFindSavedCardsParams> = {},
             options?: RequestOptions,
-          ): Promise<PaginatedResponse<ClientPaymentMethod>> =>
-            client.commerce.paymentMethod.find({ space_id: spaceId, ...params }, options),
-          get: (params: Omit<ClientGetPaymentMethodParams, "space_id">, options?: RequestOptions): Promise<ClientPaymentMethod> =>
-            client.commerce.paymentMethod.get({ space_id: spaceId, ...params }, options),
+          ): Promise<PaginatedResponse<StorefrontSavedCard>> =>
+            client.commerce.savedCard.find({ space_id: spaceId, ...params }, options),
+          get: (params: Omit<StorefrontGetSavedCardParams, "space_id">, options?: RequestOptions): Promise<StorefrontSavedCard> =>
+            client.commerce.savedCard.get({ space_id: spaceId, ...params }, options),
           requestSetup: (
-            params: Omit<ClientRequestPaymentMethodSetupParams, "space_id">,
+            params: Omit<StorefrontRequestSavedCardSetupParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<ClientPaymentMethod> =>
-            client.commerce.paymentMethod.requestSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontSavedCard> =>
+            client.commerce.savedCard.requestSetup({ space_id: spaceId, ...params }, options),
           startSetup: (
-            params: Omit<ClientGetPaymentMethodParams, "space_id">,
+            params: Omit<StorefrontGetSavedCardParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<ClientPaymentMethodSetupStart> =>
-            client.commerce.paymentMethod.startSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontSavedCardSetupStart> =>
+            client.commerce.savedCard.startSetup({ space_id: spaceId, ...params }, options),
           completeSetup: (
-            params: Omit<ClientGetPaymentMethodParams, "space_id">,
+            params: Omit<StorefrontGetSavedCardParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<ClientPaymentMethod> =>
-            client.commerce.paymentMethod.completeSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontSavedCard> =>
+            client.commerce.savedCard.completeSetup({ space_id: spaceId, ...params }, options),
           cancelSetup: (
-            params: Omit<ClientCancelPaymentMethodSetupParams, "space_id">,
+            params: Omit<StorefrontCancelSavedCardSetupParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<ClientPaymentMethod> =>
-            client.commerce.paymentMethod.cancelSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontSavedCard> =>
+            client.commerce.savedCard.cancelSetup({ space_id: spaceId, ...params }, options),
           revoke: (
-            params: Omit<ClientRevokePaymentMethodParams, "space_id">,
+            params: Omit<StorefrontRevokeSavedCardParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<ClientPaymentMethod> =>
-            client.commerce.paymentMethod.revoke({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontSavedCard> =>
+            client.commerce.savedCard.revoke({ space_id: spaceId, ...params }, options),
         },
         subscription: {
           find: (
-            params: Omit<ClientSubscriptionFindParams, "space_id">,
+            params: Omit<StorefrontSubscriptionFindParams, "space_id">,
             options?: RequestOptions,
           ): Promise<PaginatedResponse<SubscriptionDetail>> =>
-            withCursorReset(params, (next) => client.commerce.subscription.find({ space_id: spaceId, ...next }, options)),
+            client.commerce.subscription.find({ space_id: spaceId, ...params }, options),
           get: (params: Omit<GetSubscriptionParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.get({ space_id: spaceId, ...params }, options),
           getCalendar: (params: Omit<GetSubscriptionCalendarParams, "space_id">, options?: RequestOptions) =>
@@ -1109,14 +1084,14 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.commerce.subscription.cancel({ space_id: spaceId, ...params }, options),
           pause: (params: Omit<PauseSubscriptionParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.pause({ space_id: spaceId, ...params }, options),
-          resume: (params: Omit<SubscriptionActionParams, "space_id">, options?: RequestOptions) =>
+          resume: (params: Omit<ResumeSubscriptionParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.resume({ space_id: spaceId, ...params }, options),
           skipNext: (params: Omit<SkipNextSubscriptionRenewalParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.skipNext({ space_id: spaceId, ...params }, options),
-          selectPaymentMethod: (
-            params: Omit<SelectSubscriptionPaymentMethodParams, "space_id">,
+          selectSavedCard: (
+            params: Omit<SelectSubscriptionSavedCardParams, "space_id">,
             options?: RequestOptions,
-          ) => client.commerce.subscription.selectPaymentMethod({ space_id: spaceId, ...params }, options),
+          ) => client.commerce.subscription.selectSavedCard({ space_id: spaceId, ...params }, options),
           reviewSwitch: (params: Omit<ReviewSwitchSubscriptionParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.reviewSwitch({ space_id: spaceId, ...params }, options),
           switch: (params: Omit<SwitchSubscriptionParams, "space_id">, options?: RequestOptions) =>
@@ -1148,34 +1123,26 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
             client.commerce.minimumProgress.get({ space_id: spaceId, ...params }, options),
         },
         rental: {
-          find: (params: WithoutSpace<ClientRentalFindParams>, options?: RequestOptions) =>
-            withCursorReset(params, (next) =>
-              clientAnswer<PaginatedResponse<UserRental>>(client.commerce.rental.find({ space_id: spaceId, ...next }, options)),
-            ),
+          find: (params: WithoutSpace<StorefrontRentalFindParams>, options?: RequestOptions) =>
+            clientAnswer<PaginatedResponse<UserRental>>(client.commerce.rental.find({ space_id: spaceId, ...params }, options)),
           get: (params: WithoutSpace<GetRentalParams>, options?: RequestOptions) =>
             clientAnswer<UserRental>(client.commerce.rental.get({ space_id: spaceId, ...params }, options)),
         },
         return: {
-          find: (params: WithoutSpace<ClientReturnFindParams>, options?: RequestOptions) =>
-            withCursorReset(params, (next) =>
-              clientAnswer<PaginatedResponse<ClientReturn>>(client.commerce.return.find({ space_id: spaceId, ...next }, options)),
-            ),
+          find: (params: WithoutSpace<StorefrontReturnFindParams>, options?: RequestOptions) =>
+            clientAnswer<PaginatedResponse<StorefrontReturn>>(client.commerce.return.find({ space_id: spaceId, ...params }, options)),
           findByOrder: (params: WithoutSpace<FindReturnsByOrderParams>, options?: RequestOptions) =>
-            withCursorReset(params, (next) =>
-              clientAnswer<PaginatedResponse<ClientReturn>>(
-                client.commerce.return.findByOrder({ space_id: spaceId, ...next }, options),
-              ),
+            clientAnswer<PaginatedResponse<StorefrontReturn>>(
+              client.commerce.return.findByOrder({ space_id: spaceId, ...params }, options),
             ),
           findByRental: (params: WithoutSpace<FindReturnsByRentalParams>, options?: RequestOptions) =>
-            withCursorReset(params, (next) =>
-              clientAnswer<PaginatedResponse<ClientReturn>>(
-                client.commerce.return.findByRental({ space_id: spaceId, ...next }, options),
-              ),
+            clientAnswer<PaginatedResponse<StorefrontReturn>>(
+              client.commerce.return.findByRental({ space_id: spaceId, ...params }, options),
             ),
           create: (params: WithoutSpace<CreateReturnParams>, options?: RequestOptions) =>
-            clientAnswer<ClientReturn>(client.commerce.return.create({ space_id: spaceId, ...params }, options)),
+            clientAnswer<StorefrontReturn>(client.commerce.return.create({ space_id: spaceId, ...params }, options)),
           get: (params: Omit<GetReturnParams, "space_id">, options?: RequestOptions) =>
-            clientAnswer<ClientReturnDetail>(client.commerce.return.get({ space_id: spaceId, ...params }, options)),
+            clientAnswer<StorefrontReturnDetail>(client.commerce.return.get({ space_id: spaceId, ...params }, options)),
           cancel: (params: Omit<CancelReturnParams, "space_id">, options?: RequestOptions) =>
             client.commerce.return.cancel({ space_id: spaceId, ...params }, options),
           updateTrackings: (params: Omit<UpdateReturnTrackingsParams, "space_id">, options?: RequestOptions) =>
@@ -1191,46 +1158,46 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
       },
       companies: {
         find: (params: Omit<CompanyFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<Company>> =>
-          withCursorReset(params, (next) => client.companies.find({ space_id: spaceId, ...next }, options)),
+          client.companies.find({ space_id: spaceId, ...params }, options),
         get: (params: WithoutSpace<GetCompanyParams>, options?: RequestOptions) =>
           client.companies.get({ space_id: spaceId, ...params }, options),
         create: (params: WithoutSpace<CreateCompanyParams>, options?: RequestOptions) =>
           client.companies.create({ space_id: spaceId, ...params }, options),
-        getAccess: (params: WithoutSpace<ClientGetCompanyAccessParams>, options?: RequestOptions) =>
+        getAccess: (params: WithoutSpace<StorefrontGetCompanyAccessParams>, options?: RequestOptions) =>
           client.companies.getAccess({ space_id: spaceId, ...params }, options),
-        findMemberships: (params: WithoutSpace<ClientFindCompanyIdentityAccessParams> = {}, options?: RequestOptions) =>
-          withCursorReset(params, (next) => client.companies.findMemberships({ space_id: spaceId, ...next }, options)),
-        findLocations: (params: WithoutSpace<ClientFindCompanyLocationsParams>, options?: RequestOptions) =>
-          withCursorReset(params, (next) => client.companies.findLocations({ space_id: spaceId, ...next }, options)),
-        update: (params: WithoutSpace<ClientUpdateCompanyParams>, options?: RequestOptions) =>
-          client.companies.updateForMember({ ...params, space_id: spaceId }, options),
+        findGrants: (params: WithoutSpace<StorefrontFindCompanyGrantsParams> = {}, options?: RequestOptions) =>
+          client.companies.findGrants({ space_id: spaceId, ...params }, options),
+        findLocations: (params: WithoutSpace<StorefrontFindCompanyLocationsParams>, options?: RequestOptions) =>
+          client.companies.findLocations({ space_id: spaceId, ...params }, options),
+        update: (params: WithoutSpace<StorefrontUpdateCompanyParams>, options?: RequestOptions) =>
+          client.companies.updateOwn({ ...params, space_id: spaceId }, options),
         location: {
           find: (params: Omit<CompanyLocationFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<CompanyLocation>> =>
-            withCursorReset(params, (next) => client.companies.location.find({ space_id: spaceId, ...next }, options)),
+            client.companies.location.find({ space_id: spaceId, ...params }, options),
           get: (params: Omit<GetCompanyLocationParams, "space_id">, options?: RequestOptions) =>
-            clientAnswer<ClientCompanyLocation>(client.companies.location.get({ space_id: spaceId, ...params }, options)),
-          create: (params: WithoutSpace<ClientCreateCompanyLocationParams>, options?: RequestOptions) =>
-            client.companies.location.createForMember({ ...params, space_id: spaceId }, options),
-          update: (params: WithoutSpace<ClientUpdateCompanyLocationParams>, options?: RequestOptions) =>
-            client.companies.location.updateForMember({ ...params, space_id: spaceId }, options),
+            clientAnswer<StorefrontCompanyLocation>(client.companies.location.get({ space_id: spaceId, ...params }, options)),
+          create: (params: WithoutSpace<StorefrontCreateCompanyLocationParams>, options?: RequestOptions) =>
+            client.companies.location.createOwn({ ...params, space_id: spaceId }, options),
+          update: (params: WithoutSpace<StorefrontUpdateCompanyLocationParams>, options?: RequestOptions) =>
+            client.companies.location.updateOwn({ ...params, space_id: spaceId }, options),
           delete: (params: Omit<DeleteCompanyLocationParams, "space_id">, options?: RequestOptions) =>
             client.companies.location.delete({ space_id: spaceId, ...params }, options),
         },
-        identityAccess: {
-          find: (params: Omit<ClientCompanyIdentityAccessFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<CompanyIdentityAccess>> =>
-            withCursorReset(params, (next) => client.companies.identityAccess.find({ space_id: spaceId, ...next }, options)),
-          get: (params: Omit<GetCompanyIdentityAccessParams, "space_id">, options?: RequestOptions) =>
-            client.companies.identityAccess.get({ space_id: spaceId, ...params }, options),
-          create: (params: Omit<CreateCompanyIdentityAccessParams, "space_id">, options?: RequestOptions) =>
-            client.companies.identityAccess.create({ space_id: spaceId, ...params }, options),
-          update: (params: Omit<UpdateCompanyIdentityAccessParams, "space_id">, options?: RequestOptions) =>
-            client.companies.identityAccess.update({ space_id: spaceId, ...params }, options),
-          delete: (params: Omit<DeleteCompanyIdentityAccessParams, "space_id">, options?: RequestOptions) =>
-            client.companies.identityAccess.delete({ space_id: spaceId, ...params }, options),
+        grants: {
+          find: (params: Omit<StorefrontCompanyGrantFindParams, "space_id">, options?: RequestOptions): Promise<PaginatedResponse<CompanyGrant>> =>
+            client.companies.grants.find({ space_id: spaceId, ...params }, options),
+          get: (params: Omit<GetCompanyGrantParams, "space_id">, options?: RequestOptions) =>
+            client.companies.grants.get({ space_id: spaceId, ...params }, options),
+          create: (params: Omit<CreateCompanyGrantParams, "space_id">, options?: RequestOptions) =>
+            client.companies.grants.create({ space_id: spaceId, ...params }, options),
+          update: (params: Omit<StorefrontUpdateCompanyGrantParams, "space_id">, options?: RequestOptions) =>
+            client.companies.grants.update({ ...params, status: params.status ?? null, space_id: spaceId }, options),
+          delete: (params: Omit<DeleteCompanyGrantParams, "space_id">, options?: RequestOptions) =>
+            client.companies.grants.delete({ space_id: spaceId, ...params }, options),
           resendInvite: (params: Omit<ResendCompanyInviteParams, "space_id">, options?: RequestOptions) =>
-            client.companies.identityAccess.resendInvite({ space_id: spaceId, ...params }, options),
+            client.companies.grants.resendInvite({ space_id: spaceId, ...params }, options),
         },
-        findAssignableAccess: (params: WithoutSpace<ClientFindCompanyAssignableAccessParams>, options?: RequestOptions) =>
+        findAssignableAccess: (params: WithoutSpace<StorefrontFindCompanyAssignableAccessParams>, options?: RequestOptions) =>
           client.companies.findAssignableAccess({ space_id: spaceId, ...params }, options),
       },
       delegates: {
@@ -1238,8 +1205,8 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.space.delegates.createIdentity({ space_id: spaceId, ...params }, options),
         find: (params: FindDelegatesParams = {}, options?: RequestOptions) =>
           client.space.delegates.find({ space_id: spaceId, ...params }, options),
-        get: (params: GetIdentityDelegatesParams, options?: RequestOptions) =>
-          client.space.delegates.get({ space_id: spaceId, ...params }, options),
+        findByIdentity: (params: GetIdentityDelegatesParams, options?: RequestOptions) =>
+          client.space.delegates.findByIdentity({ space_id: spaceId, ...params }, options),
         invite: (params: InviteDelegateParams, options?: RequestOptions) =>
           client.space.delegates.invite({ space_id: spaceId, ...params }, options),
         findInvites: (params: FindDelegateInvitesParams = {}, options?: RequestOptions) =>
@@ -1256,14 +1223,14 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           client.space.delegates.verifyHandoverChannel({ space_id: spaceId, ...params }, options),
       },
       actions: {
-        track: (params: Omit<TrackActionParams, "space_id">, options?: RequestOptions) =>
-          client.actions.track({ space_id: spaceId, ...params }, options),
+        track: (params: Omit<TrackActionParams, "space_id" | "id"> & { id?: string }, options?: RequestOptions) =>
+          client.actions.track({ space_id: spaceId, ...params } as TrackActionParams, options),
       },
       experiments: {
         use: (params: Omit<UseExperimentParams, "space_id">, options?: RequestOptions) =>
           client.experiments.use({ space_id: spaceId, ...params }, options),
-        recordExposure: (params: Omit<RecordExperimentExposureParams, "space_id">, options?: RequestOptions) =>
-          client.experiments.recordExposure({ space_id: spaceId, ...params }, options),
+        recordSighting: (params: Omit<RecordExperimentSightingParams, "space_id">, options?: RequestOptions) =>
+          client.experiments.recordSighting({ space_id: spaceId, ...params }, options),
         useMany: (params: Omit<UseExperimentsParams, "space_id">, options?: RequestOptions) =>
           client.experiments.useMany({ space_id: spaceId, ...params }, options),
       },
@@ -1276,39 +1243,39 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
           start: (params: Omit<StartInboxConversationParams, "space_id">, options?: RequestOptions) =>
             client.support.inboxConversation.start({ space_id: spaceId, ...params }, options),
           find: (
-            params: Omit<ClientFindInboxConversationsParams, "space_id">,
+            params: Omit<StorefrontFindInboxConversationsParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<PaginatedResponse<ClientInboxConversation>> => {
+          ): Promise<PaginatedResponse<StorefrontInboxConversation>> => {
             const conversationApi = client.support.inboxConversation as typeof client.support.inboxConversation &
-              ClientInboxConversationSurface;
-            return withCursorReset(params, (next) => conversationApi.findClient({ space_id: spaceId, ...next }, options));
+              StorefrontInboxConversationSurface;
+            return conversationApi.findOwn({ space_id: spaceId, ...params }, options);
           },
-          get: (params: Omit<ClientGetInboxConversationParams, "space_id">, options?: RequestOptions): Promise<ClientInboxConversation> =>
+          get: (params: Omit<StorefrontGetInboxConversationParams, "space_id">, options?: RequestOptions): Promise<StorefrontInboxConversation> =>
             client.support.inboxConversation.get({ space_id: spaceId, ...params }, options),
           findMessages: (
-            params: Omit<ClientFindInboxConversationMessagesParams, "space_id">,
+            params: Omit<StorefrontFindInboxConversationMessagesParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<PaginatedResponse<ClientInboxConversationMessage>> =>
-            client.support.inboxConversation.findClientMessages({ space_id: spaceId, ...params }, options),
-          getMessage: (params: Omit<ClientGetInboxConversationMessageParams, "space_id">, options?: RequestOptions) =>
-            clientAnswer<ClientInboxConversationMessage>(
+          ): Promise<PaginatedResponse<StorefrontInboxConversationMessage>> =>
+            client.support.inboxConversation.findOwnMessages({ space_id: spaceId, ...params }, options),
+          getMessage: (params: Omit<StorefrontGetInboxConversationMessageParams, "space_id">, options?: RequestOptions) =>
+            clientAnswer<StorefrontInboxConversationMessage>(
               client.support.inboxConversation.getMessage({ space_id: spaceId, ...params }, options),
             ),
           getMessageMediaLink: (
-            params: Omit<ClientGetInboxConversationMediaLinkParams, "space_id">,
+            params: Omit<StorefrontGetInboxConversationMediaLinkParams, "space_id">,
             options?: RequestOptions,
           ) => client.support.inboxConversation.getMessageMediaLink({ space_id: spaceId, ...params }, options),
           markRead: (
-            params: Omit<MarkClientInboxConversationReadParams, "space_id">,
+            params: Omit<MarkStorefrontInboxConversationReadParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<ClientInboxConversation> =>
+          ): Promise<StorefrontInboxConversation> =>
             client.support.inboxConversation.markRead(
               { space_id: spaceId, id: params.conversation_id, sequence: params.sequence },
               options,
             ),
-          confirmProposal: (params: Omit<ClientAgentProposalParams, "space_id">, options?: RequestOptions) =>
+          confirmProposal: (params: Omit<StorefrontAgentProposalParams, "space_id">, options?: RequestOptions) =>
             client.support.inboxConversation.confirmProposal({ space_id: spaceId, ...params }, options),
-          declineProposal: (params: Omit<ClientAgentProposalParams, "space_id">, options?: RequestOptions) =>
+          declineProposal: (params: Omit<StorefrontAgentProposalParams, "space_id">, options?: RequestOptions) =>
             client.support.inboxConversation.declineProposal({ space_id: spaceId, ...params }, options),
           sendMessage: (params: Omit<SendInboxConversationMessageParams, "space_id">, options?: RequestOptions) =>
             client.support.inboxConversation.sendMessage({ space_id: spaceId, ...params }, options),
@@ -1333,7 +1300,7 @@ function initializeStoreCore(target: ClientTarget, config: ArkyStoreConfig) {
 
 export type ArkyStore = ReturnType<typeof initializeStoreCore>;
 
-export function initialize(target: ClientTarget, options: ArkyStoreConfig): ArkyStore {
+export function initialize(target: StorefrontTarget, options: ArkyStoreConfig): ArkyStore {
   return initializeStoreCore(target, options);
 }
 

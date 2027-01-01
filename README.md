@@ -17,7 +17,7 @@ Pin the exact version so the Server, Admin, and storefront apps move together.
 | A website or storefront web app | `initialize({ spaceId, salesChannelId }, options)` — reactive store (`catalog_access`, entity `.find`, `store.live`, `content.resolveFields`, cart, checkout, booking calendar, `store.arky`) | `arky-sdk` |
 | Staff consoles, scripts, agents, custom state | `createArky(config)` — unified client (`arky.index`, entity `.find`, `arky.me.find*`, `arky.live`, domain namespaces) | `arky-sdk` |
 | A React app | `createArkyReact<ArkyClient>()` / `createArkyReact<ArkyStore>()` — `.useQuery`, `.useInfiniteQuery`, `.useMutation`, `.options`, `.key`, `.infiniteOptions`, `.infiniteKey`, plus explicit `useLive(spaceId, topics, queryKeys, enabled?)` | `arky-sdk/react` |
-| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountChallenge`, `preferredCatalogPriceList`, `canBrowseCatalog`, price formatting, field extraction, collection fields (`topLevelFields`, `childFields`, `collectionFieldInput`), image URLs, pagination, record links (`recordLink`, `recordField`, `RECORD_LINK_TYPES`), payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
+| Standalone helpers | `PIN_MIN_DIGITS`, `PIN_MAX_DIGITS`, `isValidPin`, `mountBotCheck`, `canBrowseCatalog`, price formatting, field extraction, collection fields (`topLevelFields`, `childFields`), image URLs, pagination, record links (`recordLink`, `recordField`, `RECORD_LINK_TYPES`), payment outcomes, order tokens | `arky-sdk` / `arky-sdk/utils` |
 | Types & errors only | TypeScript types, `ArkyError`, `ArkyApiError`, `ArkyNetworkError` | `arky-sdk/types` |
 
 ## Unified Index & Entity `.find` Model
@@ -26,7 +26,7 @@ Every indexed search across spaces uses entity-owned flat `.find` methods on `cr
 
 - **`arky.index.{create, find, get, delete, available}`**: manage named search indexes under `/v1/spaces/{space_id}/indexes` and discover ready indexes for a screen via `GET /v1/spaces/{space_id}/indexes/available?target=<IndexTarget>&collection_id=<Id?>`.
 - **Entity `.find({ space_id, index, ...filters })`**: query any entity index via `POST /v1/spaces/{space_id}/<entity>/query` with flat `{ index, ...filters }` (`arky.commerce.catalog.find`, `arky.commerce.order.find`, `arky.content.collectionRecord.find`, etc.).
-- **`arky.me.{findBookings, findMemberships, findSpaces}`**: query caller-scoped indexes via `POST /v1/identities/me/{bookings,memberships,spaces}/query`.
+- **`arky.me.{findBookings, findSpaceGrants, findSpaces}`**: query caller-scoped indexes via `POST /v1/identities/me/{bookings,grants,spaces}/query`.
 - **`store.<entity>.find({ index, ...filters })`**: storefront reads omit `space_id` and automatically retry once from `cursor: null` on a `409` stale-cursor conflict (`isIndexCursorConflict`).
 
 ### What Is Always Right and What Lags
@@ -55,7 +55,7 @@ await arky.index.create({
     market_id: marketId,
     price_list_id: "9a4c6e18-2b5d-4f07-8a3e-1c7d5b9f2e40",
     language: { type: "language", language: "en" },
-    fields: [],
+    texts: { type: "all" },
     links: [
       { collection_id: textsCollectionId, link_field_id: productFieldId, field_ids: [nameFieldId], parent_field_ids: [] },
     ],
@@ -86,7 +86,7 @@ const page = await typedArky.commerce.catalog.find({
 ## 1. Set Up the Store (`initialize`)
 
 ```typescript
-import { initialize, preferredCatalogPriceList } from "arky-sdk";
+import { initialize } from "arky-sdk";
 
 const store = initialize(
   { spaceId: "5e9b3d71-c826-4a04-b7f5-0d2a8e6c4f19", salesChannelId: "e5a8c2d7-3b91-4f06-9d4e-1c7b6a0f3e28" },
@@ -97,8 +97,8 @@ const store = initialize(
 );
 
 const setup = await store.space.load();
-const access = await store.loadCatalogAccess();
-console.log(setup.key, store.market.get()?.seller, store.currency.get(), preferredCatalogPriceList(access, "product"));
+await store.loadCatalogAccess();
+console.log(setup.key, store.market.get()?.seller, store.currency.get());
 ```
 
 - **Web Crypto defaults for IDs & order tokens**: `createId`, `createSessionId`, and `createOrderToken` default automatically via `globalThis.crypto` (`randomUUID` / `getRandomValues`) and can still be overridden in runtimes without Web Crypto.
@@ -150,23 +150,23 @@ if (address?.type === "product") {
 
 ## 3. Cart, Checkout & Bookings
 
-- **Cart store**: `store.commerce.cart({ buyer, price_list_id })` gives reactive atoms (`cart`, `product_lines`, `booking_lines`, `subscription_lines`, `forms`, `quote_result`, `confirmation`, `status`, `item_count`) and actions (`ensure`, `addLine`, `setProductQuantity`, `setLineRecords`, `removeLine`, `shipTo`, `selectShippingMethod`, `setBillingAddress`, `setBuyer`, `setPlaceOfSale`, `setPromotionCodes`, `quote`, `precheck`, `review`, `issueChallenge`, `proveCode`, `checkout`, `retainCheckout`, `pendingCheckout`, `recoverCheckout`).
-- **Forms**: a store's Access rules say which forms a buyer fills in. After `quote()` the atom `forms` lists them for each line with `answered`. Create the answer as a record of that collection and hand its id to `setLineRecords({ cart_line_id, record_ids })`. A `required_once` form counts as answered as soon as the person has a record in its collection.
-- **Headless checkout**: `store.commerce.checkoutFlow({ buyer, price_list_id })` coordinates steps (`cart`, `details`, `shipping`, `payment`, `paying`, `placed`), multi-channel checkout confirmation (`precheck`, `reviewConfirmation`, `continueConfirmation`, `issueChallenge`, `proveCode`), B2B `on_account` placement, presentation digest changes (`CheckoutFlowError` with `code === "presentation_changed"`), `mountCheckoutAction`, `resumePayment`, `refreshPayment`, and `openOrder`.
-- **Booking calendar**: `store.commerce.bookingCalendar({ buyer, price_list_id })` loads service availability, builds month days and slots, and adds selected slots directly to the cart. `select({ booking_service_id, location_id, selection })` and `setSelection({ guests, booking_offering_id, picks })` set the party and the picked extra services; a slot carries the complete `picks`, the price of every extra service and the whole visit in `from` and `to`.
+- **Cart store**: `store.commerce.cart({ party, price_list_id })` gives reactive atoms (`cart`, `product_lines`, `booking_lines`, `subscription_lines`, `forms`, `quote_result`, `confirmation`, `status`, `item_count`) and actions (`ensure`, `addLine`, `setProductQuantity`, `setLineRecords`, `removeLine`, `shipTo`, `selectShippingMethod`, `setBillingAddress`, `setParty`, `setPlaceOfSale`, `setPromotionCodes`, `quote`, `precheck`, `review`, `issueCode`, `proveCode`, `checkout`, `retainCheckout`, `pendingCheckout`, `recoverCheckout`).
+- **Forms**: a store's Access rules say which forms a party fills in. After `quote()` the atom `forms` lists them for each line with `answered`. Create the answer as a record of that collection and hand its id to `setLineRecords({ cart_line_id, record_ids })`. A `required_once` form counts as answered as soon as the person has a record in its collection.
+- **Headless checkout**: `store.commerce.checkoutFlow({ party, price_list_id })` coordinates steps (`cart`, `details`, `shipping`, `payment`, `paying`, `placed`), multi-channel checkout confirmation (`precheck`, `reviewConfirmation`, `continueConfirmation`, `issueChallenge`, `proveCode`), B2B `on_account` placement, presentation digest changes (`CheckoutFlowError` with `code === "presentation_changed"`), `mountCheckoutAction`, `resumePayment`, `refreshPayment`, and `openOrder`.
+- **Booking calendar**: `store.commerce.bookingCalendar({ party, price_list_id })` loads service availability, builds month days and slots, and adds selected slots directly to the cart. `select({ booking_service_id, location_id, selection })` and `setSelection({ guests, booking_offering_id, picks })` set the party and the picked extra services; a slot carries the complete `picks`, the price of every extra service and the whole visit in `from` and `to`.
 
 ## 4. Collections, Records & Access
 
 - **Records & collections**: `arky.content.collection.{get, getByKey, findRecords, create, update, delete, getCleanup}` and `arky.content.collectionRecord.{find, findLinked, get, getByKey, create, import, update, delete, print, fileLink}`. `arky.content.load`, `arky.content.loadRecords`, `arky.content.loadLinked` and `arky.content.resolveFields` read the referenced media with them. Only a record has `fields`. An update is a change: a field you leave out stays, `clear_field_ids` removes stored fields.
-- **Links**: a field can name one of 25 kinds of things. `recordField("plan", recordLink("access_plan", planId))` writes one, `recordLinkTarget(link)` reads its id.
+- **Links**: a field can name one of 27 kinds of things. `recordField("plan", recordLink("access_plan", planId))` writes one, `recordLinkTarget(link)` reads its id.
 - **Role-gated DTOs**: `Order`, `Payment`, and `CollectionRecord` carry optional operator fields (`Order.delivery_step`, `Order.access`, `Payment.void`, `Payment.access`, `CollectionRecord.validation_errors`, `CollectionRecord.access`) populated when the caller holds operator permissions.
-- **Access & grants**: `arky.access.{get, getByKey, create, update, delete}`, `arky.parentAccess`, `arky.accessGrant`, `arky.defaultAccessGrant`, `arky.space.identityAccess.getOwn({ space_id })` (returning `AccessEntry.{key, rules}`) and `arky.space.identityAccess.get({ space_id, id })`, one team member as they are now. A rule is `{ id, type }`: the `id` is yours to make and stays the same when you edit the rule, `type` is one of 65 cases. Named index reads are granted via `{ id, type: { type: "read_indexes", keys: [...] } }` on dedicated non-`"admin"` access definitions.
+- **Access & grants**: `arky.access.{get, getByKey, create, update, delete}`, `arky.parentAccess`, `arky.accessGrant`, `arky.everyoneAccessGrant`, `arky.space.grants.getOwn({ space_id })` (returning `SpaceGrantWithSpace | null`) and `arky.space.grants.get({ space_id, id })`, one space grant as they are now. A rule is `{ id, type }`: the `id` is yours to make and stays the same when you edit the rule, `type` is one of 105 cases. Named index reads are granted via `{ id, type: { type: "read_indexes", keys: [...] } }` on dedicated non-`"admin"` access definitions.
 
 ## 5. Auth, Challenges, `me` & Server/Operator Usage
 
-- **Auth & PINs**: `arky.auth.{openAnonymous, ensureSession, requestCode, verify, enterPin, refresh, getSession, enterSessionPin, changePin, push, channel, visitorToken, logout}` alongside `PIN_MIN_DIGITS` (`4`), `PIN_MAX_DIGITS` (`64`), and `isValidPin(pin)`.
-- **Bot challenges**: `mountChallenge(container, challenge, { apiUrl? })`, `isChallengeRefusal(error)`, `challengeSiteKey(challenge)`, `ChallengeUnavailableError`, and `sendWithChallenge` auto-switch production Cloudflare Turnstile vs the space simulator.
-- **Account (`arky.me`)**: `arky.me.{findBookings, findMemberships, findSpaces, bookingResource, cartConfirmations, getMe, updateProfile, delete, getSpaces, getFile, export, setAlertPhone, sessions, tokens, unsubscribe, resubscribe}`.
+- **Auth & PINs**: `arky.auth.{openAnonymous, ensureSession, requestCode, verify, enterPin, refresh, getSession, confirmPin, setPin, changePin, push, channel, visitorToken, logout}` alongside `PIN_MIN_DIGITS` (`4`), `PIN_MAX_DIGITS` (`64`), and `isValidPin(pin)`.
+- **Bot checks**: `mountBotCheck(container, challenge, { apiUrl? })`, `isBotCheckRefusal(error)`, `botCheckSiteKey(challenge)`, `BotCheckUnavailableError`, and `sendWithBotCheck` auto-switch production Cloudflare Turnstile vs the space simulator.
+- **Account (`arky.me`)**: `arky.me.{findBookings, findSpaceGrants, findSpaces, bookingResource, cartConfirmations, getMe, updateProfile, delete, getSpaceIds, getFile, export, setAlertPhone, session, token, unsubscribe, resubscribe}`.
 - **API tokens**: `createArky({ apiUrl, apiToken })` runs without browser storage or session callbacks for CLI scripts, agents, and backend workers.
 - **Stopped work (`arky.jobs`)**: `arky.jobs.{find, get, retry, dismiss}` lists the background work of a space that stopped and waits for somebody: incoming payments, emails and phone messages, the cleanup of calls, and the moves of a plan. `retry` starts it again and `dismiss` takes it off the list; a move of a plan is paused, resumed and stopped at its plan (`arky.commerce.accessOffering.{findMigrations, pauseMigration, resumeMigration, stopMigration}`).
 

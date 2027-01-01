@@ -1,20 +1,20 @@
 import { computed, map, type ReadableAtom } from "nanostores";
-import type { ClientCart } from "../types/cart";
+import type { StorefrontCart } from "../types/cart";
 import type { CatalogContext } from "../types/price";
 import type {
   AvailabilityResponse,
   BookingPick,
   BookingResourceAvailability,
   BookingSlotSelection,
-  ClientBookingOffering,
-  GetClientAvailabilityParams,
+  StorefrontBookingOffering,
+  GetStorefrontAvailabilityParams,
 } from "../types/product";
 import { ArkyError } from "../types/apiError";
 import type { ArkyClient } from "../index";
 import { copyBookingPicks } from "../utils/cartInputs";
 import { requireId } from "../utils/ids";
 import { epochMilliseconds, epochMillisecondsToDate } from "../utils/time";
-import { buyerParty, type CartStore } from "./cart";
+import { cartPartyQuery, type CartStore } from "./cart";
 import type {
   ArkyAddSlotToCartParams,
   ArkyBookingCalendarResource,
@@ -95,11 +95,11 @@ function resourcesOf(availability: AvailabilityResponse): ArkyBookingCalendarRes
   }));
 }
 
-function mergeChoices(current: ClientBookingOffering[], added: ClientBookingOffering[]): ClientBookingOffering[] {
+function mergeChoices(current: StorefrontBookingOffering[], added: StorefrontBookingOffering[]): StorefrontBookingOffering[] {
   return [...new Map([...current, ...added].map((choice) => [choice.id, choice])).values()];
 }
 
-function choiceFor(current: ArkyBookingCalendarState, bookingOfferingId: string): ClientBookingOffering | null {
+function choiceFor(current: ArkyBookingCalendarState, bookingOfferingId: string): StorefrontBookingOffering | null {
   return current.booking_choices.find((choice) => choice.id === bookingOfferingId) ?? null;
 }
 
@@ -152,7 +152,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       sales_channel_id: salesChannelId,
       ...(marketId !== undefined ? { market_id: marketId } : {}),
       ...(scope.price_list_id !== undefined ? { price_list_id: scope.price_list_id } : {}),
-      ...buyerParty(scope.buyer),
+      ...cartPartyQuery(scope.party),
     };
   };
   const state = map<ArkyBookingCalendarState>(emptyState());
@@ -189,7 +189,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     return filed.slots;
   }
 
-  function openingMonth(choices: readonly ClientBookingOffering[]): Date {
+  function openingMonth(choices: readonly StorefrontBookingOffering[]): Date {
     const offeringIds = new Set(choices.map((choice) => choice.id));
     const ends = cart.booking_lines
       .get()
@@ -263,7 +263,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
           to: slot.to,
           interval: slot.interval,
           spots: slot.spots,
-          supplements: slot.supplements,
+          addons: slot.addons,
           picks: slot.picks,
           timezone,
           is_multi_day: multiDay,
@@ -289,7 +289,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     state.set({ ...next, days: days(next) });
   }
 
-  async function readAvailability(params: GetClientAvailabilityParams): Promise<AvailabilityResponse> {
+  async function readAvailability(params: GetStorefrontAvailabilityParams): Promise<AvailabilityResponse> {
     const response = await client.commerce.catalog.getBookingServiceAvailability(params);
     if (response.from !== params.from || response.to !== params.to) {
       throw new ArkyError("answer_mismatch", "Availability came back for another time range");
@@ -348,10 +348,10 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
     }
   }
 
-  async function readChoicesForIds(bookingServiceId: string, offeringIds: readonly string[]): Promise<ClientBookingOffering[]> {
+  async function readChoicesForIds(bookingServiceId: string, offeringIds: readonly string[]): Promise<StorefrontBookingOffering[]> {
     const uniqueIds = [...new Set(offeringIds)];
     if (!uniqueIds.length) return [];
-    const loaded: ClientBookingOffering[] = [];
+    const loaded: StorefrontBookingOffering[] = [];
     for (let index = 0; index < uniqueIds.length; index += offeringsPerRead) {
       const chunk = uniqueIds.slice(index, index + offeringsPerRead);
       const page = await client.commerce.catalog.findBookingOfferingsByIds({
@@ -500,7 +500,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       state.set({ ...next, days: days(next) });
     },
 
-    async addToCart(params: ArkyAddSlotToCartParams): Promise<ClientCart> {
+    async addToCart(params: ArkyAddSlotToCartParams): Promise<StorefrontCart> {
       const current = state.get();
       const { slot } = params;
       if (!current.booking_service || slot.booking_service_id !== current.booking_service.id) {
@@ -511,7 +511,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       const result = await cart.addLine({
         ...(params.id !== undefined ? { id: params.id } : {}),
         price_id: slot.price.price_id,
-        ...(params.record_ids !== undefined ? { record_ids: params.record_ids } : {}),
+        record_ids: params.record_ids ?? [],
         type: {
           type: "booking",
           booking_offering_id: slot.booking_offering_id,
@@ -519,7 +519,7 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
           requested_interval: { from: slot.from, to: slot.to },
           guests: current.selection.guests,
           picks: visitPicks(current, slot),
-          ...(params.session !== undefined ? { session: params.session } : {}),
+          pass_session: params.pass_session ?? { type: "none" },
         },
       });
       patch(clearSelection());

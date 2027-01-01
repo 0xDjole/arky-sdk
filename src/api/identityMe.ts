@@ -10,15 +10,15 @@ import type { PrivateFileLink } from "../types/content";
 import type { BookingResourceScheduleRow, FindOwnBookingResourceBookingsParams } from "../types/order";
 import type { RequestOptions } from "../types/api";
 import type { DeletedResponse, PaginatedResponse } from "../types/common";
-import type { OwnMembership } from "../types/access";
+import type { OwnSpaceGrant } from "../types/access";
 import type {
   MeFindBookingsParams,
-  MeFindMembershipsParams,
+  MeFindSpaceGrantsParams,
   MeFindSpacesParams,
 } from "../types/lookup";
-import type { Space } from "../types/space";
+import type { SpaceSummary } from "../types/space";
 import type {
-  ClientOwnChannelParams,
+  StorefrontOwnChannelParams,
   ExportOwnIdentityParams,
   GetOwnIdentityFileParams,
   Identity,
@@ -110,21 +110,21 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
       return apiConfig.httpClient.post<PaginatedResponse<IdentityBooking>>(`${mePath}/bookings/query`, params, options);
     },
 
-    findMemberships(params: MeFindMembershipsParams, options?: RequestOptions): Promise<PaginatedResponse<OwnMembership>> {
+    findSpaceGrants(params: MeFindSpaceGrantsParams, options?: RequestOptions): Promise<PaginatedResponse<OwnSpaceGrant>> {
       checkFlatQuery(params);
-      return apiConfig.httpClient.post<PaginatedResponse<OwnMembership>>(`${mePath}/memberships/query`, params, options);
+      return apiConfig.httpClient.post<PaginatedResponse<OwnSpaceGrant>>(`${mePath}/grants/query`, params, options);
     },
 
-    findSpaces(params: MeFindSpacesParams, options?: RequestOptions): Promise<PaginatedResponse<Space>> {
+    findSpaces(params: MeFindSpacesParams, options?: RequestOptions): Promise<PaginatedResponse<SpaceSummary>> {
       checkFlatQuery(params);
-      return apiConfig.httpClient.post<PaginatedResponse<Space>>(`${mePath}/spaces/query`, params, options);
+      return apiConfig.httpClient.post<PaginatedResponse<SpaceSummary>>(`${mePath}/spaces/query`, params, options);
     },
 
     getMe(options?: RequestOptions): Promise<OwnIdentity> {
       return apiConfig.httpClient.get<OwnIdentity>(mePath, options);
     },
 
-    getSpaces(options?: RequestOptions): Promise<string[]> {
+    getSpaceIds(options?: RequestOptions): Promise<string[]> {
       return apiConfig.httpClient.get<string[]>(`${mePath}/spaces`, options);
     },
 
@@ -151,7 +151,7 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
     },
 
     updateProfile(params: UpdateIdentityProfileParams, options?: RequestOptions): Promise<OwnIdentity> {
-      return apiConfig.httpClient.patch<OwnIdentity>(
+      return apiConfig.httpClient.put<OwnIdentity>(
         mePath,
         {
           expected_updated_at: params.expected_updated_at,
@@ -169,18 +169,18 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
       );
     },
 
-    unsubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
+    unsubscribe(params: StorefrontOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
       return apiConfig.httpClient.post<OwnIdentity>(
         spacePath(params.space_id, "identities/me/contacts/unsubscribe"),
-        { address: params.channel },
+        { channel: params.channel },
         options,
       );
     },
 
-    resubscribe(params: ClientOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
+    resubscribe(params: StorefrontOwnChannelParams, options?: RequestOptions): Promise<OwnIdentity> {
       return apiConfig.httpClient.post<OwnIdentity>(
         spacePath(params.space_id, "identities/me/contacts/resubscribe"),
-        { address: params.channel },
+        { channel: params.channel },
         options,
       );
     },
@@ -235,12 +235,15 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
 
     cartConfirmations: {
       find(
-        params: FindIdentityCartConfirmationsParams = {},
+        params: FindIdentityCartConfirmationsParams,
         options?: RequestOptions,
       ): Promise<IdentityCartConfirmations> {
+        if (typeof params?.language !== "string" || !params.language.trim()) {
+          return Promise.reject(new TypeError("cartConfirmations.find requires a language"));
+        }
         return apiConfig.httpClient.get<IdentityCartConfirmations>(`${mePath}/cart-confirmations`, {
           ...options,
-          params: params.language !== undefined ? { language: params.language } : undefined,
+          params: { language: params.language },
         });
       },
 
@@ -260,6 +263,7 @@ export function createIdentityMeApi(apiConfig: ApiConfig) {
               expected_updated_at: params.expected_updated_at,
               presentation_digest: params.presentation_digest,
               language: params.language,
+              purchase_order: params.purchase_order,
               payment: params.payment,
             },
             options,

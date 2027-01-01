@@ -16,7 +16,7 @@ import {
 } from "./helpers/arky-fixtures.mjs";
 
 const userBuyer = { type: "identity" };
-const scope = { buyer: userBuyer };
+const scope = { party: userBuyer };
 
 const contactCollection = {
   id: ids.form,
@@ -113,7 +113,7 @@ test("a fresh visitor's first cart load sends nothing, and a create opens the an
   assert.deepEqual(reloadedCart.cart.get(), cart);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/spaces/${ids.space}/auth/anonymous`, { action: { type: "checkout" } }],
-    ["POST", `${clientBase}/carts`, { id: ids.cart, buyer: userBuyer, market_id: ids.market }],
+    ["POST", `${clientBase}/carts`, { id: ids.cart, party: userBuyer, market_id: ids.market, place_of_sale: { type: "none" } }],
     ["GET", `${clientBase}/carts/${ids.cart}`, null],
   ]);
   assert.deepEqual(calls[1].query, { sales_channel_id: ids.channel, market_id: ids.market });
@@ -165,7 +165,7 @@ test("a collection is read without a session, and content.collectionRecord.creat
   const calls = recordFetch(context, (call) => {
     if (call.method === "GET" && call.path === `${clientBase}/collections/by-key/contact-form`) return contactCollection;
     if (call.path === `/v1/spaces/${ids.space}/auth/anonymous`) return visitorSession();
-    if (call.path === `${clientBase}/collection-records`) {
+    if (call.path === `${clientBase}/records`) {
       return {
         id: call.body.id,
         space_id: ids.space,
@@ -193,7 +193,7 @@ test("a collection is read without a session, and content.collectionRecord.creat
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["GET", `${clientBase}/collections/by-key/contact-form`],
     ["POST", `/v1/spaces/${ids.space}/auth/anonymous`],
-    ["POST", `${clientBase}/collection-records`],
+    ["POST", `${clientBase}/records`],
   ]);
   assert.equal(calls[0].headers.get("authorization"), null);
   assert.equal(calls[2].headers.get("authorization"), `Bearer ${visitorToken}`);

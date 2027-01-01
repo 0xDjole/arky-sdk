@@ -60,19 +60,19 @@ test("a_write_off_records_the_callers_action_id: a move and a write-off each car
   const calls = recordFetch(context, () => ({ id: "unit/id" }));
   const api = units();
   const scope = { space_id: OTHER_SPACE_ID, id: "unit/id", expected_updated_at: 1_700_000_000_000 };
-  const move = { ...scope, action_id: actionId, to_location_id: "destination" };
-  const writeOff = { ...scope, action_id: actionId, reason: "Damaged beyond repair" };
+  const move = { ...scope, change_id: actionId, to_location_id: "destination" };
+  const writeOff = { ...scope, change_id: actionId, reason: "Damaged beyond repair" };
   const before = structuredClone({ move, writeOff });
   await api.move(move);
   await api.writeOff(writeOff);
   assert.deepEqual({ move, writeOff }, before);
   assert.deepEqual(calls.map(({ path, method, body }) => [path, method, body]), [
-    [`/v1/spaces/${OTHER_SPACE_ID}/inventory-units/unit%2Fid/move`, "POST", { expected_updated_at: scope.expected_updated_at, action_id: actionId, to_location_id: "destination" }],
-    [`/v1/spaces/${OTHER_SPACE_ID}/inventory-units/unit%2Fid/write-off`, "POST", { expected_updated_at: scope.expected_updated_at, action_id: actionId, reason: "Damaged beyond repair" }],
+    [`/v1/spaces/${OTHER_SPACE_ID}/inventory-units/unit%2Fid/move`, "POST", { expected_updated_at: scope.expected_updated_at, change_id: actionId, to_location_id: "destination" }],
+    [`/v1/spaces/${OTHER_SPACE_ID}/inventory-units/unit%2Fid/write-off`, "POST", { expected_updated_at: scope.expected_updated_at, change_id: actionId, reason: "Damaged beyond repair" }],
   ]);
-  for (const action_id of [undefined, "move-unit", actionId.toUpperCase()]) {
-    await assert.rejects(async () => api.move({ ...move, action_id }), TypeError);
-    await assert.rejects(async () => api.writeOff({ ...writeOff, action_id }), TypeError);
+  for (const change_id of [undefined, "move-unit", actionId.toUpperCase()]) {
+    await assert.rejects(async () => api.move({ ...move, change_id }), TypeError);
+    await assert.rejects(async () => api.writeOff({ ...writeOff, change_id }), TypeError);
   }
   assert.equal(calls.length, 2);
 });
@@ -80,18 +80,18 @@ test("a_write_off_records_the_callers_action_id: a move and a write-off each car
 test("a physical unit is set aside and made available by exact action identity and unit version", async (context) => {
   const calls = recordFetch(context, () => ({ id: unitId, status: { type: "set_aside", location_id: "warehouse" } }));
   const api = units();
-  const input = { space_id: SPACE_ID, id: unitId, action_id: actionId, expected_updated_at: 1_700_000_000_000, note: "Awaiting service" };
+  const input = { space_id: SPACE_ID, id: unitId, change_id: actionId, expected_updated_at: 1_700_000_000_000, note: "Awaiting service" };
   const before = structuredClone(input);
   await api.setAside(input);
   await api.makeAvailable({ ...input, expected_updated_at: input.expected_updated_at + 1 });
   assert.deepEqual(input, before);
   assert.deepEqual(calls.map(({ path, method, body }) => [path, method, body]), [
-    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/set-aside`, "POST", { action_id: actionId, expected_updated_at: input.expected_updated_at, note: input.note }],
-    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/make-available`, "POST", { action_id: actionId, expected_updated_at: input.expected_updated_at + 1, note: input.note }],
+    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/set-aside`, "POST", { change_id: actionId, expected_updated_at: input.expected_updated_at, note: input.note }],
+    [`/v1/spaces/${SPACE_ID}/inventory-units/${unitId}/make-available`, "POST", { change_id: actionId, expected_updated_at: input.expected_updated_at + 1, note: input.note }],
   ]);
-  for (const action_id of [undefined, "set-aside", actionId.toUpperCase()]) {
-    await assert.rejects(async () => api.setAside({ ...input, action_id }), TypeError);
-    await assert.rejects(async () => api.makeAvailable({ ...input, action_id }), TypeError);
+  for (const change_id of [undefined, "set-aside", actionId.toUpperCase()]) {
+    await assert.rejects(async () => api.setAside({ ...input, change_id }), TypeError);
+    await assert.rejects(async () => api.makeAvailable({ ...input, change_id }), TypeError);
   }
   assert.equal(calls.length, 2);
   assert.equal("execution" in api, false);

@@ -45,11 +45,11 @@ export type CheckoutMode =
 
 export type CheckoutModeTypeName = CheckoutMode["type"];
 
-export type CreateRecordMode = { type: "instant" } | { type: "challenge"; provider_id: string };
+export type VisitorCheck = { type: "instant" } | { type: "bot_check"; provider_id: string };
 
-export type CreateRecordModeTypeName = CreateRecordMode["type"];
+export type VisitorCheckTypeName = VisitorCheck["type"];
 
-export type CreateRecordStatus = "draft" | "active" | "final";
+export type CreateRecordStatus = "draft" | "active";
 
 export type CreateRecordRequirement =
   | { type: "none" }
@@ -58,7 +58,7 @@ export type CreateRecordRequirement =
 
 export type CollectionFieldScope =
   | { type: "all" }
-  | { type: "ids"; field_ids: string[] };
+  | { type: "by_id"; field_ids: string[] };
 
 export type AccessForm =
   | { type: "required_once"; collection_id: string; link_field_id: string }
@@ -67,10 +67,20 @@ export type AccessForm =
 
 export type AccessRuleType =
   | { type: "admin" }
-  | { type: "settings"; action: PermissionAction }
+  | { type: "markets"; action: PermissionAction }
+  | { type: "sales_channels"; action: PermissionAction }
+  | { type: "locations"; action: PermissionAction }
+  | { type: "price_lists"; action: PermissionAction }
+  | { type: "zones"; action: PermissionAction }
+  | { type: "tax_categories"; action: PermissionAction }
+  | { type: "shipping_profiles"; action: PermissionAction }
+  | { type: "shipping_methods"; action: PermissionAction }
+  | { type: "domains"; action: PermissionAction }
+  | { type: "fiscal_devices"; action: PermissionAction }
+  | { type: "payment_options"; action: PermissionAction }
   | { type: "audit_logs" }
-  | { type: "usage_billing" }
-  | { type: "network_spaces"; action: PermissionAction }
+  | { type: "standard_space_usage" }
+  | { type: "networks"; action: PermissionAction }
   | { type: "create_own_standard_space" }
   | { type: "standard_spaces"; action: PermissionAction }
   | { type: "standard_space_access_grants"; action: PermissionAction }
@@ -79,9 +89,9 @@ export type AccessRuleType =
       action: PermissionAction;
       filters: PermissionStandardSpaceAccessFilter[];
     }
-  | { type: "standard_space_default_access" }
-  | { type: "parent_identities"; action: PermissionAction }
-  | { type: "parent_identities_filtered"; action: PermissionAction; filters: PermissionParentIdentityFilter[] }
+  | { type: "standard_space_everyone_access" }
+  | { type: "parent_identities" }
+  | { type: "parent_identities_filtered"; filters: PermissionParentIdentityFilter[] }
   | { type: "parent_access_grants"; action: PermissionAction }
   | { type: "parent_access_grants_by_access"; action: PermissionAction; access_ids: string[] }
   | { type: "parent_access_grants_by_access_key"; action: PermissionAction; keys: string[] }
@@ -103,7 +113,6 @@ export type AccessRuleType =
   | {
       type: "collections";
       action: CollectionAction;
-      fields: CollectionFieldScope;
     }
   | {
       type: "collections_filtered";
@@ -113,15 +122,12 @@ export type AccessRuleType =
     }
   | {
       type: "create_records";
-      mode: CreateRecordMode;
       status: CreateRecordStatus;
-      requirement: CreateRecordRequirement;
       conditions: RecordCondition[];
-      fields: CollectionFieldScope;
     }
   | {
       type: "create_records_filtered";
-      mode: CreateRecordMode;
+      check: VisitorCheck;
       status: CreateRecordStatus;
       requirement: CreateRecordRequirement;
       conditions: RecordCondition[];
@@ -158,14 +164,14 @@ export type AccessRuleType =
       forms: AccessForm[];
     }
   | {
-      type: "book_selected_services";
+      type: "book_services_by_id";
       booking_service_ids: string[];
       conditions: RecordCondition[];
       forms: AccessForm[];
     }
   | { type: "change_own_bookings"; closes_before_start: Duration }
   | { type: "change_own_bookings_except"; booking_service_ids: string[]; closes_before_start: Duration }
-  | { type: "change_own_selected_bookings"; booking_service_ids: string[]; closes_before_start: Duration }
+  | { type: "change_own_bookings_by_service"; booking_service_ids: string[]; closes_before_start: Duration }
   | { type: "receive_bookings" }
   | { type: "layouts"; action: PermissionAction }
   | { type: "layouts_by_id"; action: PermissionAction; layout_ids: string[] }
@@ -174,7 +180,8 @@ export type AccessRuleType =
   | { type: "subscriptions"; action: PermissionAction }
   | { type: "catalog"; level: CatalogLevel; targets: CatalogTargets; channels: CatalogChannels }
   | { type: "apply_promotions"; promotion_ids: string[]; conditions: PromotionCondition[] }
-  | { type: "own_orders"; action: PermissionAction }
+  | { type: "companies"; action: PermissionAction }
+  | { type: "own_orders" }
   | { type: "orders"; action: PermissionAction }
   | { type: "payments"; action: PermissionAction }
   | { type: "fulfillment"; action: PermissionAction }
@@ -191,8 +198,8 @@ export type AccessRuleType =
   | { type: "run_flows" }
   | { type: "run_identity_batches" }
   | { type: "run_automations_by_id"; automation_ids: string[] }
-  | { type: "run_functions" }
-  | { type: "run_functions_by_id"; automation_ids: string[] }
+  | { type: "run_functions"; check: VisitorCheck }
+  | { type: "run_functions_by_id"; automation_ids: string[]; check: VisitorCheck }
   | { type: "analytics" }
   | {
       type: "get_product";
@@ -215,9 +222,9 @@ export type AccessRuleType =
   | { type: "space_features"; features: PlanFeatures }
   | { type: "company_admin" }
   | { type: "company_profile" }
-  | { type: "company_addresses" }
+  | { type: "company_locations" }
   | { type: "company_access_grants" }
-  | { type: "company_payment_methods" }
+  | { type: "company_saved_cards" }
   | { type: "company_place_orders" }
   | { type: "company_join_subscriptions" }
   | { type: "company_digital_products" }
@@ -229,9 +236,9 @@ export type AccessRuleType =
 export type AccessRuleTypeName = AccessRuleType["type"];
 
 export type RecordCondition =
-  | { type: "phone" }
-  | { type: "email" }
-  | { type: "pin" }
+  | { type: "phone_verified" }
+  | { type: "email_verified" }
+  | { type: "pin_verified" }
   | {
       type: "in_records";
       collection_id: string;
@@ -276,14 +283,6 @@ export type RecordCondition =
       max: number;
     }
   | {
-      type: "number_between";
-      collection_id: string;
-      link_field_id: string;
-      field_id: string;
-      min: number;
-      max: number;
-    }
-  | {
       type: "date_years_at_least";
       collection_id: string;
       link_field_id: string;
@@ -298,47 +297,4 @@ export type RecordCondition =
       field_id: string;
       max: number;
       timezone: string;
-    }
-  | {
-      type: "date_years_between";
-      collection_id: string;
-      link_field_id: string;
-      field_id: string;
-      min: number;
-      max: number;
-      timezone: string;
     };
-
-export type PermissionRefusalCode =
-  | "PERMISSION.DUPLICATE"
-  | "PERMISSION.ONCE_PER_ACCESS"
-  | "PERMISSION.ADMIN_ALONE"
-  | "PERMISSION.ACCESS_EMPTY"
-  | "PERMISSION.FILTERS_EMPTY"
-  | "PERMISSION.IDS_EMPTY"
-  | "PERMISSION.IDS_REPEATED"
-  | "PERMISSION.KEYS_EMPTY"
-  | "PERMISSION.KEYS_REPEATED"
-  | "PERMISSION.FILTER_REPEATED"
-  | "PERMISSION.COLLECTIONS_MIXED"
-  | "PERMISSION.FIELDS_WITHOUT_COLLECTION"
-  | "PERMISSION.PUBLIC_FIELDS_ALL"
-  | "PERMISSION.FORM_REPEATED"
-  | "PERMISSION.CUTOFF_INVALID"
-  | "PERMISSION.KEY_INVALID"
-  | "PERMISSION.KEY_NOT_A_FIELD"
-  | "PERMISSION.TEXT_VALUES"
-  | "PERMISSION.NUMBER_NOT_FINITE"
-  | "PERMISSION.DENY_EMPTY"
-  | "PERMISSION.TARGET_MISSING"
-  | "PERMISSION.TARGET_DELETING"
-  | "PERMISSION.LOCATION_NOT_ACTIVE"
-  | "PERMISSION.TOO_MANY"
-  | "PERMISSION.NETWORK_ONLY"
-  | "PERMISSION.NOT_DELEGABLE"
-  | "PERMISSION.CHALLENGE_PROVIDER_UNUSABLE"
-  | "PERMISSION.VARIANTS_MIXED"
-  | "PERMISSION.DELIVERY_SCHEDULE"
-  | "PERMISSION.AUTOMATION_NOT_RUNNABLE"
-  | "PERMISSION.NETWORK_SPACES"
-  | "PERMISSION.PLATFORM_ONLY";

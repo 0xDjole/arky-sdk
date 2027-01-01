@@ -19,8 +19,8 @@ import {
   createOrderTokenHelpers,
   createVisitorCartApi,
   type AnonymousAction,
-  type ClientCheckoutCartRequest,
-  type RequestClientSignInCodeParams,
+  type StorefrontCheckoutCartRequest,
+  type RequestStorefrontSignInCodeParams,
   type VisitorCartApi,
 } from "./services/visitorStoreSupport";
 import type { AuthStorage, HttpClientConfig, TokenSet } from "./types/httpClient";
@@ -28,14 +28,14 @@ import type { AdminRequestOptions, RequestOptions } from "./types/api";
 import type {
   ApiConfig,
   CarriedSignIn,
-  ClientFlowContext,
+  StorefrontFlowContext,
   ParentSession,
   SessionCarrier,
 } from "./services/clientTypes";
 import {
   SubscriptionJoinError,
-  type ClientJoinNewsletterParams,
-  type ClientRequestNewsletterCodeParams,
+  type StorefrontJoinNewsletterParams,
+  type StorefrontRequestNewsletterCodeParams,
   type JoinFreeSubscriptionResult,
   type RequestNewsletterCodeResult,
 } from "./types/subscription";
@@ -66,7 +66,7 @@ import type {
   AnonymousSession,
   AuthToken,
   ChannelCodeSent,
-  ChallengeChannel,
+  CodeChannel,
   IdentityScope,
   ProvedChannel,
   RefreshSessionParams,
@@ -91,8 +91,8 @@ import {
   storedSessionOf,
   storedSessionText,
   hasRefreshToken,
-  type ClientSession,
-  type ClientSessionContext,
+  type StorefrontSession,
+  type StorefrontSessionContext,
   type StoredSession,
 } from "./services/clientSessions";
 import type {
@@ -111,20 +111,20 @@ import type {
   CheckoutAcceptance,
   CheckoutCartParams,
   ClearCartParams,
-  ClientAddCartLineParams,
-  ClientCart,
-  ClientCartQuote,
-  ClientCheckoutAcceptance,
-  ClientClearCartParams,
-  ClientCreateCartParams,
-  ClientCreatedCart,
-  ClientGetCartParams,
-  ClientQuoteCartFutureDeliveriesParams,
-  ClientQuoteCartParams,
-  ClientRemoveCartLineParams,
-  ClientSelectCartShippingMethodParams,
-  ClientSetCartFutureDeliveriesParams,
-  ClientUpdateCartParams,
+  StorefrontAddCartLineParams,
+  StorefrontCart,
+  StorefrontCartQuote,
+  StorefrontCheckoutAcceptance,
+  StorefrontClearCartParams,
+  StorefrontCreateCartParams,
+  StorefrontCreatedCart,
+  StorefrontGetCartParams,
+  StorefrontQuoteCartFutureDeliveriesParams,
+  StorefrontQuoteCartParams,
+  StorefrontRemoveCartLineParams,
+  StorefrontSelectCartShippingMethodParams,
+  StorefrontSetCartFutureDeliveriesParams,
+  StorefrontUpdateCartParams,
   CreateCartParams,
   CreatedCart,
   GetCartParams,
@@ -139,25 +139,27 @@ import type {
 import type {
   CartConfirmation,
   CartReview,
-  ClientIssueCartChallengeParams,
-  ClientReviewCartParams,
-  IssueCartChallengeParams,
+  StorefrontIssueCartCodeParams,
+  StorefrontReviewCartParams,
+  IssueCartCodeParams,
   ReviewCartParams,
 } from "./types/checkoutPolicy";
 import type {
-  ClientInboxConversation,
-  ClientGetInboxConversationParams,
+  StorefrontInboxConversation,
+  StorefrontGetInboxConversationParams,
   InboxConversation,
   GetInboxConversationParams,
   MarkInboxConversationReadParams,
 } from "./types/support";
 import type {
-  FindLibraryAssetsParams,
-  LibraryAsset,
-  LibraryAssetCandidate,
-  LibraryAssetsFindParams,
+  DigitalLibraryFile,
+  DigitalLibraryFileCandidate,
+  DigitalLibraryFilesFindParams,
+  FindDigitalLibraryFilesParams,
 } from "./types/product";
 import type { PaginatedResponse } from "./types/common";
+import type { FunctionRunResult, TestAutomationFunctionParams, TestAutomationNodeParams } from "./types/automation";
+import type { Message } from "./types/notification";
 import { createIdentityMeApi } from "./api/identityMe";
 import { createActionsApi } from "./api/actions";
 import { createBookingOfferingApi, createBookingResourceApi, createBookingServiceApi } from "./api/booking";
@@ -165,7 +167,7 @@ import { createAutomationApi } from "./api/automation";
 import { createCountsApi } from "./api/counts";
 import {
   createCompanyApi,
-  createCompanyIdentityAccessApi,
+  createCompanyGrantApi,
   createCompanyLocationApi,
 } from "./api/company";
 import { createCollectionApi, createCollectionRecordApi } from "./api/content";
@@ -188,11 +190,11 @@ import {
   createMessageApi,
 } from "./api/notification";
 import { createOrderApi } from "./api/order";
-import { createInvoiceNumbersApi, createOrderInvoiceApi } from "./api/invoice";
+import { createInvoiceCountersApi, createOrderInvoiceApi } from "./api/invoice";
 import { createFiscalDeviceApi } from "./api/fiscalDevice";
 import { createFiscalReceiptApi } from "./api/fiscalReceipt";
 import { createPaymentApi, createPaymentRefundApi } from "./api/payment";
-import { createPaymentMethodApi } from "./api/paymentMethod";
+import { createSavedCardApi } from "./api/paymentMethod";
 import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
 import { createNetworkSpaceApi, createStandardSpaceApi } from "./api/networkSpace";
@@ -213,7 +215,7 @@ import { createProviderApi } from "./api/spaceProvider";
 import {
   createAccessApi,
   createAccessGrantApi,
-  createDefaultAccessGrantApi,
+  createEveryoneAccessGrantApi,
   createParentAccessApi,
 } from "./api/access";
 import { createMessageSuppressionApi } from "./api/suppression";
@@ -231,14 +233,14 @@ export type { FindAdminRentalReturnOptionsParams } from "./api/return";
 export { COMMON_ACTION_KEYS, bindStoreCartScope };
 export type {
   AnonymousAction,
-  ClientCheckoutCartRequest,
+  StorefrontCheckoutCartRequest,
   CommonActionKey,
-  EnterClientSignInPinParams,
+  EnterStorefrontSignInPinParams,
   OrderFromLink,
   OrderFromLinkParams,
-  RequestClientSignInCodeParams,
+  RequestStorefrontSignInCodeParams,
   StoreCartScopeBinding,
-  VerifyClientSignInCodeParams,
+  VerifyStorefrontSignInCodeParams,
 } from "./services/visitorStoreSupport";
 export { createFiscalDeviceAgent } from "./api/fiscalDevice";
 export type { FiscalDeviceAgent, FiscalDeviceAgentConfig } from "./api/fiscalDevice";
@@ -264,7 +266,6 @@ export type { PaymentAmounts } from "./utils/paymentAmounts";
 export {
   childFields,
   collectFieldReferences,
-  collectionFieldInput,
   fieldContent,
   findField,
   firstLocalizedText,
@@ -301,7 +302,7 @@ export {
   getPriceAmount,
 } from "./utils/price";
 export { PIN_MIN_DIGITS, PIN_MAX_DIGITS, isValidPin } from "./utils/pin";
-export { canBrowseCatalog, preferredCatalogPriceList } from "./utils/catalog";
+export { canBrowseCatalog } from "./utils/catalog";
 export {
   POSTAL_ADDRESS_FIELDS,
   blankPostalAddressDraft,
@@ -322,21 +323,21 @@ export {
 } from "./utils/address";
 export type { PostalAddressDraft, PostalAddressField, PostalAddressTextField } from "./utils/address";
 export {
-  ChallengeUnavailableError,
-  challengeScriptUrl,
-  challengeSiteKey,
-  isChallengeRefusal,
-  mountChallenge,
-  sendWithChallenge,
+  BotCheckUnavailableError,
+  botCheckScriptUrl,
+  botCheckSiteKey,
+  isBotCheckRefusal,
+  mountBotCheck,
+  sendWithBotCheck,
 } from "./challenge";
-export type { ChallengeAppearance, FormChallenge, MountChallengeOptions } from "./challenge";
-export { mountCheckoutAction, mountPaymentMethodSetup } from "./checkout";
+export type { BotCheckAppearance, FormBotCheck, MountBotCheckOptions } from "./challenge";
+export { mountCheckoutAction, mountSavedCardSetup } from "./checkout";
 export { isSimulatedPayment, simulatePayment } from "./paymentSimulator";
 export type { PaymentSimulation, SimulatePaymentOptions, SimulatePaymentParams } from "./paymentSimulator";
 export { CheckoutFlowError, initialize } from "./clientStore";
 export type * from "./clientStore";
 export type { CarriedSignIn, ParentSession, SessionCarrier } from "./services/clientTypes";
-export type { ClientSession, ClientSessionContext } from "./services/clientSessions";
+export type { StorefrontSession, StorefrontSessionContext } from "./services/clientSessions";
 export { DEFAULT_API_URL, SDK_VERSION } from "./constants";
 
 export interface ArkySessionStorage {
@@ -345,7 +346,7 @@ export interface ArkySessionStorage {
   removeItem(key: string): void;
 }
 
-export type ArkySession = ClientSession;
+export type ArkySession = StorefrontSession;
 
 export type ArkyLogoutResult =
   | { type: "revoked"; session_id: string }
@@ -355,12 +356,12 @@ export type ArkyLogoutResult =
 
 export type AuthStateListener<T> = (session: T | null) => void;
 
-export interface ClientContext {
+export interface StorefrontContext {
   locale?: string;
   market?: string;
 }
 
-export interface ClientTarget {
+export interface StorefrontTarget {
   spaceId: string;
   salesChannelId: string;
 }
@@ -368,9 +369,10 @@ export interface ClientTarget {
 export interface CreateArkyConfig {
   apiUrl?: string;
   apiToken?: string;
+  timeoutMs?: number;
   sessionStorage?: ArkySessionStorage;
   sessionLock?: <T>(key: string, operation: () => Promise<T>) => Promise<T>;
-  sessionContext?: ClientSessionContext;
+  sessionContext?: StorefrontSessionContext;
   parentSession?: ParentSession;
   refreshPath?: string | (() => string);
   forcedHeaders?: HttpClientConfig["forcedHeaders"];
@@ -447,7 +449,7 @@ function createArkyCore(
     space_id: string;
     session_id: string;
     signed_in_with: ProvedChannel;
-    channel: ChallengeChannel;
+    channel: CodeChannel;
     code_refused: boolean;
   } | null = null;
   const setupRequests = new Map<string, SetupRead>();
@@ -691,6 +693,7 @@ function createArkyCore(
 
   const httpClient = createHttpClient({
     baseUrl: apiUrl,
+    timeoutMs: config.timeoutMs,
     clientMode: !apiToken,
     forcedHeaders: config.forcedHeaders,
     authStorage,
@@ -707,6 +710,7 @@ function createArkyCore(
 
   const publicHttpClient = createHttpClient({
     baseUrl: apiUrl,
+    timeoutMs: config.timeoutMs,
     forcedHeaders: config.forcedHeaders,
     authStorage: { getTokens: () => null },
     onUnauthorized: () => false,
@@ -797,7 +801,7 @@ function createArkyCore(
     return null;
   }
 
-  const flows: ClientFlowContext = {
+  const flows: StorefrontFlowContext = {
     appId,
     appOrderToken,
     pendingKey,
@@ -888,7 +892,7 @@ function createArkyCore(
 
   const pendingChannels = new Map<string, ProvedChannel>();
 
-  function sameChallenge(left: ChallengeChannel, right: ChallengeChannel): boolean {
+  function sameChallenge(left: CodeChannel, right: CodeChannel): boolean {
     if (left.language !== right.language) return false;
     if (left.type === "email" && right.type === "email") return left.email === right.email;
     if (left.type === "phone" && right.type === "phone") return left.number === right.number;
@@ -1020,11 +1024,14 @@ function createArkyCore(
   }
 
   async function requestCode(
-    params: (RequestSignInCodeParams | (RequestClientSignInCodeParams & { invitation?: undefined })) & { session_id?: string },
+    params: (RequestSignInCodeParams | (RequestStorefrontSignInCodeParams & { invitation?: undefined })) & { session_id?: string },
     options?: RequestOptions,
   ): Promise<SignInCodeSent> {
     refuseApiToken("Signing in");
     refuseParentCarried("Signing in");
+    if (typeof params.sms_only !== "boolean") {
+      throw new TypeError("Requesting a sign-in code requires an explicit sms_only boolean");
+    }
     const spaceId = requireSpaceId(params.space_id);
     const hasExplicitSessionId = "session_id" in params;
     const usesPending = params.session_id === undefined;
@@ -1064,7 +1071,6 @@ function createArkyCore(
     const invitation =
       "invitation" in params && params.invitation !== undefined
         ? {
-            space_id: requireSpaceId(params.invitation.space_id),
             grant_id: requireId(params.invitation.grant_id, "access grant"),
           }
         : undefined;
@@ -1441,6 +1447,9 @@ function createArkyCore(
       : {
           flows,
           hasSession: () => Boolean(authorizationToken()),
+          ...(canPrepareSession
+            ? { prepareSession: (spaceId: string) => ensureVisitorSession(spaceId, { type: "track_action" }) }
+            : {}),
         },
   );
 
@@ -1483,18 +1492,19 @@ function createArkyCore(
     },
   });
 
-  async function requestNewsletterCode(params: ClientRequestNewsletterCodeParams): Promise<RequestNewsletterCodeResult> {
+  async function requestNewsletterCode(params: StorefrontRequestNewsletterCodeParams): Promise<RequestNewsletterCodeResult> {
     bindSession(params.space_id);
     if (confirmedEmail(params.contact.email) !== null) return { type: "verified" };
     await requestCode({
       space_id: params.space_id,
       channel: { type: "email", email: params.contact.email, language: params.contact.language },
+      sms_only: false,
     });
     return { type: "code_sent" };
   }
 
   async function joinNewsletter(
-    params: ClientJoinNewsletterParams,
+    params: StorefrontJoinNewsletterParams,
     requestOptions?: RequestOptions,
   ): Promise<JoinFreeSubscriptionResult> {
     bindSession(params.space_id);
@@ -1642,12 +1652,6 @@ function createArkyCore(
 
       onAuthStateChanged,
 
-      openAnonymous,
-
-      ensureVisitorSession,
-
-      logout,
-
       index: createIndexRegistryApi(httpClient),
 
       live: {
@@ -1680,9 +1684,13 @@ function createArkyCore(
         getSession(options?: RequestOptions): Promise<Session> {
           return httpClient.get<Session>("/v1/auth/session", options);
         },
-        enterSessionPin(params: EnterOwnPinParams, options?: RequestOptions): Promise<Session> {
-          refuseParentCarried("Entering PIN");
-          return httpClient.post<Session>("/v1/auth/pin", { pin: params.pin }, options);
+        confirmPin(params: EnterOwnPinParams, options?: RequestOptions): Promise<Session> {
+          refuseParentCarried("Confirming PIN");
+          return httpClient.post<Session>("/v1/auth/pin/confirm", { pin: params.pin }, options);
+        },
+        setPin(params: EnterOwnPinParams, options?: RequestOptions): Promise<Session> {
+          refuseParentCarried("Setting PIN");
+          return httpClient.post<Session>("/v1/auth/pin/set", { pin: params.pin }, options);
         },
         changePin(params: ChangeOwnPinParams, options?: RequestOptions): Promise<Session> {
           refuseParentCarried("Changing PIN");
@@ -1745,9 +1753,9 @@ function createArkyCore(
 
       space: {
         ...spaceApi,
-        setup,
+        getSetup: setup,
         standardSpaces: createStandardSpaceApi(apiConfig),
-        networkSpace: createNetworkSpaceApi(apiConfig),
+        networks: createNetworkSpaceApi(apiConfig),
         delegates: createSpaceDelegatesApi(httpClient),
         country: createCountryApi(apiConfig),
         location: createLocationApi(apiConfig),
@@ -1761,7 +1769,7 @@ function createArkyCore(
         provider: createProviderApi(apiConfig),
         phoneNumber: createPhoneNumberApi(apiConfig),
         simulator: createSpaceSimulatorApi(apiConfig),
-        invoiceNumbers: createInvoiceNumbersApi(apiConfig),
+        invoiceCounters: createInvoiceCountersApi(apiConfig),
         fiscalDevice: createFiscalDeviceApi(apiConfig),
         auditLog: createAuditLogApi(apiConfig),
         counts: createCountsApi(apiConfig),
@@ -1772,7 +1780,7 @@ function createArkyCore(
       access: createAccessApi(apiConfig),
       parentAccess: createParentAccessApi(apiConfig),
       accessGrant: createAccessGrantApi(apiConfig),
-      defaultAccessGrant: createDefaultAccessGrantApi(apiConfig),
+      everyoneAccessGrant: createEveryoneAccessGrantApi(apiConfig),
 
       content: {
         collection: collectionApi,
@@ -1851,7 +1859,7 @@ function createArkyCore(
       companies: {
         ...createCompanyApi(apiConfig),
         location: createCompanyLocationApi(apiConfig),
-        identityAccess: createCompanyIdentityAccessApi(apiConfig),
+        grants: createCompanyGrantApi(apiConfig),
       },
 
       commerce: {
@@ -1874,7 +1882,7 @@ function createArkyCore(
         orderInvoice: createOrderInvoiceApi(apiConfig),
         payment: createPaymentApi(apiConfig),
         paymentRefund: createPaymentRefundApi(apiConfig),
-        paymentMethod: createPaymentMethodApi(apiConfig),
+        savedCard: createSavedCardApi(apiConfig),
         subscription: createSubscriptionApi(apiConfig),
         promotion: createPromotionApi(apiConfig),
         promotionCode: createPromotionCodeApi(apiConfig),
@@ -1941,84 +1949,84 @@ type ArkyCartApi = Omit<
   | "quote"
   | "checkout"
   | "review"
-  | "issueChallenge"
+  | "issueCode"
 > & {
   get: {
-    (params: ClientGetCartParams & { token: string | null }, options?: AdminRequestOptions): Promise<ClientCart>;
+    (params: StorefrontGetCartParams & { token: string | null }, options?: AdminRequestOptions): Promise<StorefrontCart>;
     (params: GetCartParams, options?: AdminRequestOptions): Promise<Cart>;
   };
   create: {
     (params: CreateCartParams, options?: AdminRequestOptions): Promise<CreatedCart>;
-    (params: ClientCreateCartParams, options?: AdminRequestOptions): Promise<ClientCreatedCart>;
+    (params: StorefrontCreateCartParams, options?: AdminRequestOptions): Promise<StorefrontCreatedCart>;
   };
   update: {
     (
-      params: ClientUpdateCartParams & ({ token: string | null } | { market_id: string }),
+      params: StorefrontUpdateCartParams & ({ token: string | null } | { market_id: string }),
       options?: AdminRequestOptions,
-    ): Promise<ClientCart>;
+    ): Promise<StorefrontCart>;
     (params: UpdateCartParams, options?: AdminRequestOptions): Promise<Cart>;
   };
   addLine: {
     (
-      params: ClientAddCartLineParams & ({ token: string | null } | { market_id: string }),
+      params: StorefrontAddCartLineParams & ({ token: string | null } | { market_id: string }),
       options?: AdminRequestOptions,
-    ): Promise<ClientCart>;
+    ): Promise<StorefrontCart>;
     (params: AddCartLineParams, options?: AdminRequestOptions): Promise<Cart>;
   };
   removeLine: {
     (
-      params: ClientRemoveCartLineParams & ({ token: string | null } | { market_id: string }),
+      params: StorefrontRemoveCartLineParams & ({ token: string | null } | { market_id: string }),
       options?: AdminRequestOptions,
-    ): Promise<ClientCart>;
+    ): Promise<StorefrontCart>;
     (params: RemoveCartLineParams, options?: AdminRequestOptions): Promise<Cart>;
   };
   clear: {
     (
-      params: ClientClearCartParams & ({ token: string | null } | { market_id: string }),
+      params: StorefrontClearCartParams & ({ token: string | null } | { market_id: string }),
       options?: AdminRequestOptions,
-    ): Promise<ClientCart>;
+    ): Promise<StorefrontCart>;
     (params: ClearCartParams, options?: AdminRequestOptions): Promise<Cart>;
   };
   selectShippingMethod: {
     (
-      params: ClientSelectCartShippingMethodParams & ({ token: string | null } | { market_id: string }),
+      params: StorefrontSelectCartShippingMethodParams & ({ token: string | null } | { market_id: string }),
       options?: AdminRequestOptions,
-    ): Promise<ClientCart>;
+    ): Promise<StorefrontCart>;
     (params: SelectCartShippingMethodParams, options?: AdminRequestOptions): Promise<Cart>;
   };
   setFutureDeliveries: {
     (params: SetCartFutureDeliveriesParams, options?: AdminRequestOptions): Promise<Cart>;
-    (params: ClientSetCartFutureDeliveriesParams, options?: AdminRequestOptions): Promise<ClientCart>;
+    (params: StorefrontSetCartFutureDeliveriesParams, options?: AdminRequestOptions): Promise<StorefrontCart>;
   };
   quoteFutureDeliveries: {
     (params: QuoteCartFutureDeliveriesParams, options?: AdminRequestOptions): Promise<SubscriptionDeliveryOffers[]>;
     (
-      params: ClientQuoteCartFutureDeliveriesParams,
+      params: StorefrontQuoteCartFutureDeliveriesParams,
       options?: AdminRequestOptions,
     ): Promise<SubscriptionDeliveryOffers[]>;
   };
   quote: {
     (params: QuoteCartParams, options?: AdminRequestOptions): Promise<CartQuote>;
-    (params: ClientQuoteCartParams, options?: AdminRequestOptions): Promise<ClientCartQuote>;
+    (params: StorefrontQuoteCartParams, options?: AdminRequestOptions): Promise<StorefrontCartQuote>;
   };
   checkout: {
     (params: CheckoutCartParams, options?: AdminRequestOptions): Promise<CheckoutAcceptance>;
-    (params: ClientCheckoutCartRequest, options?: AdminRequestOptions): Promise<ClientCheckoutAcceptance>;
+    (params: StorefrontCheckoutCartRequest, options?: AdminRequestOptions): Promise<StorefrontCheckoutAcceptance>;
   };
   review: {
     (params: ReviewCartParams, options?: AdminRequestOptions): Promise<CartReview>;
-    (params: ClientReviewCartParams, options?: AdminRequestOptions): Promise<CartReview>;
+    (params: StorefrontReviewCartParams, options?: AdminRequestOptions): Promise<CartReview>;
   };
-  issueChallenge: {
-    (params: IssueCartChallengeParams, options?: AdminRequestOptions): Promise<CartConfirmation>;
-    (params: ClientIssueCartChallengeParams, options?: AdminRequestOptions): Promise<CartConfirmation>;
+  issueCode: {
+    (params: IssueCartCodeParams, options?: AdminRequestOptions): Promise<CartConfirmation>;
+    (params: StorefrontIssueCartCodeParams, options?: AdminRequestOptions): Promise<CartConfirmation>;
   };
 };
 
-type ArkyLibraryApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["commerce"]["library"]>, "findAssets"> & {
-  findAssets: {
-    (params: LibraryAssetsFindParams, options?: AdminRequestOptions): Promise<PaginatedResponse<LibraryAssetCandidate>>;
-    (params: FindLibraryAssetsParams, options?: AdminRequestOptions): Promise<PaginatedResponse<LibraryAsset>>;
+type ArkyLibraryApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["commerce"]["library"]>, "findFiles"> & {
+  findFiles: {
+    (params: DigitalLibraryFilesFindParams, options?: AdminRequestOptions): Promise<PaginatedResponse<DigitalLibraryFileCandidate>>;
+    (params: FindDigitalLibraryFilesParams, options?: AdminRequestOptions): Promise<PaginatedResponse<DigitalLibraryFile>>;
   };
 };
 
@@ -2028,22 +2036,30 @@ type ArkySupportApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["suppor
     "get" | "markRead"
   > & {
     get: {
-      (params: ClientGetInboxConversationParams, options?: AdminRequestOptions): Promise<ClientInboxConversation>;
+      (params: StorefrontGetInboxConversationParams, options?: AdminRequestOptions): Promise<StorefrontInboxConversation>;
       (params: GetInboxConversationParams, options?: AdminRequestOptions): Promise<InboxConversation>;
     };
     markRead: {
-      (params: { space_id: string; id: string; sequence: number }, options?: AdminRequestOptions): Promise<ClientInboxConversation>;
+      (params: { space_id: string; id: string; sequence: number }, options?: AdminRequestOptions): Promise<StorefrontInboxConversation>;
       (params: MarkInboxConversationReadParams, options?: AdminRequestOptions): Promise<InboxConversation>;
     };
   };
 };
 
-export type ArkyClient = Omit<ArkySurface<ReturnType<typeof createArkyCore>>, "commerce" | "support"> & {
+type ArkyAutomationApi = Omit<ArkySurface<ReturnType<typeof createArkyCore>["automation"]>, "test"> & {
+  test: {
+    (params: TestAutomationNodeParams, options?: AdminRequestOptions): Promise<Message>;
+    (params: TestAutomationFunctionParams, options?: AdminRequestOptions): Promise<FunctionRunResult>;
+  };
+};
+
+export type ArkyClient = Omit<ArkySurface<ReturnType<typeof createArkyCore>>, "commerce" | "support" | "automation"> & {
   commerce: Omit<ArkySurface<ReturnType<typeof createArkyCore>["commerce"]>, "cart" | "library"> & {
     cart: ArkyCartApi;
     library: ArkyLibraryApi;
   };
   support: ArkySupportApi;
+  automation: ArkyAutomationApi;
 };
 
 export type Arky = ArkyClient;

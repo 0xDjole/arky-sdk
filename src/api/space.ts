@@ -24,31 +24,34 @@ import type {
   RequestSpaceDeletionParams,
   ResumeSpaceParams,
   SetDomainSubdomainsParams,
+  SetTestDeliveryParams,
   Space,
   SpaceChildrenFindParams,
   SpaceRead,
   SuspendSpaceParams,
   SpacePlan,
   SpaceUsageSummary,
+  TransferSpaceOwnershipParams,
   UpdateSpaceParams,
   VerifySpaceDomainParams,
 } from "../types/space";
 import type {
   AcceptSpaceInviteParams,
-  ChangeSpaceIdentityAccessStatusParams,
-  DeleteSpaceIdentityAccessParams,
+  ChangeSpaceGrantStatusParams,
+  DeleteSpaceGrantParams,
   FindSpaceIdentityDirectoryParams,
   FindSpaceIdentitySessionsParams,
-  GetOwnSpaceIdentityAccessParams,
-  GetSpaceIdentityAccessParams,
+  GetOwnSpaceGrantParams,
+  GetSpaceGrantParams,
   IdentityProfile,
-  InviteSpaceIdentityAccessParams,
-  ListedSpaceIdentityAccess,
-  ResendSpaceIdentityAccessInviteParams,
+  InviteSpaceGrantParams,
+  ListedSpaceGrant,
+  ResendSpaceGrantInviteParams,
   RevokeSpaceIdentitySessionParams,
-  SpaceIdentityAccess,
-  SpaceIdentityAccessWithSpace,
-  UpdateSpaceIdentityAccessParams,
+  SpaceGrant,
+  SpaceGrantFindParams,
+  SpaceGrantWithSpace,
+  UpdateSpaceGrantParams,
 } from "../types/access";
 import type { AuditLog, AuditLogFindParams } from "../types/auditLog";
 import type { GetVerificationActivityParams, Session, VerificationActivity } from "../types/session";
@@ -65,7 +68,7 @@ export const createAuditLogApi = (apiConfig: ApiConfig) => ({
   },
 });
 
-function childrenByIds(apiConfig: ApiConfig, params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
+function standardSpacesByIds(apiConfig: ApiConfig, params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
   const ids = params.ids.map((id) => requireSpaceId(id));
   if (!ids.length) return Promise.resolve([]);
   return apiConfig.httpClient
@@ -83,20 +86,16 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<SpaceListing>("/v1/resolve", { ...options, params: { domain } });
   },
 
-  setup(params: GetSpaceSetupParams, options?: RequestOptions): Promise<SpaceSetup> {
+  getSetup(params: GetSpaceSetupParams, options?: RequestOptions): Promise<SpaceSetup> {
     return apiConfig.httpClient.get<SpaceSetup>(spacePath(params.space_id, "setup"), options);
   },
 
-  listing(params: GetSpaceListingParams, options?: RequestOptions): Promise<SpaceListing> {
+  getListing(params: GetSpaceListingParams, options?: RequestOptions): Promise<SpaceListing> {
     return apiConfig.httpClient.get<SpaceListing>(spacePath(params.space_id, "listing"), options);
   },
 
-  children(params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
-    return childrenByIds(apiConfig, params, options);
-  },
-
-  findChildrenByIds(params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
-    return childrenByIds(apiConfig, params, options);
+  findStandardSpacesByIds(params: FindSpaceChildrenParams, options?: RequestOptions): Promise<SpaceListing[]> {
+    return standardSpacesByIds(apiConfig, params, options);
   },
 
   findChildren(params: SpaceChildrenFindParams, options?: RequestOptions): Promise<PaginatedResponse<SpaceListing>> {
@@ -167,6 +166,23 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
     );
   },
 
+  transferOwnership(params: TransferSpaceOwnershipParams, options?: RequestOptions): Promise<Space> {
+    requireId(params.target_identity_id, "target identity");
+    return apiConfig.httpClient.post<Space>(
+      spacePath(params.space_id, "ownership"),
+      { target_identity_id: params.target_identity_id, expected_updated_at: params.expected_updated_at },
+      options,
+    );
+  },
+
+  setTestDelivery(params: SetTestDeliveryParams, options?: RequestOptions): Promise<Space> {
+    return apiConfig.httpClient.post<Space>(
+      spacePath(params.space_id, "test-delivery"),
+      { test_delivery: params.test_delivery, expected_updated_at: params.expected_updated_at },
+      options,
+    );
+  },
+
   requestDeletion(params: RequestSpaceDeletionParams, options?: RequestOptions): Promise<Space> {
     return apiConfig.httpClient.post<Space>(
       `/v1/spaces/${requireSpaceId(params.id)}/deletion`,
@@ -176,6 +192,9 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
         ...(params.acknowledge_open_disputes !== undefined
           ? { acknowledge_open_disputes: params.acknowledge_open_disputes }
           : {}),
+        ...(params.acknowledge_retained_records !== undefined
+          ? { acknowledge_retained_records: params.acknowledge_retained_records }
+          : {}),
       },
       options,
     );
@@ -184,7 +203,10 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
   testSpaces: {
     find(params: FindTestSpacesParams, options?: RequestOptions): Promise<PaginatedResponse<Space>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<Space>>(spacePath(space_id, "test-spaces"), { ...options, params: query });
+      return apiConfig.httpClient.get<PaginatedResponse<Space>>("/v1/spaces/test-spaces", {
+        ...options,
+        params: { space_id: requireSpaceId(space_id), ...query },
+      });
     },
 
     findByLiveSpaces(params: FindTestSpacesByLiveSpacesParams, options?: RequestOptions): Promise<PaginatedResponse<Space>> {
@@ -245,18 +267,28 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
     },
   },
 
-  identityAccess: {
-    invite(params: InviteSpaceIdentityAccessParams, options?: RequestOptions): Promise<SpaceIdentityAccess> {
-      return apiConfig.httpClient.post<SpaceIdentityAccess>(
-        spacePath(params.space_id, "identity-access"),
-        { id: requireId(params.id, "identity access"), invite: params.invite, access_ids: params.access_ids },
+  grants: {
+    find(params: SpaceGrantFindParams, options?: RequestOptions): Promise<PaginatedResponse<ListedSpaceGrant>> {
+      checkFlatQuery(params);
+      const { space_id, ...body } = params;
+      return apiConfig.httpClient.post<PaginatedResponse<ListedSpaceGrant>>(
+        spacePath(space_id, "space-grants/query"),
+        body,
         options,
       );
     },
 
-    resendInvite(params: ResendSpaceIdentityAccessInviteParams, options?: RequestOptions): Promise<boolean> {
+    invite(params: InviteSpaceGrantParams, options?: RequestOptions): Promise<SpaceGrant> {
+      return apiConfig.httpClient.post<SpaceGrant>(
+        spacePath(params.space_id, "space-grants"),
+        { id: requireId(params.id, "space grant"), invite: params.invite, access_ids: params.access_ids },
+        options,
+      );
+    },
+
+    resendInvite(params: ResendSpaceGrantInviteParams, options?: RequestOptions): Promise<boolean> {
       return apiConfig.httpClient.post<boolean>(
-        spacePath(params.space_id, `identity-access/${segment(requireId(params.id, "identity access"))}/invitation`),
+        spacePath(params.space_id, `space-grants/${segment(requireId(params.id, "space grant"))}/invitation`),
         { expected_updated_at: params.expected_updated_at },
         options,
       );
@@ -267,34 +299,34 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
       options?: RequestOptions,
     ): Promise<PaginatedResponse<IdentityProfile>> {
       const { space_id, ...query } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<IdentityProfile>>(spacePath(space_id, "identity-access/directory"), {
+      return apiConfig.httpClient.get<PaginatedResponse<IdentityProfile>>(spacePath(space_id, "space-grants/directory"), {
         ...options,
         params: query,
       });
     },
 
-    get(params: GetSpaceIdentityAccessParams, options?: RequestOptions): Promise<ListedSpaceIdentityAccess> {
-      return apiConfig.httpClient.get<ListedSpaceIdentityAccess>(
-        spacePath(params.space_id, `identity-access/${segment(requireId(params.id, "identity access"))}`),
+    get(params: GetSpaceGrantParams, options?: RequestOptions): Promise<ListedSpaceGrant> {
+      return apiConfig.httpClient.get<ListedSpaceGrant>(
+        spacePath(params.space_id, `space-grants/${segment(requireId(params.id, "space grant"))}`),
         options,
       );
     },
 
-    getOwn(params: GetOwnSpaceIdentityAccessParams, options?: RequestOptions): Promise<SpaceIdentityAccessWithSpace | null> {
-      return apiConfig.httpClient.get<SpaceIdentityAccessWithSpace | null>(spacePath(params.space_id, "identity-access/me"), options);
+    getOwn(params: GetOwnSpaceGrantParams, options?: RequestOptions): Promise<SpaceGrantWithSpace | null> {
+      return apiConfig.httpClient.get<SpaceGrantWithSpace | null>(spacePath(params.space_id, "space-grants/me"), options);
     },
 
-    acceptInvite(params: AcceptSpaceInviteParams, options?: RequestOptions): Promise<SpaceIdentityAccess> {
-      return apiConfig.httpClient.post<SpaceIdentityAccess>(
-        spacePath(params.space_id, `identity-access/${segment(requireId(params.id, "identity access"))}/accept`),
+    acceptInvite(params: AcceptSpaceInviteParams, options?: RequestOptions): Promise<SpaceGrant> {
+      return apiConfig.httpClient.post<SpaceGrant>(
+        spacePath(params.space_id, `space-grants/${segment(requireId(params.id, "space grant"))}/accept`),
         { expected_updated_at: params.expected_updated_at },
         options,
       );
     },
 
-    delete(params: DeleteSpaceIdentityAccessParams, options?: RequestOptions): Promise<true> {
+    delete(params: DeleteSpaceGrantParams, options?: RequestOptions): Promise<true> {
       return apiConfig.httpClient.delete<true>(
-        spacePath(params.space_id, `identity-access/${segment(requireId(params.id, "identity access"))}`),
+        spacePath(params.space_id, `space-grants/${segment(requireId(params.id, "space grant"))}`),
         {
           ...options,
           params: { expected_updated_at: params.expected_updated_at },
@@ -302,17 +334,17 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
       );
     },
 
-    updateAccess(params: UpdateSpaceIdentityAccessParams, options?: RequestOptions): Promise<SpaceIdentityAccess> {
-      return apiConfig.httpClient.put<SpaceIdentityAccess>(
-        spacePath(params.space_id, `identity-access/${segment(requireId(params.id, "identity access"))}/access`),
+    updateAccess(params: UpdateSpaceGrantParams, options?: RequestOptions): Promise<SpaceGrant> {
+      return apiConfig.httpClient.put<SpaceGrant>(
+        spacePath(params.space_id, `space-grants/${segment(requireId(params.id, "space grant"))}/access`),
         { expected_updated_at: params.expected_updated_at, access_ids: params.access_ids },
         options,
       );
     },
 
-    changeStatus(params: ChangeSpaceIdentityAccessStatusParams, options?: RequestOptions): Promise<SpaceIdentityAccess> {
-      return apiConfig.httpClient.put<SpaceIdentityAccess>(
-        spacePath(params.space_id, `identity-access/${segment(requireId(params.id, "identity access"))}/status`),
+    changeStatus(params: ChangeSpaceGrantStatusParams, options?: RequestOptions): Promise<SpaceGrant> {
+      return apiConfig.httpClient.put<SpaceGrant>(
+        spacePath(params.space_id, `space-grants/${segment(requireId(params.id, "space grant"))}/status`),
         { expected_updated_at: params.expected_updated_at, status: params.status },
         options,
       );
@@ -324,7 +356,7 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
     ): Promise<PaginatedResponse<Session>> {
       const { space_id, id, ...query } = params;
       return apiConfig.httpClient.get<PaginatedResponse<Session>>(
-        spacePath(space_id, `identity-access/${segment(requireId(id, "identity access"))}/sessions`),
+        spacePath(space_id, `space-grants/${segment(requireId(id, "space grant"))}/sessions`),
         { ...options, params: query },
       );
     },
@@ -333,7 +365,7 @@ export const createSpaceApi = (apiConfig: ApiConfig) => ({
       return apiConfig.httpClient.delete<Session>(
         spacePath(
           params.space_id,
-          `identity-access/${segment(requireId(params.id, "identity access"))}/sessions/${segment(requireId(params.session_id, "session"))}`,
+          `space-grants/${segment(requireId(params.id, "space grant"))}/sessions/${segment(requireId(params.session_id, "session"))}`,
         ),
         options,
       );

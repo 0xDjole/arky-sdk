@@ -1,4 +1,13 @@
 import type { ServerError } from "./httpClient";
+import { REFUSAL_CODES, type RefusalCode } from "./refusalCodes";
+
+export type ArkyApiErrorCode = RefusalCode | "AGENT.STREAM_FAILED";
+
+const allRefusalCodes = new Set<string>(Object.values(REFUSAL_CODES).flat());
+
+export function isRefusalCode(value: unknown): value is RefusalCode {
+  return typeof value === "string" && allRefusalCodes.has(value);
+}
 
 const arkyErrorBrand = Symbol.for("arky.ArkyError");
 
@@ -21,14 +30,14 @@ const apiErrorBrand = Symbol.for("arky.ArkyApiError");
 
 export interface ApiErrorResponse {
   message: string;
-  error: string;
+  error: RefusalCode;
   status_code: number;
   validation_errors: Array<{ field: string; error: string }>;
 }
 
 export interface ArkyApiErrorDetails {
   message: string;
-  code: string;
+  code: ArkyApiErrorCode;
   statusCode: number;
   validationErrors?: ServerError["validationErrors"];
   response?: unknown;
@@ -38,6 +47,7 @@ export interface ArkyApiErrorDetails {
 
 export class ArkyApiError extends ArkyError {
   readonly name: string = "ApiError";
+  declare readonly code: ArkyApiErrorCode;
   readonly statusCode: number;
   readonly validationErrors: ServerError["validationErrors"];
   readonly response: unknown;
@@ -67,11 +77,12 @@ export function isIndexCursorConflict(error: unknown): boolean {
   return isArkyApiError(error) && error.statusCode === 409;
 }
 
-export type ArkyNetworkErrorCode = "network" | "aborted" | "unreadable_answer";
+export type ArkyNetworkErrorCode = "network" | "aborted" | "timeout" | "unreadable_answer";
 
 const networkErrorNames: Record<ArkyNetworkErrorCode, string> = {
   network: "NetworkError",
   aborted: "AbortError",
+  timeout: "TimeoutError",
   unreadable_answer: "ParseError",
 };
 

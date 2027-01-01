@@ -14,35 +14,35 @@ test("a sign-in code is asked for at the space's auth route under the app's sign
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createArky({ apiUrl: baseUrl }).auth;
   assert.deepEqual(
-    await auth.requestCode({ space_id: spaceId, session_id: sessionId, channel }),
+    await auth.requestCode({ space_id: spaceId, session_id: sessionId, channel, sms_only: false }),
     { session_id: sessionId, code_expires_at: 900 },
   );
-  await auth.requestCode({ space_id: ids.network, session_id: otherSessionId, channel });
+  await auth.requestCode({ space_id: ids.network, session_id: otherSessionId, channel, sms_only: false });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${spaceId}/auth/code`, { session_id: sessionId, channel }],
-    ["POST", `/v1/spaces/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
+    ["POST", `/v1/spaces/${spaceId}/auth/code`, { session_id: sessionId, channel, sms_only: false }],
+    ["POST", `/v1/spaces/${ids.network}/auth/code`, { session_id: otherSessionId, channel, sms_only: false }],
   ]);
   await assert.rejects(
-    async () => auth.requestCode({ space_id: "space", session_id: sessionId, channel }),
+    async () => auth.requestCode({ space_id: "space", session_id: sessionId, channel, sms_only: false }),
     { name: "TypeError", message: "A Space target must be an explicit canonical UUID-v4" },
   );
   assert.equal(calls.length, 2);
 });
 
-test("staff code retries bind the granting space and access grant at the sign-in space", async (context) => {
+test("staff code retries bind the access grant at the sign-in space", async (context) => {
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createArky({ apiUrl: baseUrl }).auth;
-  const invitation = { space_id: spaceId, grant_id: ids.accessGrant };
-  const request = { space_id: ids.network, session_id: sessionId, channel, invitation };
+  const invitation = { grant_id: ids.accessGrant };
+  const request = { space_id: ids.network, session_id: sessionId, channel, sms_only: false, invitation };
   await auth.requestCode(request);
   await auth.requestCode(request);
-  await auth.requestCode({ space_id: ids.network, session_id: otherSessionId, channel });
+  await auth.requestCode({ space_id: ids.network, session_id: otherSessionId, channel, sms_only: false });
   assert.deepEqual(calls.map(({ path, body }) => [path, body]), [
-    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, invitation }],
-    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, invitation }],
-    [`/v1/spaces/${ids.network}/auth/code`, { session_id: otherSessionId, channel }],
+    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, sms_only: false, invitation }],
+    [`/v1/spaces/${ids.network}/auth/code`, { session_id: sessionId, channel, sms_only: false, invitation }],
+    [`/v1/spaces/${ids.network}/auth/code`, { session_id: otherSessionId, channel, sms_only: false }],
   ]);
-  for (const invalid of [{ ...invitation, space_id: "bad" }, { ...invitation, grant_id: "bad" }, { space_id: spaceId }, { grant_id: ids.accessGrant }, { space_id: spaceId, id: ids.accessGrant }]) {
+  for (const invalid of [{ grant_id: "bad" }, {}, { id: ids.accessGrant }]) {
     await assert.rejects(auth.requestCode({ ...request, invitation: invalid }), TypeError);
   }
   assert.equal(calls.length, 3);
@@ -52,7 +52,7 @@ test("a code request without the app's canonical sign-in session id is refused b
   const calls = recordFetch(context, (call) => ({ session_id: call.body.session_id, code_expires_at: 900 }));
   const auth = createArky({ apiUrl: baseUrl }).auth;
   for (const session_id of [undefined, "pending", sessionId.toUpperCase(), "00000000-0000-1000-8000-000000000000"]) {
-    await assert.rejects(async () => auth.requestCode({ space_id: spaceId, session_id, channel }), {
+    await assert.rejects(async () => auth.requestCode({ space_id: spaceId, session_id, channel, sms_only: false }), {
       name: "TypeError",
       message: "The sign-in session id must be a canonical UUID v4 picked by the app",
     });
@@ -70,7 +70,7 @@ test("a verified code that needs the PIN keeps nobody signed in until the PIN si
     return errorResponse(404, "GENERAL.NOT_FOUND", "Not found");
   });
   const admin = createArky({ apiUrl: baseUrl });
-  await admin.auth.requestCode({ space_id: spaceId, session_id: sessionId, channel });
+  await admin.auth.requestCode({ space_id: spaceId, session_id: sessionId, channel, sms_only: false });
   const step = await admin.auth.verify({ space_id: spaceId, session_id: sessionId, code: "123456" });
   assert.equal(step.type, "pin_needed");
   assert.equal(admin.session, null);
@@ -146,7 +146,7 @@ test("a refused code request keeps the Server's code", async (context) => {
   for (const code of ["SIGN_IN.UNAVAILABLE", "SIGN_IN.CODE_RECENT", "SIGN_IN.NOT_ALLOWED", "IDENTITY_CHANNEL.LIMIT"]) {
     recordFetch(context, () => errorResponse(409, code, "Refused"));
     await assert.rejects(
-      createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: spaceId, session_id: sessionId, channel }),
+      createArky({ apiUrl: baseUrl }).auth.requestCode({ space_id: spaceId, session_id: sessionId, channel, sms_only: false }),
       (error) => error.code === code && error.statusCode === 409,
     );
     context.mock.restoreAll();
@@ -177,7 +177,7 @@ test("the signed-in session reads itself, takes its PIN, changes it and proves c
   await admin.auth.verify({ space_id: spaceId, session_id: sessionId, code: "123456" });
   const auth = admin.auth;
   assert.deepEqual(await auth.getSession(), session);
-  assert.deepEqual(await auth.enterSessionPin({ pin: "4821" }), session);
+  assert.deepEqual(await auth.confirmPin({ pin: "4821" }), session);
   assert.deepEqual(await auth.changePin({ pin: "4821", new_pin: "9034" }), session);
   assert.deepEqual(await auth.channel.requestCode({ channel: { type: "email", email: "new@example.test", language: "en" } }), codeSent);
   assert.deepEqual(await auth.channel.verify({ channel: { type: "email", email: "new@example.test" }, code: "654321" }), me);
@@ -185,7 +185,7 @@ test("the signed-in session reads itself, takes its PIN, changes it and proves c
   const sessionCalls = calls.slice(2);
   assert.deepEqual(sessionCalls.map(({ method, path, body }) => [method, path, body]), [
     ["GET", "/v1/auth/session", null],
-    ["POST", "/v1/auth/pin", { pin: "4821" }],
+    ["POST", "/v1/auth/pin/confirm", { pin: "4821" }],
     ["POST", "/v1/auth/pin/change", { pin: "4821", new_pin: "9034" }],
     ["POST", "/v1/auth/channels/code", { channel: { type: "email", email: "new@example.test", language: "en" } }],
     ["POST", "/v1/auth/channels/verify", { channel: { type: "email", email: "new@example.test" }, code: "654321" }],

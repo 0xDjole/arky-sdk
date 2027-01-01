@@ -136,7 +136,7 @@ test("a Stripe refund a person confirmed as made counts as refunded, and one wit
     { type: "requested" },
     { type: "sending" },
     { type: "unknown_before_id", error, retry_at: 5 },
-    { type: "unknown_before_id_exhausted", error },
+    { type: "gave_up", error },
     { type: "unknown", stripe_refund_id: "re_9", error, retry_at: 5 },
     { type: "confirmed_made", stripe_refund_id: "re_9" },
     { type: "confirmed_not_made" },

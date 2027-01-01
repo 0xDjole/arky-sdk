@@ -9,7 +9,7 @@ import type {
   BookingResourceFindParams,
   BookingService,
   BookingServiceFindParams,
-  ClientBookingService,
+  StorefrontBookingService,
   CreateBookingOfferingParams,
   CreateBookingResourceParams,
   CreateBookingServiceParams,
@@ -27,6 +27,8 @@ import type {
   GetBookingResourceParams,
   GetBookingServiceByKeyParams,
   GetBookingServiceParams,
+  ReleaseBookingResourceHoldsParams,
+  ReleasedBookingResourceHolds,
   UpdateBookingOfferingParams,
   UpdateBookingResourceLocationHoursParams,
   UpdateBookingResourceParams,
@@ -37,10 +39,10 @@ import { checkFlatQuery } from "../utils/indexQuery";
 import { segment, spacePath, spaceRecordPath } from "./paths";
 
 export const createBookingServiceApi = (apiConfig: ApiConfig) => ({
-  find(params: BookingServiceFindParams, options?: RequestOptions): Promise<PaginatedResponse<ClientBookingService>> {
+  find(params: BookingServiceFindParams, options?: RequestOptions): Promise<PaginatedResponse<StorefrontBookingService>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<ClientBookingService>>(
+    return apiConfig.httpClient.post<PaginatedResponse<StorefrontBookingService>>(
       spacePath(space_id, "booking-services/query"),
       body,
       options,
@@ -150,6 +152,14 @@ export const createBookingResourceApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.put<BookingResource>(
       `${spaceRecordPath(space_id, "booking-resources", id)}/location-hours`,
       body,
+      options,
+    );
+  },
+
+  releaseHolds(params: ReleaseBookingResourceHoldsParams, options?: RequestOptions): Promise<ReleasedBookingResourceHolds> {
+    return apiConfig.httpClient.post<ReleasedBookingResourceHolds>(
+      `${spaceRecordPath(params.space_id, "booking-resources", params.id)}/holds/release`,
+      { date: params.date },
       options,
     );
   },

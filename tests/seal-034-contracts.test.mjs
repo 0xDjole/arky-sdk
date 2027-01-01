@@ -2,21 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ArkyApiError,
-  ChallengeUnavailableError,
+  BotCheckUnavailableError,
   LiveSocketMultiplexer,
   PIN_MAX_DIGITS,
   PIN_MIN_DIGITS,
   canBrowseCatalog,
-  challengeScriptUrl,
-  challengeSiteKey,
+  botCheckScriptUrl,
+  botCheckSiteKey,
   createArky,
   initialize,
-  isChallengeRefusal,
+  isBotCheckRefusal,
   isOrderToken,
   isValidPin,
-  mountChallenge,
-  preferredCatalogPriceList,
-  sendWithChallenge,
+  mountBotCheck,
+  sendWithBotCheck,
 } from "../dist/index.js";
 import {
   SessionStorage,
@@ -57,33 +56,33 @@ test("PIN helpers enforce 4 to 64 ASCII digits", () => {
 });
 
 test("challenge helpers detect refusals, extract site keys, switch script URLs, and retry once with fresh tokens", async (context) => {
-  assert.equal(isChallengeRefusal(new ArkyApiError({ code: "RECORD.CHALLENGE_REQUIRED", message: "Required", statusCode: 403 })), true);
-  assert.equal(isChallengeRefusal(new ArkyApiError({ code: "RECORD.CHALLENGE_REFUSED", message: "Refused", statusCode: 403 })), true);
-  assert.equal(isChallengeRefusal(new ArkyApiError({ code: "ANONYMOUS_SESSION.CHALLENGE_FAILED", message: "Failed", statusCode: 403 })), true);
-  assert.equal(isChallengeRefusal(new ArkyApiError({ code: "GENERAL.FORBIDDEN", message: "No", statusCode: 403 })), false);
-  assert.equal(isChallengeRefusal(new Error("boom")), false);
+  assert.equal(isBotCheckRefusal(new ArkyApiError({ code: "RECORD.CHALLENGE_REQUIRED", message: "Required", statusCode: 403 })), true);
+  assert.equal(isBotCheckRefusal(new ArkyApiError({ code: "RECORD.CHALLENGE_REFUSED", message: "Refused", statusCode: 403 })), true);
+  assert.equal(isBotCheckRefusal(new ArkyApiError({ code: "ANONYMOUS_SESSION.CHALLENGE_FAILED", message: "Failed", statusCode: 403 })), true);
+  assert.equal(isBotCheckRefusal(new ArkyApiError({ code: "GENERAL.FORBIDDEN", message: "No", statusCode: 403 })), false);
+  assert.equal(isBotCheckRefusal(new Error("boom")), false);
 
-  assert.equal(challengeSiteKey(null), null);
-  assert.equal(challengeSiteKey(undefined), null);
-  assert.equal(challengeSiteKey({ type: "turnstile", site_key: "site-live" }), "site-live");
+  assert.equal(botCheckSiteKey(null), null);
+  assert.equal(botCheckSiteKey(undefined), null);
+  assert.equal(botCheckSiteKey({ type: "turnstile", site_key: "site-live" }), "site-live");
   assert.equal(
-    challengeScriptUrl(),
+    botCheckScriptUrl(),
     "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
   );
   assert.equal(
-    challengeScriptUrl("https://api.arky.io"),
+    botCheckScriptUrl("https://api.arky.io"),
     "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
   );
   assert.equal(
-    challengeScriptUrl("https://api.example.test/extra"),
+    botCheckScriptUrl("https://api.example.test/extra"),
     "https://api.example.test/v1/simulator/turnstile/turnstile/v0/api.js",
   );
   assert.equal(
-    challengeScriptUrl("   "),
+    botCheckScriptUrl("   "),
     "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
   );
-  assert.throws(() => challengeScriptUrl("javascript:alert(1)"), TypeError);
-  assert.throws(() => challengeScriptUrl("not a url"), TypeError);
+  assert.throws(() => botCheckScriptUrl("javascript:alert(1)"), TypeError);
+  assert.throws(() => botCheckScriptUrl("not a url"), TypeError);
 
   let rendered = null;
   let resets = 0;
@@ -133,7 +132,7 @@ test("challenge helpers detect refusals, extract site keys, switch script URLs, 
   });
 
   const tokensSeen = [];
-  const formChallenge = mountChallenge({}, { type: "turnstile", site_key: "site-sim" }, {
+  const formChallenge = mountBotCheck({}, { type: "turnstile", site_key: "site-sim" }, {
     apiUrl,
     onToken: (token) => tokensSeen.push(token),
   });
@@ -144,7 +143,7 @@ test("challenge helpers detect refusals, extract site keys, switch script URLs, 
 
   let attempts = 0;
   const sentTokens = [];
-  const answer = await sendWithChallenge(formChallenge, async (token) => {
+  const answer = await sendWithBotCheck(formChallenge, async (token) => {
     sentTokens.push(token);
     attempts += 1;
     if (attempts === 1) throw new ArkyApiError({ code: "RECORD.CHALLENGE_REFUSED", message: "Expired", statusCode: 403 });
@@ -155,13 +154,13 @@ test("challenge helpers detect refusals, extract site keys, switch script URLs, 
   assert.equal(resets, 2);
 
   rendered["error-callback"]();
-  await assert.rejects(formChallenge.take(), (error) => error instanceof ChallengeUnavailableError && error.code === "CHALLENGE_UNAVAILABLE");
+  await assert.rejects(formChallenge.take(), (error) => error instanceof BotCheckUnavailableError && error.code === "CHALLENGE_UNAVAILABLE");
   formChallenge.remove();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(removed, 1);
 
   formChallenge.reset();
-  await assert.rejects(formChallenge.take(), (error) => error instanceof ChallengeUnavailableError && error.code === "CHALLENGE_UNAVAILABLE");
+  await assert.rejects(formChallenge.take(), (error) => error instanceof BotCheckUnavailableError && error.code === "CHALLENGE_UNAVAILABLE");
 });
 
 test("mountChallenge rejects concurrent take() without dropping the first waiter", async (context) => {
@@ -201,12 +200,12 @@ test("mountChallenge rejects concurrent take() without dropping the first waiter
     delete globalThis.turnstile;
   });
 
-  const formChallenge = mountChallenge({}, { type: "turnstile", site_key: "site-sim" }, { apiUrl });
+  const formChallenge = mountBotCheck({}, { type: "turnstile", site_key: "site-sim" }, { apiUrl });
   await new Promise((resolve) => setTimeout(resolve, 0));
   const first = formChallenge.take();
   await assert.rejects(
     formChallenge.take(),
-    (error) => error instanceof ChallengeUnavailableError && error.code === "CHALLENGE_UNAVAILABLE",
+    (error) => error instanceof BotCheckUnavailableError && error.code === "CHALLENGE_UNAVAILABLE",
   );
   solveCallback("tok-first");
   assert.equal(await first, "tok-first");
@@ -287,7 +286,7 @@ test("parent-carried client keeps durable write flows without opening visitor se
   installGlobal(context, "window", globalThis);
   installGlobal(context, "localStorage", new SessionStorage());
   const calls = recordFetch(context, (call) => {
-    if (call.path.endsWith("/collection-records")) return { id: call.body.id, space_id: ids.space, collection_id: call.body.collection_id, key: call.body.key, fields: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
+    if (call.path.endsWith("/records")) return { id: call.body.id, space_id: ids.space, collection_id: call.body.collection_id, key: call.body.key, fields: [], status: { type: "active" }, created_at: 1, updated_at: 1 };
     if (call.path.endsWith("/inbox-conversations")) return { conversation: { id: call.body.id }, messages: [] };
     if (call.path.endsWith("/actions/track")) return {};
     throw new Error(`Unexpected ${call.path}`);
@@ -418,13 +417,9 @@ test("initialize exposes reactive catalog_access, preferredCatalogPriceList, con
   assert.equal(accessCalls[0].url.searchParams.has("language"), false);
   await store.commerce.catalog.getAccess();
   assert.equal(calls.at(-1).url.searchParams.has("language"), false);
-  assert.equal(preferredCatalogPriceList(first, "product")?.price_list_id, ids.otherPriceList);
-  assert.equal(preferredCatalogPriceList(first, "booking_service")?.price_list_id, ids.picked);
-  assert.equal(preferredCatalogPriceList(null, "product"), null);
   assert.equal(canBrowseCatalog(first, "product"), true);
   assert.equal(canBrowseCatalog(first, "booking_service"), true);
   const browsing = { browse: ["product"], price_lists: [] };
-  assert.equal(preferredCatalogPriceList(browsing, "product"), null);
   assert.equal(canBrowseCatalog(browsing, "product"), true);
   assert.equal(canBrowseCatalog(browsing, "booking_service"), false);
   assert.equal(canBrowseCatalog(null, "product"), false);
@@ -446,13 +441,13 @@ test("initialize exposes reactive catalog_access, preferredCatalogPriceList, con
   assert.deepEqual(resolved.media("photo"), mediaItem);
   assert.deepEqual(resolved.media_by_id[ids.picked], mediaItem);
 
-  const firstScope = store.commerce.cart({ buyer: { type: "company", company_id: "00000000-0000-4000-8000-000000000000", purchase_order: { type: "none" } } });
+  const firstScope = store.commerce.cart({ party: { type: "company", company_id: "00000000-0000-4000-8000-000000000000", purchase_order: { type: "none" } } });
   for (let i = 1; i <= 35; i += 1) {
     store.commerce.cart({
-      buyer: { type: "company", company_id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, purchase_order: { type: "none" } },
+      party: { type: "company", company_id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, purchase_order: { type: "none" } },
     });
   }
-  const recreated = store.commerce.cart({ buyer: { type: "company", company_id: "00000000-0000-4000-8000-000000000000", purchase_order: { type: "none" } } });
+  const recreated = store.commerce.cart({ party: { type: "company", company_id: "00000000-0000-4000-8000-000000000000", purchase_order: { type: "none" } } });
   assert.notEqual(recreated, firstScope);
 });
 
@@ -549,7 +544,7 @@ test("bookingCalendar.days marks days without priced offerings as unavailable", 
   }, { answerMarkets: false });
 
   const store = initialize(storefrontIdentity, { apiUrl, ...fixedIdFactories, locale: "en", market: "hrv", sessionStorage: visitorStorage() });
-  const calendar = store.commerce.bookingCalendar({ buyer: { type: "identity" } });
+  const calendar = store.commerce.bookingCalendar({ party: { type: "identity" } });
   await calendar.select({ booking_service_id: serviceId, location_id: locationId });
   calendar.setTimezone({ timezone: "UTC" });
   const days = calendar.state.get().days;
@@ -563,7 +558,7 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
   const confirmationId = "6b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
   const challengeId = "7b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
   const companyBuyer = { type: "company", company_id: ids.company, purchase_order: { type: "none" } };
-  const cartData = cartRecord({ buyer: companyBuyer, lines: [{ id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } }] });
+  const cartData = cartRecord({ party: companyBuyer, lines: [{ id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } }] });
   const mode = { type: "confirm_phone_and_email", identity: { type: "keep_anonymous" } };
   const startedConfirmation = {
     id: confirmationId,
@@ -589,7 +584,7 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
     if (call.path.endsWith("/markets/by-key/hrv")) return marketRecord("hrv");
     if (call.method === "POST" && call.path.endsWith("/carts")) return { type: "created", cart: cartData, recovery_token: "cart-tok" };
     if (call.method === "GET" && call.path.endsWith(`/carts/${ids.cart}`)) return cartData;
-    if (call.path.endsWith("/quote")) return quoteRecord({ buyer: companyBuyer });
+    if (call.path.endsWith("/quote")) return quoteRecord({ party: companyBuyer });
     if (call.path.endsWith("/confirmation/precheck")) return { ...startedConfirmation, status: { type: "pending" } };
     if (call.path.endsWith("/confirmation/review")) return { ...startedConfirmation, type: "reviewing" };
     if (call.path.endsWith("/confirmation/challenges")) return continuedConfirmation;
@@ -599,14 +594,14 @@ test("checkoutFlow wires multi-channel confirmation continuation, B2B on_account
   }, { answerMarkets: false });
 
   const store = initialize(storefrontIdentity, { apiUrl, ...fixedIdFactories, locale: "en", market: "hrv", sessionStorage: signedInStorage() });
-  const flow = store.commerce.checkoutFlow({ buyer: companyBuyer });
+  const flow = store.commerce.checkoutFlow({ party: companyBuyer });
   await flow.cart.create({ id: ids.cart });
   await flow.open();
   flow.setContact({ contact_email: { email: "b2b@example.test", language: "en" }, contact_phone: "+38761111222" });
   await flow.precheck();
   await flow.reviewConfirmation();
   flow.continueConfirmation(continuedConfirmation);
-  await flow.issueChallenge({ method: { type: "email_code" } });
+  await flow.issueCode({ method: { type: "email_code" } });
   await flow.proveCode({ code: "123456", challenge_id: challengeId });
   flow.selectPaymentOption({ payment_option_id: ids.paymentOption, mode: "on_account" });
   await flow.place();
@@ -649,7 +644,7 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   await api.commerce.subscription.getDeliveryOptions({ space_id: ids.space, id: ids.accessGrant, delivery_id: ids.line, expected_updated_at: 1, grant_version_id: ids.plan, language: "en", quantity: 1, billing_address: null, purchase_order: { type: "none" } });
 
   await meClient.me.cartConfirmations.find({ language: "en" });
-  await meClient.me.cartConfirmations.accept({ id: ids.cart, order_id: ids.order, order_token: factoryOrderToken, expected_updated_at: 1, presentation_digest: "d".repeat(64), language: "en", payment: { type: "free" } });
+  await meClient.me.cartConfirmations.accept({ id: ids.cart, order_id: ids.order, order_token: factoryOrderToken, expected_updated_at: 1, presentation_digest: "d".repeat(64), language: "en", purchase_order: { type: "none" }, payment: { type: "free" } });
   await meClient.me.cartConfirmations.decline({ id: ids.cart });
 
   await api.commerce.payment.find({ space_id: ids.space, index: "payments", has_open_dispute: true, has_unknown_refund: false });
@@ -658,10 +653,10 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   await api.commerce.paymentRefund.resolve({ space_id: ids.space, payment_id: ids.payment, refund_id: ids.line, expected_updated_at: 3, outcome: { type: "stripe_refund", stripe_refund_id: "re_123" } });
 
   await api.space.provider.replaceElevenLabsKey({ space_id: ids.space, id: ids.picked, expected_updated_at: 5, api_key: "xi_new" });
-  await api.space.requestDeletion({ id: ids.space, confirmation: "shop", expected_updated_at: 6, acknowledge_open_disputes: true });
+  await api.space.requestDeletion({ id: ids.space, confirmation: "shop", expected_updated_at: 6, acknowledge_open_disputes: true, acknowledge_retained_records: true });
 
-  await api.identities.startRecovery({ space_id: ids.space, id: ids.picked, identity_id: ids.user, action: { type: "reset_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" } });
-  await api.support.inboxConversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user } });
+  await api.identities.startRecovery({ space_id: ids.space, session_id: ids.picked, identity_id: ids.user, action: { type: "reset_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" } });
+  await api.support.inboxConversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, target: { type: "identity", identity_id: ids.user } });
   await api.support.inboxConversation.redeemInvite({ space_id: ids.space, token: "arky_cinv_abc" });
   await api.support.inboxConversation.reply({ space_id: ids.space, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "note" });
 
@@ -678,7 +673,7 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
       ["POST", `/v1/spaces/${ids.space}/payments/${ids.payment}/cancel`],
       ["POST", `/v1/spaces/${ids.space}/jobs/${ids.picked}/dismiss`],
       ["POST", `/v1/spaces/${ids.space}/payments/${ids.payment}/refunds/${ids.line}/resolve`],
-      ["POST", `/v1/spaces/${ids.space}/space-providers/elevenlabs/${ids.picked}/replace-api-key`],
+      ["PUT", `/v1/spaces/${ids.space}/space-providers/elevenlabs/${ids.picked}/secret`],
       ["POST", `/v1/spaces/${ids.space}/deletion`],
       ["POST", `/v1/spaces/${ids.space}/identities/${ids.user}/recovery`],
       ["POST", `/v1/spaces/${ids.space}/inbox-conversations/${ids.cart}/invites`],
@@ -692,7 +687,7 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   assert.deepEqual(calls[9].body.outcome, { type: "stripe_refund", stripe_refund_id: "re_123" });
   assert.equal(calls[11].body.acknowledge_open_disputes, true);
   assert.deepEqual(calls[12].body.channel, { type: "email", email: "recover@example.test", language: "en" });
-  assert.deepEqual(calls[13].body, { id: ids.line, role: "identity", target: { type: "identity", identity_id: ids.user } });
+  assert.deepEqual(calls[13].body, { id: ids.line, target: { type: "identity", identity_id: ids.user } });
   assert.deepEqual(calls[14].body, { token: "arky_cinv_abc" });
   assert.deepEqual(calls[15].body, { id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "note" });
   assert.equal("transferMinimum" in api.commerce.subscription, false);

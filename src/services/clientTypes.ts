@@ -9,7 +9,7 @@ export interface ApiConfig {
   authStorage: AuthStorage;
 }
 
-export interface ClientFlowContext {
+export interface StorefrontFlowContext {
   appId(label: string): string;
   appOrderToken(): string;
   pendingKey(flow: string, target: string): string;
@@ -18,8 +18,8 @@ export interface ClientFlowContext {
   confirmedEmail(email: string): EmailContact | null;
 }
 
-export interface ClientWriteContext {
-  flows?: ClientFlowContext;
+export interface StorefrontWriteContext {
+  flows?: StorefrontFlowContext;
   prepareSession?: (spaceId: string) => Promise<void>;
   identityId?: () => string | null;
   hasSession?: () => boolean;

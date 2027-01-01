@@ -2,12 +2,12 @@ import { simulatePayment } from "../paymentSimulator";
 import type {
   EmbeddedCheckoutMount,
   MountCheckoutActionParams,
-  PaymentMethodSetupMount,
+  SavedCardSetupMount,
   SimulatorTexts,
   StripeCardConfirmationAction,
   StripeEmbeddedCheckoutAction,
 } from "../types/embeddedCheckout";
-import type { MountPaymentMethodSetupParams } from "../types/embeddedCheckout";
+import type { MountSavedCardSetupParams } from "../types/embeddedCheckout";
 import { ArkyError } from "../types/apiError";
 
 export interface SimulatorPanelChoice<Outcome extends string> {
@@ -214,11 +214,11 @@ export function mountSimulatedCardConfirmation(
 }
 
 export function mountSimulatedCardSetup(
-  start: MountPaymentMethodSetupParams["setup"],
+  start: MountSavedCardSetupParams["setup"],
   setupIntentId: string,
   element: string | HTMLElement,
   simulatorTexts: SimulatorTexts | undefined,
-): PaymentMethodSetupMount {
+): SavedCardSetupMount {
   const texts = requireSimulatorTexts(simulatorTexts);
   let disposed = false;
   let chosen: "complete" | "decline" | "cancel" = "complete";

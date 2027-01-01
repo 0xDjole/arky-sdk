@@ -72,8 +72,8 @@ export const createLayoutApi = (apiConfig: ApiConfig) => ({
       for (const change of params.changes) {
         if (change.action === "create") requireId(change.id, "layout element");
       }
-      return apiConfig.httpClient.post<SaveLayoutElementsResponse>(
-        spacePath(params.space_id, `layouts/${segment(params.layout_id)}/elements/save`),
+      return apiConfig.httpClient.put<SaveLayoutElementsResponse>(
+        spacePath(params.space_id, `layouts/${segment(params.layout_id)}/elements`),
         { changes: params.changes },
         options,
       );

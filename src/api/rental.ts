@@ -22,7 +22,7 @@ export const createRentalApi = (apiConfig: ApiConfig) => ({
   },
 
   findByIds(params: FindRentalsByIdsParams, options?: RequestOptions): Promise<PaginatedResponse<RentalListItem>> {
-    return apiConfig.httpClient.get<PaginatedResponse<RentalListItem>>(spacePath(params.space_id, "rentals"), {
+    return apiConfig.httpClient.get<PaginatedResponse<RentalListItem>>(spacePath(params.space_id, "rentals/by-ids"), {
       ...options,
       params: { ids: params.ids },
     });
@@ -38,7 +38,7 @@ export const createRentalApi = (apiConfig: ApiConfig) => ({
       requireId(params.command.fulfillment_line_id, "fulfillment line");
     }
     return apiConfig.httpClient.post<Rental>(
-      `${spaceRecordPath(params.space_id, "rentals", params.id)}/execute`,
+      `${spaceRecordPath(params.space_id, "rentals", params.id)}/command`,
       { expected_updated_at: params.expected_updated_at, command: params.command },
       options,
     );

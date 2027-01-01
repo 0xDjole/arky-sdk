@@ -29,7 +29,7 @@ test("rental query forwards its filters, keeps the empty continuation and reads 
   const calls = recordFetch(context, (_call, count) => count <= 2 ? { items: [], cursor: count === 1 ? "next:/+=" : null } : detail);
   const client = arky();
   const api = client.commerce.rental;
-  const query = { grant_ids: [ids.accessGrant, otherMemberId], status: "ending_manual", limit: 20, sort_field: "updated_at", sort_direction: "desc" };
+  const query = { grant_ids: [ids.accessGrant, otherMemberId], status: "ending_by_space", limit: 20, sort_field: "updated_at", sort_direction: "desc" };
   assert.deepEqual(await api.find({ space_id: SPACE_ID, index: "rentals", ...query }), { items: [], cursor: "next:/+=" });
   assert.deepEqual(await api.find({ space_id: SPACE_ID, index: "rentals", ...query, cursor: "next:/+=" }), { items: [], cursor: null });
   const got = await api.get({ space_id: OTHER_SPACE_ID, id: "rental/id" });
@@ -75,7 +75,7 @@ test("rental commands send the loaded version and the typed command, and a repla
     assert.equal("type" in calls.at(-1).body, false);
   }
   assert.equal(calls.length, commands.length);
-  assert.ok(calls.every((call) => call.method === "POST" && call.path === `/v1/spaces/${SPACE_ID}/rentals/${rentalId}/execute` && call.url.search === ""));
+  assert.ok(calls.every((call) => call.method === "POST" && call.path === `/v1/spaces/${SPACE_ID}/rentals/${rentalId}/command` && call.url.search === ""));
   const invented = { ...commands[0], fulfillment_id: "work" };
   await assert.rejects(async () => api.execute({ space_id: SPACE_ID, id: rentalId, expected_updated_at: 1, command: invented }), {
     name: "TypeError",
@@ -99,7 +99,7 @@ test("rental physical work uses the fulfillment routes with exact unit selection
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
     ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/query`, { index: "fulfillments", rental_id: rentalId, limit: 5 }],
     ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/${fulfillmentId}/unit-slots`, { expected_updated_at: now, lines: slots }],
-    ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/${fulfillmentId}/execute`, { expected_updated_at: now, command, fiscal_device_id: null }],
+    ["POST", `/v1/spaces/${SPACE_ID}/fulfillments/${fulfillmentId}/command`, { expected_updated_at: now, command, fiscal_device_id: null }],
   ]);
 });
 
@@ -233,13 +233,13 @@ test("a subscription change's quote line states which rental continues with the 
 
 test("the space team reads who ended a rental, manually with its reason or Arky with its cause, and finds each by its own status while the buyer reads one ending", async (context) => {
   const base = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, origin_order_id: ids.order, grant_version_id: grantVersionId, variant_id: ids.variant, product: null, variant_sku: null, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
-  const byMember = { ...base, status: { type: "ending_manual", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "at", at: 1_700_600_000_000 } } };
-  const bySystem = { ...base, id: otherRentalId, status: { type: "ending_platform", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, cause: { type: "subscription_ended" } } };
+  const byMember = { ...base, status: { type: "ending_by_space", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "at", at: 1_700_600_000_000 } } };
+  const bySystem = { ...base, id: otherRentalId, status: { type: "ending_by_platform", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, cause: { type: "subscription_ended" } } };
   const buyerEnding = { id: otherRentalId, grant_id: ids.accessGrant, product_key: "milkpal", product: null, variant_sku: null, units: [], status: { type: "ending", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, return_due: { type: "never" } }, created_at: 1_700_000_000_000, updated_at: 1_700_000_100_000 };
   const calls = recordFetch(context, (call) => call.path.startsWith(`${clientBase}/rentals/`) ? buyerEnding : { items: [byMember, bySystem].filter((rental) => rental.status.type === call.body.status), cursor: null });
   const api = arky().commerce.rental;
-  const manual = await api.find({ space_id: SPACE_ID, index: "rentals", status: "ending_manual" });
-  const platform = await api.find({ space_id: SPACE_ID, index: "rentals", status: "ending_platform" });
+  const manual = await api.find({ space_id: SPACE_ID, index: "rentals", status: "ending_by_space" });
+  const platform = await api.find({ space_id: SPACE_ID, index: "rentals", status: "ending_by_platform" });
   assert.deepEqual(manual.items, [byMember]);
   assert.deepEqual(platform.items, [bySystem]);
   assert.deepEqual(platform.items[0].status.cause, { type: "subscription_ended" });
@@ -248,23 +248,23 @@ test("the space team reads who ended a rental, manually with its reason or Arky 
   const store = createArky({ ...fixedIdFactories, apiUrl, sessionStorage: visitorStorage() });
   assert.deepEqual((await store.commerce.rental.get({ space_id: storefrontIdentity.spaceId, id: otherRentalId })).status, { type: "ending", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, return_due: { type: "never" } });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "ending_manual" }],
-    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "ending_platform" }],
+    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "ending_by_space" }],
+    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "ending_by_platform" }],
     ["GET", `${clientBase}/rentals/${otherRentalId}`, null],
   ]);
 });
 
 test("staff list closed rentals with each rental's product and units, and a closed rental keeps the ending it closed", async (context) => {
   const base = { id: rentalId, space_id: SPACE_ID, grant_id: ids.accessGrant, origin_order_id: ids.order, grant_version_id: grantVersionId, variant_id: ids.variant, product: null, variant_sku: null, units: [], created_at: 1_700_000_000_000, updated_at: 1_700_000_200_000 };
-  const afterMember = { ...base, status: { type: "closed_manual", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "never" }, closed_at: 1_700_000_200_000 } };
-  const afterSystem = { ...base, id: otherRentalId, status: { type: "closed_platform", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, cause: { type: "access_changed" }, closed_at: 1_700_000_200_000 } };
+  const afterMember = { ...base, status: { type: "closed_by_space", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, reason: "User ended the agreement", return_due: { type: "never" }, closed_at: 1_700_000_200_000 } };
+  const afterSystem = { ...base, id: otherRentalId, status: { type: "closed_by_platform", grant_item_id: grantItemId, requested_at: 1_700_000_100_000, cause: { type: "access_changed" }, closed_at: 1_700_000_200_000 } };
   const calls = recordFetch(context, (call) => ({ items: [afterMember, afterSystem].filter((rental) => rental.status.type === call.body.status), cursor: null }));
   const api = arky().commerce.rental;
-  assert.deepEqual((await api.find({ space_id: SPACE_ID, index: "rentals", status: "closed_manual" })).items, [afterMember]);
-  assert.deepEqual((await api.find({ space_id: SPACE_ID, index: "rentals", status: "closed_platform" })).items, [afterSystem]);
+  assert.deepEqual((await api.find({ space_id: SPACE_ID, index: "rentals", status: "closed_by_space" })).items, [afterMember]);
+  assert.deepEqual((await api.find({ space_id: SPACE_ID, index: "rentals", status: "closed_by_platform" })).items, [afterSystem]);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "closed_manual" }],
-    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "closed_platform" }],
+    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "closed_by_space" }],
+    ["POST", `/v1/spaces/${SPACE_ID}/rentals/query`, { index: "rentals", status: "closed_by_platform" }],
   ]);
 });
 

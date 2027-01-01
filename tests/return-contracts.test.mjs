@@ -94,11 +94,11 @@ test("staff returns are created under the app-picked id, and every action goes t
   await api.create({ ...create, type: rentalReturn });
   const items = [{ line_id: lineId, inventory_item_id: "item", quantity: 1, inventory_unit_ids: [] }];
   const commands = [
-    { type: "approve", destination: { type: "undecided" }, notify_user: true },
+    { type: "approve", destination: { type: "undecided" }, notify_party: true },
     { type: "decide", location_id: "warehouse" },
-    { type: "decline", reason: "Outside the return window", notify_user: false },
+    { type: "decline", reason: "Outside the return window", notify_party: false },
     { type: "receive", items },
-    { type: "dispose", action_id: disposeActionId, items: items.map((item) => ({ ...item, disposition: { type: "not_restocked", reason: "Broken seal" } })) },
+    { type: "dispose", change_id: disposeActionId, items: items.map((item) => ({ ...item, disposition: { type: "not_restocked", reason: "Broken seal" } })) },
     { type: "missing", items: [{ line_id: lineId, inventory_item_id: "item", quantity: 1 }] },
     { type: "tracking", trackings: [{ carrier: "DHL", number: "123", url: { type: "none" } }] },
     { type: "tracking", trackings: [] },
@@ -112,17 +112,17 @@ test("staff returns are created under the app-picked id, and every action goes t
   assert.deepEqual(calls[2].body, { ...createBody, type: rentalReturn });
   calls.slice(3).forEach((call, index) => {
     assert.equal(call.method, "POST");
-    assert.equal(call.path, `/v1/spaces/${SPACE_ID}/returns/${returnId}/execute`);
+    assert.equal(call.path, `/v1/spaces/${SPACE_ID}/returns/${returnId}/command`);
     assert.deepEqual(call.body, { expected_updated_at: 1_700_000_000_000, command: commands[index] });
   });
   await assert.rejects(async () => api.create({ ...create, id: "return" }), {
     name: "TypeError",
     message: "The return id must be a canonical UUID v4 picked by the app",
   });
-  for (const action_id of [undefined, "dispose", disposeActionId.toUpperCase()]) {
+  for (const change_id of [undefined, "dispose", disposeActionId.toUpperCase()]) {
     await assert.rejects(
-      async () => api.execute({ space_id: SPACE_ID, return_id: returnId, expected_updated_at: 1_700_000_000_000, command: { type: "dispose", action_id, items: [] } }),
-      { name: "TypeError", message: "The action id must be a canonical UUID v4 picked by the app" },
+      async () => api.execute({ space_id: SPACE_ID, return_id: returnId, expected_updated_at: 1_700_000_000_000, command: { type: "dispose", change_id, items: [] } }),
+      { name: "TypeError", message: "The change id must be a canonical UUID v4 picked by the app" },
     );
   }
   assert.equal(calls.length, 3 + commands.length);
@@ -183,19 +183,19 @@ test("approving or declining a return needs an explicit user email choice and se
   for (const command of [
     { type: "approve", destination: { type: "decided", location_id: "warehouse" } },
     { type: "decline", reason: "Outside the return window" },
-    { type: "approve", destination: { type: "undecided" }, notify_user: "yes" },
+    { type: "approve", destination: { type: "undecided" }, notify_party: "yes" },
   ]) {
     await assert.rejects(async () => api.execute({ ...version, command }), {
       name: "TypeError",
-      message: "A return approval or decline requires an explicit user email choice",
+      message: "A return approval or decline requires an explicit notification choice",
     });
   }
   assert.equal(calls.length, 0);
-  await api.execute({ ...version, command: { type: "approve", destination: { type: "decided", location_id: "warehouse" }, notify_user: false } });
-  await api.execute({ ...version, command: { type: "decline", reason: "Seal broken", notify_user: true } });
+  await api.execute({ ...version, command: { type: "approve", destination: { type: "decided", location_id: "warehouse" }, notify_party: false } });
+  await api.execute({ ...version, command: { type: "decline", reason: "Seal broken", notify_party: true } });
   assert.deepEqual(calls.map((call) => call.body.command), [
-    { type: "approve", destination: { type: "decided", location_id: "warehouse" }, notify_user: false },
-    { type: "decline", reason: "Seal broken", notify_user: true },
+    { type: "approve", destination: { type: "decided", location_id: "warehouse" }, notify_party: false },
+    { type: "decline", reason: "Seal broken", notify_party: true },
   ]);
 });
 

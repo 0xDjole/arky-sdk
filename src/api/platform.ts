@@ -7,7 +7,7 @@ import type {
   UnblockPlatformIdentityParams,
 } from "../types/access";
 import type { PlatformIdentitiesFindParams, PlatformSpacesFindParams } from "../types/lookup";
-import type { Space } from "../types/space";
+import type { SpaceSummary } from "../types/space";
 import type { Identity, IdentityStatusReview } from "../types/user";
 import type { WebhookEventMetadata } from "../types/webhook";
 import { requireId } from "../utils/ids";
@@ -23,10 +23,10 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
     return apiConfig.httpClient.get<WebhookEventMetadata[]>("/v1/platform/events", options);
   },
 
-  findSpaces(params: PlatformSpacesFindParams, options?: RequestOptions): Promise<PaginatedResponse<Space>> {
+  findSpaces(params: PlatformSpacesFindParams, options?: RequestOptions): Promise<PaginatedResponse<SpaceSummary>> {
     checkFlatQuery(params);
     const { space_id, ...body } = params;
-    return apiConfig.httpClient.post<PaginatedResponse<Space>>(
+    return apiConfig.httpClient.post<PaginatedResponse<SpaceSummary>>(
       spacePath(space_id, "platform/spaces/query"),
       body,
       options,
@@ -47,16 +47,16 @@ export const createPlatformApi = (apiConfig: ApiConfig) => ({
   },
 
   identity: {
-    block(params: BlockPlatformIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
-      return apiConfig.httpClient.post<IdentityStatusReview>(
-        `/v1/identities/${segment(requireId(params.identity_id, "identity"))}/block`,
+    suspend(params: BlockPlatformIdentityParams, options?: RequestOptions): Promise<Identity> {
+      return apiConfig.httpClient.post<Identity>(
+        `/v1/identities/${segment(requireId(params.identity_id, "identity"))}/suspend`,
         { reason: params.reason },
         options,
       );
     },
-    unblock(params: UnblockPlatformIdentityParams, options?: RequestOptions): Promise<IdentityStatusReview> {
-      return apiConfig.httpClient.post<IdentityStatusReview>(
-        `/v1/identities/${segment(requireId(params.identity_id, "identity"))}/unblock`,
+    unsuspend(params: UnblockPlatformIdentityParams, options?: RequestOptions): Promise<Identity> {
+      return apiConfig.httpClient.post<Identity>(
+        `/v1/identities/${segment(requireId(params.identity_id, "identity"))}/unsuspend`,
         undefined,
         options,
       );

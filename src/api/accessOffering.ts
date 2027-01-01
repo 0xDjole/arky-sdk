@@ -6,21 +6,21 @@ import type {
   AccessOfferingDetail,
   AccessOfferingFindParams,
   AccessPlan,
-  ClientAccessOffering,
+  StorefrontAccessOffering,
   ControlMigrationParams,
   CreateAccessOfferingParams,
   CreateAccessPlanParams,
   DeleteAccessOfferingParams,
   DeleteAccessPlanParams,
   FindAccessPlansParams,
-  FindClientAccessOfferingsParams,
+  FindStorefrontAccessOfferingsParams,
   FindMigrationsParams,
   GetAccessOfferingByKeyParams,
   GetAccessOfferingParams,
   GetAccessPlanByKeyParams,
   GetAccessPlanParams,
-  GetClientAccessOfferingByKeyParams,
-  GetClientAccessOfferingParams,
+  GetStorefrontAccessOfferingByKeyParams,
+  GetStorefrontAccessOfferingParams,
   MigrationPreview,
   PreviewMigrationParams,
   StartMigrationParams,
@@ -45,11 +45,11 @@ function planPath(scope: GetAccessPlanParams) {
 export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
   catalog: {
     find(
-      params: FindClientAccessOfferingsParams,
+      params: FindStorefrontAccessOfferingsParams,
       options?: RequestOptions,
-    ): Promise<PaginatedResponse<ClientAccessOffering>> {
+    ): Promise<PaginatedResponse<StorefrontAccessOffering>> {
       const { space_id, company_id, company_location_id, limit, cursor, market_id } = params;
-      return apiConfig.httpClient.get<PaginatedResponse<ClientAccessOffering>>(
+      return apiConfig.httpClient.get<PaginatedResponse<StorefrontAccessOffering>>(
         spacePath(space_id, `${collection}/catalog`),
         {
           ...options,
@@ -65,9 +65,9 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
       );
     },
 
-    get(params: GetClientAccessOfferingParams, options?: RequestOptions): Promise<ClientAccessOffering> {
+    get(params: GetStorefrontAccessOfferingParams, options?: RequestOptions): Promise<StorefrontAccessOffering> {
       const { space_id, id, company_id, company_location_id, market_id } = params;
-      return apiConfig.httpClient.get<ClientAccessOffering>(
+      return apiConfig.httpClient.get<StorefrontAccessOffering>(
         spaceRecordPath(space_id, `${collection}/catalog`, id),
         {
           ...options,
@@ -81,9 +81,9 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
       );
     },
 
-    getByKey(params: GetClientAccessOfferingByKeyParams, options?: RequestOptions): Promise<ClientAccessOffering> {
+    getByKey(params: GetStorefrontAccessOfferingByKeyParams, options?: RequestOptions): Promise<StorefrontAccessOffering> {
       const { space_id, key, company_id, company_location_id, market_id } = params;
-      return apiConfig.httpClient.get<ClientAccessOffering>(
+      return apiConfig.httpClient.get<StorefrontAccessOffering>(
         spacePath(space_id, `${collection}/catalog/by-key/${segment(key)}`),
         {
           ...options,
@@ -153,32 +153,47 @@ export const createAccessOfferingApi = (apiConfig: ApiConfig) => ({
   },
 
   previewMigration(params: PreviewMigrationParams, options?: RequestOptions): Promise<MigrationPreview> {
-    const body = { expected_updated_at: params.expected_updated_at, segments: params.segments, cursor: params.cursor };
-    return apiConfig.httpClient.post<MigrationPreview>(`${planPath(params)}/migration/preview`, body, options);
+    return apiConfig.httpClient.post<MigrationPreview>(
+      `${planPath(params)}/migration/preview`,
+      { expected_updated_at: params.expected_updated_at, segments: params.segments, cursor: params.cursor },
+      options,
+    );
   },
 
   startMigration(params: StartMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
-    const body = {
-      id: requireId(params.job_id, "job"),
-      expected_updated_at: params.expected_updated_at,
-      segments: params.segments,
-    };
-    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/start`, body, options);
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(
+      `${planPath(params)}/migration/start`,
+      {
+        id: requireId(params.job_id, "job"),
+        expected_updated_at: params.expected_updated_at,
+        segments: params.segments,
+      },
+      options,
+    );
   },
 
   pauseMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
-    const body = { expected_updated_at: params.expected_updated_at };
-    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/pause`, body, options);
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(
+      `${planPath(params)}/migration/pause`,
+      { expected_updated_at: params.expected_updated_at },
+      options,
+    );
   },
 
   resumeMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
-    const body = { expected_updated_at: params.expected_updated_at };
-    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/resume`, body, options);
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(
+      `${planPath(params)}/migration/resume`,
+      { expected_updated_at: params.expected_updated_at },
+      options,
+    );
   },
 
   stopMigration(params: ControlMigrationParams, options?: RequestOptions): Promise<AccessPlanMigrationJob> {
-    const body = { expected_updated_at: params.expected_updated_at };
-    return apiConfig.httpClient.post<AccessPlanMigrationJob>(`${planPath(params)}/migration/stop`, body, options);
+    return apiConfig.httpClient.post<AccessPlanMigrationJob>(
+      `${planPath(params)}/migration/stop`,
+      { expected_updated_at: params.expected_updated_at },
+      options,
+    );
   },
 
   get(params: GetAccessOfferingParams, options?: RequestOptions): Promise<AccessOfferingDetail> {

@@ -91,16 +91,16 @@ test("stock commands carry the app-picked action id and the exact incoming stock
     ["receiveMove", "incoming", { type: { type: "unit", asset_tag: "UNIT-42" } }],
   ];
   for (const [index, [method, path, payload]] of cases.entries()) {
-    const body = { action_id: actionId(index), ...payload };
+    const body = { change_id: actionId(index), ...payload };
     const request = { space_id: OTHER_SPACE_ID, id: levelId, ...body };
     const before = structuredClone(request);
     assert.deepEqual(await api[method](request), record);
     assert.deepEqual(request, before);
     assert.deepEqual(calls.at(-1), { ...calls.at(-1), href: `https://api.example.test/v1/spaces/${OTHER_SPACE_ID}/inventory-levels/${levelId}/${path}`, method: "POST", body });
     assert.equal("expected_updated_at" in calls.at(-1).body, false);
-    await assert.rejects(async () => api[method]({ ...request, action_id: `command-${index}` }), {
+    await assert.rejects(async () => api[method]({ ...request, change_id: `command-${index}` }), {
       name: "TypeError",
-      message: "The action id must be a canonical UUID v4 picked by the app",
+      message: "The change id must be a canonical UUID v4 picked by the app",
     });
   }
   assert.equal(calls.length, cases.length);
@@ -128,7 +128,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
   const body = {
     inventory_item_id: "stock-item",
     location_id: "warehouse",
-    action_id: actionId(7),
+    change_id: actionId(7),
     expected_level_id: levelId,
     delta: -2,
     from_set_aside: true,
@@ -137,7 +137,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
   const adjustment = {
     inventory_item_id: "stock-item",
     location_id: "warehouse",
-    action_id: actionId(8),
+    change_id: actionId(8),
     expected_level_id: levelId,
     delta: -3,
     from_set_aside: false,
@@ -157,7 +157,7 @@ test("a manual stock correction names the level and, for an adjustment, the coun
   ]);
   assert.deepEqual(calls[1].body.reason, { type: "adjustment", note: "Counted", expected_count: 55 });
   for (const call of calls) assert.equal("expected_level_updated_at" in call.body, false);
-  await assert.rejects(async () => commerce().inventoryMovement.record({ ...request, action_id: "damage-report" }), TypeError);
+  await assert.rejects(async () => commerce().inventoryMovement.record({ ...request, change_id: "damage-report" }), TypeError);
   assert.equal(calls.length, 2);
 });
 

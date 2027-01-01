@@ -103,17 +103,18 @@ test("the server records commerce, support and subscription actions itself, so t
     assert.equal(COMMON_ACTION_KEYS.includes(removed), false, removed);
   }
   assert.deepEqual([...TYPED_ACTION_KEYS], [
-    "cart_item_added",
-    "cart_item_removed",
+    "cart_line_added",
+    "cart_line_removed",
     "order_placed",
     "booking_placed",
     "record_created",
-    "inbox_conversation_started",
-    "inbox_conversation_escalated",
-    "inbox_conversation_resolved",
+    "conversation_started",
+    "conversation_waiting_for_space",
+    "conversation_resolved",
     "subscription_activated",
-    "subscription_cancelled",
+    "subscription_ended",
     "subscription_switched",
+    "identity_added",
   ]);
   for (const removed of ["package_member_added", "package_member_removed", "package_member_activated"]) {
     assert.equal(TYPED_ACTION_KEYS.includes(removed), false, removed);

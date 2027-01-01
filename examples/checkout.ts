@@ -1,7 +1,7 @@
 import { CheckoutFlowError, mountCheckoutAction, MonriCheckoutError } from "arky-sdk";
-import { arky, buyer } from "./setup.js";
+import { store, party } from "./setup.js";
 
-const checkout = arky.commerce.checkoutFlow({ buyer });
+const checkout = store.commerce.checkoutFlow({ party });
 
 checkout.state.subscribe((state) => {
   console.log(state.step, state.quote?.blockers, state.error?.code);
@@ -32,7 +32,7 @@ for (const delivery of state.quote?.deliveries ?? []) {
   if (offer) {
     state = await checkout.selectShipping({
       delivery_id: delivery.delivery_id,
-      shipping_rate_id: offer.shipping_rate_id,
+      shipping_method_id: offer.shipping_method_id,
     });
   }
 }

@@ -62,7 +62,7 @@ test("a platform admin opens a Network space with its owner and its first Resend
     updated_at: 1,
   };
   const calls = recordFetch(context, (call) => (call.method === "POST" && call.path.endsWith("/query") ? { items: [network], cursor: "next:+/=" } : network));
-  const api = admin().space.networkSpace;
+  const api = admin().space.networks;
   const create = {
     id: ids.network,
     type: "shared_network",
@@ -101,8 +101,8 @@ test("default access grants, a domain's subdomains, its Resend login's standard 
   const space_id = ids.network;
   const id = ids.picked;
   assert.equal("replaceStandardAccesss" in client.space, false);
-  await client.defaultAccessGrant.create({ space_id, id, parties: [{ type: "identity_network" }, { type: "identity_private" }], access_ids: [ids.plan] });
-  await client.defaultAccessGrant.create({ space_id, id, parties: [{ type: "platform_self" }], access_ids: [ids.plan] });
+  await client.everyoneAccessGrant.create({ space_id, id, parties: [{ type: "identity_network" }, { type: "identity_space" }], access_ids: [ids.plan] });
+  await client.everyoneAccessGrant.create({ space_id, id, parties: [{ type: "platform_self" }], access_ids: [ids.plan] });
   await client.space.domains.setSubdomains({ space_id, domain: "clinics.example.test", expected_updated_at: 4, subdomains: { type: "enabled", reserved_keys: ["www", "admin"] } });
   await client.space.domains.setSubdomains({ space_id, domain: "clinics.example.test", expected_updated_at: 5, subdomains: { type: "off" } });
   await client.space.provider.setResendStandardAddresses({ space_id, id, expected_updated_at: 6, standard_addresses: { type: "domain", domain: "shops.clinics.example.test" } });
@@ -110,16 +110,16 @@ test("default access grants, a domain's subdomains, its Resend login's standard 
   const path = `/v1/spaces/${space_id}`;
   const providers = `${path}/space-providers`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `${path}/default-access-grants`, {}, { id, parties: [{ type: "identity_network" }, { type: "identity_private" }], access_ids: [ids.plan] }],
-    ["POST", `${path}/default-access-grants`, {}, { id, parties: [{ type: "platform_self" }], access_ids: [ids.plan] }],
+    ["POST", `${path}/everyone-access-grants`, {}, { id, parties: [{ type: "identity_network" }, { type: "identity_space" }], access_ids: [ids.plan] }],
+    ["POST", `${path}/everyone-access-grants`, {}, { id, parties: [{ type: "platform_self" }], access_ids: [ids.plan] }],
     ["PUT", `${path}/domains/clinics.example.test/subdomains`, {}, { expected_updated_at: 4, subdomains: { type: "enabled", reserved_keys: ["www", "admin"] } }],
     ["PUT", `${path}/domains/clinics.example.test/subdomains`, {}, { expected_updated_at: 5, subdomains: { type: "off" } }],
     ["PUT", `${providers}/resend/${id}/standard-addresses`, {}, { expected_updated_at: 6, standard_addresses: { type: "domain", domain: "shops.clinics.example.test" } }],
-    ["PUT", `${providers}/${id}/whatsapp-keys`, {}, { expected_updated_at: 7, access_token: "wa-next", webhook_secret: "wa-secret-next" }],
+    ["PUT", `${providers}/whatsapp/${id}/secret`, {}, { expected_updated_at: 7, access_token: "wa-next", webhook_secret: "wa-secret-next" }],
   ]);
   await assert.rejects(async () => client.space.provider.replaceWhatsAppKeys({ space_id, id: "login", expected_updated_at: 7, access_token: "wa", webhook_secret: "wa" }), TypeError);
-  await assert.rejects(async () => client.defaultAccessGrant.create({ space_id: "network", id, parties: [{ type: "company" }], access_ids: [ids.plan] }), TypeError);
-  await assert.rejects(async () => client.defaultAccessGrant.create({ space_id, id, parties: [{ type: "platform_self" }, { type: "identity_network" }], access_ids: [ids.plan] }), TypeError);
+  await assert.rejects(async () => client.everyoneAccessGrant.create({ space_id: "network", id, parties: [{ type: "company" }], access_ids: [ids.plan] }), TypeError);
+  await assert.rejects(async () => client.everyoneAccessGrant.create({ space_id, id, parties: [{ type: "platform_self" }, { type: "identity_network" }], access_ids: [ids.plan] }), TypeError);
   assert.equal(calls.length, 6);
 });
 
@@ -129,7 +129,7 @@ test("a Network space's Turnstile login that an access still asks for is refused
   const provider = admin().space.provider;
   const space_id = ids.network;
   const id = ids.picked;
-  await assert.rejects(provider.setStatus({ space_id, id, expected_updated_at: 3, status: "disabled" }), (error) => error.statusCode === 409 && error.code === "PROVIDER.IN_USE");
+  await assert.rejects(provider.setStatus({ space_id, id, expected_updated_at: 3, status: { type: "disabled" } }), (error) => error.statusCode === 409 && error.code === "PROVIDER.IN_USE");
   await assert.rejects(provider.delete({ space_id, id, expected_updated_at: 3 }), (error) => error.statusCode === 409 && error.code === "PROVIDER.IN_USE");
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["PUT", `/v1/spaces/${space_id}/space-providers/${id}/status`],
@@ -142,11 +142,10 @@ test("both named clinic reads send one JSON id list and return the server's list
   const items = wanted.map((space_id) => ({ space_id, network_space_id: ids.network, key: space_id, locations: [], sales_channels: [], markets: [] }));
   const calls = recordFetch(context, () => ({ items, cursor: null }));
   const { space } = createArky({ apiUrl });
-  for (const load of [space.children, space.findChildrenByIds]) {
-    assert.deepEqual(await load({ space_id: ids.network, ids: [] }), []);
-    assert.deepEqual(await load({ space_id: ids.network, ids: wanted }), items);
-  }
-  assert.equal(calls.length, 2);
+  const load = space.findStandardSpacesByIds;
+  assert.deepEqual(await load({ space_id: ids.network, ids: [] }), []);
+  assert.deepEqual(await load({ space_id: ids.network, ids: wanted }), items);
+  assert.equal(calls.length, 1);
   for (const call of calls) {
     assert.equal(call.method, "GET");
     assert.equal(call.path, `/v1/spaces/${ids.network}/children`);
@@ -161,9 +160,8 @@ test("space children send only their own inputs and the wipe route is absent", a
   await space.testSpaces.find({ space_id: ids.space, limit: 10, cursor: "children" });
   assert.equal("wipe" in space, false);
   assert.equal("setStandardSpaceRecords" in space, false);
-  const path = `/v1/spaces/${ids.space}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["GET", `${path}/test-spaces`, { limit: "10", cursor: "children" }, null],
+    ["GET", "/v1/spaces/test-spaces", { space_id: ids.space, limit: "10", cursor: "children" }, null],
   ]);
 });
 
@@ -288,7 +286,7 @@ test("a Standard space's read names its Network space and itself and answers the
     city: "Sarajevo",
     counts: { members: 5, users: 120 },
     usage: { month: "2026-11", agent_seconds: 0, ai_spend_nanodollars: 0, model_input_tokens: 0, model_cached_input_tokens: 0, model_output_tokens: 0, embedding_tokens: 0, transcriptions: 0, call_seconds: 0, sms: 3, viber_messages: 1, whatsapp_messages: 0, emails: 9 },
-    plan_grant: { grant_id: ids.accessGrant, access_id: ids.plan, end: { type: "never" }, features: { team_seats: { type: "max", count: 10 } } },
+    plan_grant: { grant_id: ids.accessGrant, access_id: ids.plan, end: { type: "never" }, features: { space_grants: { type: "max", count: 10 } } },
   };
   const calls = recordFetch(context, () => store);
   const spaces = admin().space.standardSpaces;
@@ -332,34 +330,34 @@ test("a space's own domain is added, activated and removed at the version read, 
 
 test("default audiences and access conditions travel on their own resources", async (context) => {
   const calls = recordFetch(context, () => ({ id: ids.network }));
-  const { access, defaultAccessGrant } = admin();
+  const { access, everyoneAccessGrant } = admin();
   const space_id = ids.network;
   const id = ids.picked;
   const definition = { space_id, id: ids.plan, key: "patient", rules: [{ id: "1d3f5b7a-8e40-4c62-9f1b-3a5c7e9d2b84", type: { type: "identity_recovery" } }] };
   const conditions = [{ type: "phone" }, { type: "pin" }];
-  const parties = [{ type: "identity_network" }, { type: "identity_private" }];
+  const parties = [{ type: "identity_network" }, { type: "identity_space" }];
   const grant = { space_id, id, access_ids: [ids.plan] };
   await access.create({ ...definition, conditions });
   await access.update({ ...definition, expected_updated_at: 1, conditions: [] });
-  await defaultAccessGrant.create({ ...grant, parties });
-  await defaultAccessGrant.update({ ...grant, expected_updated_at: 2 });
-  await defaultAccessGrant.update({ space_id, id, expected_updated_at: 3, parties: [{ type: "company" }] });
+  await everyoneAccessGrant.create({ ...grant, parties });
+  await everyoneAccessGrant.update({ ...grant, expected_updated_at: 2 });
+  await everyoneAccessGrant.update({ space_id, id, expected_updated_at: 3, parties: [{ type: "company" }] });
   const root = `/v1/spaces/${space_id}`;
   const { rules, key } = definition;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `${root}/access`, { id: ids.plan, key, rules, conditions }],
     ["PUT", `${root}/access/${ids.plan}`, { expected_updated_at: 1, key, rules, conditions: [] }],
-    ["POST", `${root}/default-access-grants`, { id, parties, access_ids: [ids.plan] }],
-    ["PATCH", `${root}/default-access-grants/${id}`, { expected_updated_at: 2, access_ids: [ids.plan] }],
-    ["PATCH", `${root}/default-access-grants/${id}`, { expected_updated_at: 3, parties: [{ type: "company" }] }],
+    ["POST", `${root}/everyone-access-grants`, { id, parties, access_ids: [ids.plan] }],
+    ["PUT", `${root}/everyone-access-grants/${id}`, { expected_updated_at: 2, access_ids: [ids.plan] }],
+    ["PUT", `${root}/everyone-access-grants/${id}`, { expected_updated_at: 3, parties: [{ type: "company" }] }],
   ]);
-  assert.throws(() => defaultAccessGrant.create(grant), TypeError);
+  assert.throws(() => everyoneAccessGrant.create(grant), TypeError);
   for (const invalid of [null, [], [parties[0], parties[0]], [{ type: "identities" }], [{ type: "platform_self" }, { type: "identity_network" }]]) {
-    assert.throws(() => defaultAccessGrant.create({ ...grant, parties: invalid }), TypeError);
-    assert.throws(() => defaultAccessGrant.update({ ...grant, expected_updated_at: 3, parties: invalid }), TypeError);
+    assert.throws(() => everyoneAccessGrant.create({ ...grant, parties: invalid }), TypeError);
+    assert.throws(() => everyoneAccessGrant.update({ ...grant, expected_updated_at: 3, parties: invalid }), TypeError);
   }
-  assert.throws(() => defaultAccessGrant.create({ ...grant, parties, conditions }), TypeError);
-  assert.throws(() => defaultAccessGrant.update({ ...grant, expected_updated_at: 3, party: parties[0] }), TypeError);
+  assert.throws(() => everyoneAccessGrant.create({ ...grant, parties, conditions }), TypeError);
+  assert.throws(() => everyoneAccessGrant.update({ ...grant, expected_updated_at: 3, party: parties[0] }), TypeError);
   assert.throws(() => access.create({ ...definition, conditions: null }), TypeError);
   assert.throws(() => access.update({ ...definition, expected_updated_at: 3, conditions: null }), TypeError);
   assert.equal(calls.length, 5);
@@ -372,7 +370,7 @@ test("entity-owned query endpoints route to POST /v1/spaces/{space_id}/<entity>/
   assert.equal("network" in instance, false);
   assert.equal("register" in instance.identities, false);
   assert.equal("queryBookingItems" in instance.commerce.order, false);
-  await instance.me.findMemberships({ index: "my-memberships", limit: 20 });
+  await instance.me.findSpaceGrants({ index: "own_grant_search", limit: 20 });
   await instance.me.findSpaces({ index: "my-spaces", limit: 20 });
   await instance.me.findBookings({ space_id: ids.space, index: "my-bookings", limit: 20 });
   await instance.space.standardSpaces.find({ space_id: ids.network, index: "staff", query: "Klinika" });
@@ -383,13 +381,13 @@ test("entity-owned query endpoints route to POST /v1/spaces/{space_id}/<entity>/
   await net.commerce.bookingService.find({ space_id: ids.network, index: "storefront-services", query: "Pregled" });
   await net.commerce.bookingResource.find({ space_id: ids.network, index: "storefront-resources", query: "Dr" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", "/v1/identities/me/memberships/query", { index: "my-memberships", limit: 20 }],
+    ["POST", "/v1/identities/me/grants/query", { index: "own_grant_search", limit: 20 }],
     ["POST", "/v1/identities/me/spaces/query", { index: "my-spaces", limit: 20 }],
     ["POST", "/v1/identities/me/bookings/query", { space_id: ids.space, index: "my-bookings", limit: 20 }],
     ["POST", `/v1/spaces/${ids.network}/standard-spaces/query`, { index: "staff", query: "Klinika" }],
     ["POST", `/v1/spaces/${ids.space}/identities/query`, { index: "people", query: "ana" }],
     ["POST", `/v1/spaces/${ids.space}/identities/query`, { index: "patients", has_contact: true }],
-    ["POST", `/v1/spaces/${ids.space}/orders/booking-items/query`, { index: "lines", limit: 10 }],
+    ["POST", `/v1/spaces/${ids.space}/orders/booking-lines/query`, { index: "lines", limit: 10 }],
     ["POST", `/v1/spaces/${ids.network}/catalog-items/query`, { index: "storefront", query: "Sarajevo" }],
     ["POST", `/v1/spaces/${ids.network}/booking-services/query`, { index: "storefront-services", query: "Pregled" }],
     ["POST", `/v1/spaces/${ids.network}/booking-resources/query`, { index: "storefront-resources", query: "Dr" }],

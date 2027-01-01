@@ -12,9 +12,9 @@ const space_id = 'a4219f3b-50b1-4a78-902b-d7264ae027a9';
 const network_space_id = '3b7e9d21-6c45-4f08-a1d3-9e2c5b7f4a16';
 const admin = createArky({ apiUrl: 'https://api.example.test' });
 const session_id = '6f1d3b85-2c47-4e90-a8b3-5d7f9e1c3a62';
-admin.auth.requestCode({ space_id, session_id, channel: { type: 'email', email: 'invited@example.test', language: 'bs' } });
-admin.auth.requestCode({ space_id: network_space_id, session_id, channel: { type: 'email', email: 'owner@example.test', language: 'bs' } });
-admin.auth.requestCode({ space_id: network_space_id, session_id, invitation: { space_id, grant_id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64' }, channel: { type: 'email', email: 'invited@example.test', language: 'bs' } });
+admin.auth.requestCode({ space_id, session_id, channel: { type: 'email', email: 'invited@example.test', language: 'bs' }, sms_only: false });
+admin.auth.requestCode({ space_id: network_space_id, session_id, channel: { type: 'email', email: 'owner@example.test', language: 'bs' }, sms_only: false });
+admin.auth.requestCode({ space_id: network_space_id, session_id, invitation: { grant_id: '9c4e1a73-2b58-4d06-8f3a-7e1d5b9c2a64' }, channel: { type: 'email', email: 'invited@example.test', language: 'bs' }, sms_only: false });
 admin.auth.verify({ space_id, session_id: 'pending', code: '123456' });
 
 export const tokenClient = createArky({ apiUrl: 'https://api.example.test', apiToken: 'arky_mt_ttttttttttttttttttttttttttttttttttttttttttA' });
@@ -27,9 +27,9 @@ export type AdminDomainContracts = [
   Assert<Missing<Public.ApiToken, 'permissions' | 'scope'>>,
   Assert<Missing<Arky['space'], 'apiKey'>>,
   Assert<Missing<Arky['platform'], 'access' | 'admin'>>,
-  Assert<Equal<keyof Arky['platform']['identity'], 'block' | 'unblock' | 'getStatus'>>,
+  Assert<Equal<keyof Arky['platform']['identity'], 'suspend' | 'unsuspend' | 'getStatus'>>,
   Assert<Missing<Arky, 'network' | 'delegates'>>,
-  Assert<Equal<keyof Arky['space']['networkSpace'], 'create' | 'changeType' | 'find'>>,
+  Assert<Equal<keyof Arky['space']['networks'], 'create' | 'changeType' | 'find'>>,
   Assert<Equal<keyof Arky['space']['standardSpaces'], 'get' | 'getUsage' | 'find'>>,
   Assert<Missing<Arky['space']['standardSpaces'], 'search' | 'query'>>,
   Assert<Equal<Public.PlanLimit, { type: 'unlimited' } | { type: 'max'; count: number }>>,
@@ -77,16 +77,16 @@ export type AdminDomainContracts = [
   Assert<Missing<CreateArkyConfig, 'spaceId' | 'spaceId'>>,
   Assert<Missing<CreateArkyConfig, 'market'>>,
   Assert<Missing<CreateArkyConfig, 'locale'>>,
-  Assert<Equal<RequestSignInCodeParams, { space_id: string; identity_scope?: Public.IdentityScope; invitation?: { space_id: string; grant_id: string }; session_id: string; channel: Public.ChallengeChannel; sms_only?: boolean }>>,
-  Assert<Equal<Parameters<Arky['auth']['requestCode']>[0], (RequestSignInCodeParams | (import('arky-sdk').RequestClientSignInCodeParams & { invitation?: undefined })) & { session_id?: string }>>,
-  Assert<Equal<{ space_id: string; session_id: string; invitation: { space_id: string; id: string }; channel: import('arky-sdk').ChallengeChannel } extends Parameters<Arky['auth']['requestCode']>[0] ? true : false, false>>,
+  Assert<Equal<RequestSignInCodeParams, { space_id: string; identity_scope?: Public.IdentityScope; invitation?: { grant_id: string }; session_id: string; channel: Public.CodeChannel; sms_only: boolean }>>,
+  Assert<Equal<Parameters<Arky['auth']['requestCode']>[0], (RequestSignInCodeParams | (import('arky-sdk').RequestStorefrontSignInCodeParams & { invitation?: undefined })) & { session_id?: string }>>,
+  Assert<Equal<{ space_id: string; session_id: string; invitation: { space_id: string; id: string }; channel: import('arky-sdk').CodeChannel } extends Parameters<Arky['auth']['requestCode']>[0] ? true : false, false>>,
   Assert<Missing<Arky['space'], 'adminDomain'>>,
   Assert<Missing<Arky['space'], 'branding'>>,
   Assert<Missing<Arky['space'], 'userWorkspace'>>,
   Assert<Missing<Arky['space'], 'commerce'>>,
   Assert<Missing<Arky, 'setSpaceId'>>,
   Assert<Missing<Arky, 'getMarket'>>,
-  Assert<Equal<keyof CreateSpaceParams, 'id' | 'type' | 'key' | 'market' | 'sales_channel'>>,
+  Assert<Equal<keyof CreateSpaceParams, 'id' | 'type' | 'key' | 'retention' | 'market' | 'sales_channel'>>,
   Assert<Equal<CreateSpaceParams, Public.CreateSpaceParams>>,
   Assert<Missing<Public.Space, 'billing_email'>>,
   Assert<Missing<Public.Space, 'contact_email'>>,

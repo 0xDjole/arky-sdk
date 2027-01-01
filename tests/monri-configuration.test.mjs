@@ -32,7 +32,7 @@ test("a Monri login is connected with the app-picked id and explicit credentials
     const call = calls.at(-1);
     assert.equal(call.path, `/v1/spaces/${space_id}/space-providers/monri`);
     assert.equal(call.method, "POST");
-    assert.deepEqual(call.body, input);
+    assert.deepEqual(call.body, { type: "real", ...input });
   }
   assert.equal(calls.length, 2);
   for (const space_id of [undefined, "default", "selected"]) {
@@ -78,8 +78,8 @@ test("a new Monri merchant key replaces the saved one with the login's version, 
   assert.deepEqual(await api.replaceMonriMerchantKey(request), result);
   await api.replaceMonriMerchantKey({ ...request, space_id: OTHER_SPACE_ID, id: "login/one" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/space-providers/monri/${PROVIDER_ID}/replace-merchant-key`, { expected_updated_at: 2, merchant_key: "next-merchant-key" }],
-    ["POST", `/v1/spaces/${OTHER_SPACE_ID}/space-providers/monri/login%2Fone/replace-merchant-key`, { expected_updated_at: 2, merchant_key: "next-merchant-key" }],
+    ["PUT", `/v1/spaces/${SPACE_ID}/space-providers/monri/${PROVIDER_ID}/secret`, { expected_updated_at: 2, merchant_key: "next-merchant-key" }],
+    ["PUT", `/v1/spaces/${OTHER_SPACE_ID}/space-providers/monri/login%2Fone/secret`, { expected_updated_at: 2, merchant_key: "next-merchant-key" }],
   ]);
   for (const removed of ["authenticity_token", "environment", "space_id", "id"]) assert.equal(removed in calls[0].body, false, removed);
   await assert.rejects(async () => api.replaceMonriMerchantKey({ ...request, space_id: "default" }), TypeError);
