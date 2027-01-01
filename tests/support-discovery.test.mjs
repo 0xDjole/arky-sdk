@@ -137,7 +137,7 @@ test("staff starts an email conversation for a contact with the automation trigg
     message: messageRecord(staffReply("We can help.", emailDelivery)),
   };
   const calls = recordFetch(context, () => answer);
-  const params = { space_id: SPACE_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, contact, subject: "Delivery", automation_node_id: replyRuleId, text: "We can help." };
+  const params = { space_id: SPACE_ID, id: conversationId, message_id: messageId, inbox_id: inboxId, identity_id: ids.user, contact, subject: "Delivery", automation_node_id: replyRuleId, text: "We can help.", media_ids: [] };
   assert.deepEqual(await support().inboxConversation.startEmail(params), answer);
   assert.deepEqual(await support().inboxConversation.startEmail(params), answer);
   assert.equal(calls.length, 2);
@@ -154,10 +154,10 @@ test("staff choose the automation trigger a conversation's replies are sent unde
   const calls = recordFetch(context, (call) => call.path.endsWith("/reply-email") ? chosen : answer);
   const api = support().inboxConversation;
   assert.deepEqual(await api.selectReplyEmail({ space_id: SPACE_ID, conversation_id: conversationId, expected_automation_node_id: replyRuleId, automation_node_id: returnsRuleId }), chosen);
-  await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" });
+  await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", media_ids: [], delivery: "email", resolve: false });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/${conversationId}/reply-email`, { expected_automation_node_id: replyRuleId, automation_node_id: returnsRuleId }],
-    ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/${conversationId}/messages`, { id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "email" }],
+    ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/${conversationId}/messages`, { id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", media_ids: [], delivery: "email", resolve: false }],
   ]);
   assert.equal("expected_updated_at" in calls[0].body, false);
   assert.equal("expected_updated_at" in calls[1].body, false);
@@ -461,14 +461,14 @@ test("a client chat message is one write with the app-picked id, the input and t
   };
   const calls = recordFetch(context, (call) => call.method === "POST" ? flowReply : call.path.endsWith("/messages") ? { items: flowReply.messages, cursor: null } : flowReply.messages[1]);
   const client = storefront().support.inboxConversation;
-  assert.deepEqual(await client.sendMessage({ space_id: ids.space, conversation_id: conversationId, id: messageId, input: { type: "button", key: "person" }, prompt_message_id: promptId }), flowReply);
-  await client.sendMessage({ space_id: ids.space, conversation_id: conversationId, id: promptId, input: { type: "email_contact", contact } });
+  assert.deepEqual(await client.sendMessage({ space_id: ids.space, conversation_id: conversationId, id: messageId, input: { type: "button", key: "person" }, media_ids: [], prompt_message_id: promptId }), flowReply);
+  await client.sendMessage({ space_id: ids.space, conversation_id: conversationId, id: promptId, input: { type: "email_contact", contact }, media_ids: [] });
   assert.deepEqual(await client.findMessages({ space_id: ids.space, conversation_id: conversationId, limit: 20, cursor: "older" }), { items: flowReply.messages, cursor: null });
   assert.deepEqual(await client.getMessage({ space_id: ids.space, conversation_id: conversationId, message_id: "flow-reply" }), flowReply.messages[1]);
   const base = `/v1/spaces/${ids.space}/inbox-conversations/${conversationId}`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
-    ["POST", `${base}/messages`, {}, { id: messageId, input: { type: "button", key: "person" }, prompt_message_id: promptId }],
-    ["POST", `${base}/messages`, {}, { id: promptId, input: { type: "email_contact", contact } }],
+    ["POST", `${base}/messages`, {}, { id: messageId, input: { type: "button", key: "person" }, media_ids: [], prompt_message_id: promptId }],
+    ["POST", `${base}/messages`, {}, { id: promptId, input: { type: "email_contact", contact }, media_ids: [] }],
     ["GET", `${base}/messages`, { limit: "20", cursor: "older" }, null],
     ["GET", `${base}/messages/flow-reply`, {}, null],
   ]);
@@ -478,8 +478,8 @@ test("client support starts with an app-picked id and uses its real user session
   const started = { conversation: storefrontConversation(), messages: [] };
   const calls = recordFetch(context, (call) => call.method === "POST" ? started : storefrontConversation());
   const client = storefront();
-  assert.deepEqual(await client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "bs", inbox_key: "default" }), started);
-  await client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "en", inbox_key: "returns" });
+  assert.deepEqual(await client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "bs", inbox_key: "default", subject: "" }), started);
+  await client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "en", inbox_key: "returns", subject: "" });
   const read = await client.support.inboxConversation.get({ space_id: ids.space, id: conversationId });
   assert.deepEqual(read, storefrontConversation());
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
@@ -488,7 +488,7 @@ test("client support starts with an app-picked id and uses its real user session
     ["GET", `/v1/spaces/${ids.space}/inbox-conversations/${conversationId}`, null],
   ]);
   assert.equal(calls[2].headers.get("authorization"), `Bearer ${visitorToken}`);
-  await assert.rejects(client.support.inboxConversation.start({ space_id: ids.space, id: "chat-1", language: "bs", inbox_key: "default" }), TypeError);
+  await assert.rejects(client.support.inboxConversation.start({ space_id: ids.space, id: "chat-1", language: "bs", inbox_key: "default", subject: "" }), TypeError);
   assert.equal(calls.length, 3);
   for (const removed of ["startConversation", "getConversation", "sendMessage", "getMessage"]) assert.equal(removed in client.support, false, removed);
 });
@@ -498,8 +498,8 @@ test("a chat start without a valid inbox key is refused before anything is sent"
     throw new Error("Nothing may be sent");
   });
   const client = storefront();
-  await assert.rejects(async () => client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "en" }), TypeError);
-  await assert.rejects(async () => client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "en", inbox_key: "Not A Key" }), {
+  await assert.rejects(async () => client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "en", subject: "" }), TypeError);
+  await assert.rejects(async () => client.support.inboxConversation.start({ space_id: ids.space, id: conversationId, language: "en", inbox_key: "Not A Key", subject: "" }), {
     name: "TypeError",
     message: "A chat starts at an inbox: pass its inbox_key, an exact key",
   });
@@ -700,8 +700,8 @@ test("staff start a chat with a user, with or without files, and a reply carries
   const scan = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "scan.png", { type: "image/png" });
   const report = new File(["%PDF-1.4 %%EOF"], "report.pdf", { type: "application/pdf" });
   await api.startWithIdentity({ ...start, files: [scan, report] });
-  await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Evo slike.", delivery: "chat", files: [scan] });
-  await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", delivery: "chat", files: [] });
+  await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Evo slike.", media_ids: [], delivery: "chat", resolve: false, files: [scan] });
+  await api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", media_ids: [], delivery: "chat", resolve: false, files: [] });
   assert.deepEqual(calls.map(({ method, path }) => [method, path]), [
     ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/chats`],
     ["POST", `/v1/spaces/${SPACE_ID}/inbox-conversations/chats`],
@@ -715,10 +715,10 @@ test("staff start a chat with a user, with or without files, and a reply carries
   assert.deepEqual(calls[1].body.getAll("file-0").map((file) => file.name), ["scan.png"]);
   assert.deepEqual(calls[1].body.getAll("file-1").map((file) => file.name), ["report.pdf"]);
   assert.ok(calls[2].body instanceof FormData, "a reply with files is one multipart request");
-  assert.deepEqual(JSON.parse(calls[2].body.get("reply")), { id: promptId, newest_message_sequence: 2, text: "Evo slike.", delivery: "chat" });
+  assert.deepEqual(JSON.parse(calls[2].body.get("reply")), { id: promptId, newest_message_sequence: 2, text: "Evo slike.", media_ids: [], delivery: "chat", resolve: false });
   assert.equal(calls[2].body.get("file-0").name, "scan.png");
-  assert.deepEqual(calls[3].body, { id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", delivery: "chat" });
-  await assert.rejects(async () => api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Prazno.", delivery: "chat", files: [new File([], "empty.pdf")] }), {
+  assert.deepEqual(calls[3].body, { id: promptId, newest_message_sequence: 2, text: "Bez datoteka.", media_ids: [], delivery: "chat", resolve: false });
+  await assert.rejects(async () => api.reply({ space_id: SPACE_ID, conversation_id: conversationId, id: promptId, newest_message_sequence: 2, text: "Prazno.", media_ids: [], delivery: "chat", resolve: false, files: [new File([], "empty.pdf")] }), {
     name: "TypeError",
     message: "The file 'empty.pdf' is empty",
   });
@@ -836,12 +836,12 @@ test("staff write a note that only the team reads and answer by email and in the
   const both = messageRecord(staffReply("Your parcel ships today.", { ...emailDelivery, type: "chat_and_email" }), { id: promptId, sequence: 2 });
   const calls = recordFetch(context, (call) => ({ conversation: conversationRecord(), message: call.body.delivery === "note" ? note : both }));
   const api = support().inboxConversation;
-  const reply = { space_id: SPACE_ID, conversation_id: conversationId, newest_message_sequence: 6 };
+  const reply = { space_id: SPACE_ID, conversation_id: conversationId, newest_message_sequence: 6, media_ids: [], resolve: false };
   assert.deepEqual((await api.reply({ ...reply, id: messageId, text: "Call the courier first.", delivery: "note" })).message, note);
   assert.deepEqual((await api.reply({ ...reply, id: promptId, text: "Your parcel ships today.", delivery: "chat_and_email" })).message, both);
   assert.deepEqual(calls.map(({ body }) => body), [
-    { id: messageId, newest_message_sequence: 6, text: "Call the courier first.", delivery: "note" },
-    { id: promptId, newest_message_sequence: 6, text: "Your parcel ships today.", delivery: "chat_and_email" },
+    { id: messageId, newest_message_sequence: 6, media_ids: [], resolve: false, text: "Call the courier first.", delivery: "note" },
+    { id: promptId, newest_message_sequence: 6, media_ids: [], resolve: false, text: "Your parcel ships today.", delivery: "chat_and_email" },
   ]);
 });
 

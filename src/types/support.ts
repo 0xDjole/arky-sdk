@@ -940,7 +940,7 @@ export interface StartInboxConversationParams {
   id?: string;
   language: string;
   inbox_key: string;
-  subject?: string;
+  subject: string;
 }
 
 export interface StorefrontGetInboxConversationParams {
@@ -1004,7 +1004,7 @@ export interface SendInboxConversationMessageParams {
   conversation_id: string;
   id?: string;
   input: ChatInput;
-  media_ids?: string[];
+  media_ids: string[];
   prompt_message_id?: string;
 }
 
@@ -1106,7 +1106,7 @@ export interface StartEmailInboxConversationParams {
   subject: string;
   automation_node_id: string;
   text: string;
-  media_ids?: string[];
+  media_ids: string[];
 }
 
 export interface StartChatInboxConversationParams {
@@ -1182,9 +1182,9 @@ export interface ReplyInboxConversationParams {
   id: string;
   newest_message_sequence: number | null;
   text: string;
-  media_ids?: string[];
+  media_ids: string[];
   delivery: ReplyDeliveryName;
-  resolve?: boolean;
+  resolve: boolean;
   files?: File[];
 }
 

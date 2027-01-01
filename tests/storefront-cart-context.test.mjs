@@ -310,6 +310,7 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
   const confirmationId = "6b2d8f14-3a97-4c5e-b1f0-9d7e2a4c6b38";
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/quote")) return quoteRecord({ language: "en" });
+    if (call.path.endsWith("/future-delivery-quote")) return [];
     if (call.path.endsWith("/confirmation/precheck")) return { id: confirmationId };
     if (call.path.endsWith("/confirmation/review")) return { confirmation: { id: confirmationId }, quote: quoteRecord({ language: "en" }) };
     if (call.path.endsWith("/confirmation/challenges")) return { id: confirmationId };
@@ -330,6 +331,8 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
   cart.cart.set(cartRecord({ lines: [productLine] }));
   await cart.setBillingAddress({ billing_address: null });
   await cart.quote({ contact_email: "ana@example.test" });
+  const deliveryChoice = [{ cart_line_id: ids.line, deliveries: [] }];
+  await cart.quoteFutureDeliveries({ subscriptions: deliveryChoice });
   await store.arky.commerce.cart.precheck({ space_id: ids.space, id: ids.cart, market_id: ids.market, phone: null, email: "ana@example.test" });
   await store.arky.commerce.cart.review({
     space_id: ids.space,
@@ -386,6 +389,10 @@ test("initialized cart and confirmation calls send StorefrontScope query params 
   const quoteCall = calls.find((call) => call.path.endsWith("/quote"));
   assert.deepEqual(quoteCall.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
   assert.deepEqual(quoteCall.body, { contact_email: "ana@example.test" });
+  const futureQuoteCall = calls.find((call) => call.path.endsWith("/future-delivery-quote"));
+  assert.deepEqual(futureQuoteCall.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
+  assert.deepEqual(futureQuoteCall.body, { subscriptions: deliveryChoice });
+  assert.equal("language" in futureQuoteCall.body, false);
   const precheckCall = calls.find((call) => call.path.endsWith("/confirmation/precheck"));
   assert.deepEqual(precheckCall.query, { sales_channel_id: ids.channel, market_id: ids.market, language: "en" });
   assert.deepEqual(precheckCall.body, { phone: null, email: "ana@example.test" });

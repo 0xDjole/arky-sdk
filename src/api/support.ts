@@ -304,11 +304,10 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: Storefront
         if (typeof params.inbox_key !== "string" || !isValidKey(params.inbox_key)) {
           throw new TypeError("A chat starts at an inbox: pass its inbox_key, an exact key");
         }
-        const subject = params.subject ?? "";
         const send = (id: string) =>
           httpClient.post<StorefrontInboxConversationReply>(
             basePath(params.space_id),
-            { id, language: params.language, inbox_key: params.inbox_key, subject },
+            { id, language: params.language, inbox_key: params.inbox_key, subject: params.subject },
             options,
           );
         await writeContext?.prepareSession?.(params.space_id);
@@ -323,7 +322,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: Storefront
         return runDurableCreate({
           key: flows.pendingKey("conversation", `${params.space_id}:${params.inbox_key}`),
           label: "support conversation",
-          input: { space_id: params.space_id, language: params.language, inbox_key: params.inbox_key, subject },
+          input: { space_id: params.space_id, language: params.language, inbox_key: params.inbox_key, subject: params.subject },
           appId: () => flows.appId("conversation"),
           send,
           confirms: (reply, id) => reply.conversation.id === id,
@@ -406,7 +405,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: Storefront
             {
               id,
               input: params.input,
-              ...(params.media_ids !== undefined ? { media_ids: params.media_ids } : {}),
+              media_ids: params.media_ids,
               ...(params.prompt_message_id !== undefined ? { prompt_message_id: params.prompt_message_id } : {}),
             },
             options,
@@ -427,7 +426,7 @@ export function createSupportApi(apiConfig: ApiConfig, writeContext?: Storefront
             space_id: params.space_id,
             conversation_id: params.conversation_id,
             input: params.input,
-            media_ids: params.media_ids ?? null,
+            media_ids: params.media_ids,
             prompt_message_id: params.prompt_message_id ?? null,
           },
           appId: () => flows.appId("conversation message"),

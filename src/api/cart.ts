@@ -151,14 +151,17 @@ export const createCartApi = (apiConfig: ApiConfig) => {
     },
 
     quoteFutureDeliveries(
-      params: QuoteCartFutureDeliveriesParams,
+      params: Omit<QuoteCartFutureDeliveriesParams, "language"> & { language?: string },
       options?: TransportOptions<SubscriptionDeliveryOffers[]>,
     ): Promise<SubscriptionDeliveryOffers[]> {
       return action<SubscriptionDeliveryOffers[]>(
         params.space_id,
         params.id,
         "future-delivery-quote",
-        { language: params.language, subscriptions: params.subscriptions },
+        {
+          ...(params.language !== undefined ? { language: params.language } : {}),
+          subscriptions: params.subscriptions,
+        },
         options,
       );
     },

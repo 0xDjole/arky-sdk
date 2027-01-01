@@ -295,7 +295,7 @@ test("parent-carried client keeps durable write flows without opening visitor se
   const clinic = createArky({ apiUrl, ...fixedIdFactories, parentSession: { carrier: network.carrier } });
   const rec = await clinic.content.collectionRecord.create({ space_id: ids.space, collection_id: ids.form, key: "intake", fields: [] });
   assert.ok(rec.id);
-  const conv = await clinic.support.inboxConversation.start({ space_id: ids.space, inbox_key: "chat", language: "en" });
+  const conv = await clinic.support.inboxConversation.start({ space_id: ids.space, inbox_key: "chat", language: "en", subject: "" });
   assert.ok(conv.conversation.id);
   await clinic.actions.track({ space_id: ids.space, key: "search", data: { q: "x" } });
   assert.equal(calls.some((call) => call.path.endsWith("/auth/anonymous")), false);
@@ -658,7 +658,7 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   await api.identities.startRecovery({ space_id: ids.space, session_id: ids.picked, identity_id: ids.user, action: { type: "reset_pin" }, channel: { type: "email", email: "recover@example.test", language: "en" } });
   await api.support.inboxConversation.createInvite({ space_id: ids.space, conversation_id: ids.cart, id: ids.line, target: { type: "identity", identity_id: ids.user } });
   await api.support.inboxConversation.redeemInvite({ space_id: ids.space, token: "arky_cinv_abc" });
-  await api.support.inboxConversation.reply({ space_id: ids.space, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "note" });
+  await api.support.inboxConversation.reply({ space_id: ids.space, conversation_id: ids.cart, id: ids.otherLine, newest_message_sequence: 1, text: "Internal", media_ids: [], delivery: "note", resolve: false });
 
   assert.deepEqual(
     calls.map((call) => [call.method, call.path]),
@@ -689,6 +689,6 @@ test("new 0.34.0 operator, subscription, me.cartConfirmations, provider, deletio
   assert.deepEqual(calls[12].body.channel, { type: "email", email: "recover@example.test", language: "en" });
   assert.deepEqual(calls[13].body, { id: ids.line, target: { type: "identity", identity_id: ids.user } });
   assert.deepEqual(calls[14].body, { token: "arky_cinv_abc" });
-  assert.deepEqual(calls[15].body, { id: ids.otherLine, newest_message_sequence: 1, text: "Internal", delivery: "note" });
+  assert.deepEqual(calls[15].body, { id: ids.otherLine, newest_message_sequence: 1, text: "Internal", media_ids: [], delivery: "note", resolve: false });
   assert.equal("transferMinimum" in api.commerce.subscription, false);
 });

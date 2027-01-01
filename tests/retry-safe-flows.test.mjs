@@ -162,11 +162,11 @@ test("support start and send reuse their factory ids after a lost answer", async
     };
   });
   const client = clientApi(idSequence(conversationId, messageId));
-  await assert.rejects(client.support.inboxConversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" }), /Lost response/);
-  const started = await client.support.inboxConversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default" });
+  await assert.rejects(client.support.inboxConversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default", subject: "" }), /Lost response/);
+  const started = await client.support.inboxConversation.start({ space_id: storefrontIdentity.spaceId, language: "en", inbox_key: "default", subject: "" });
   assert.equal(started.conversation.id, conversationId);
   lose = true;
-  const send = { space_id: storefrontIdentity.spaceId, conversation_id: conversationId, input: { type: "text", text: "Hi" } };
+  const send = { space_id: storefrontIdentity.spaceId, conversation_id: conversationId, input: { type: "text", text: "Hi" }, media_ids: [] };
   await assert.rejects(client.support.inboxConversation.sendMessage(send), /Lost response/);
   const sent = await client.support.inboxConversation.sendMessage(send);
   assert.equal(sent.messages[0].id, messageId);

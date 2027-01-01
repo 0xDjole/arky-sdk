@@ -1,4 +1,4 @@
-export const SDK_VERSION = "0.46.1";
+export const SDK_VERSION = "0.46.3";
 
 export const DEFAULT_API_URL = "https://api.arky.io";
 

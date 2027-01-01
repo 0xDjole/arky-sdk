@@ -196,13 +196,16 @@ const reply: ReplyInboxConversationParams = {
   id: "2a6d8f13-9c47-4e05-b1a8-6f3e0c2d7b95",
   newest_message_sequence: 4,
   text: "On it",
+  media_ids: [],
   delivery: "chat",
+  resolve: false,
 };
 const send: SendInboxConversationMessageParams = {
   space_id: filters.space_id,
   conversation_id: "conversation",
   id: "2a6d8f13-9c47-4e05-b1a8-6f3e0c2d7b95",
   input: { type: "email_contact", contact: { email: "buyer@example.test", language: "en" } },
+  media_ids: [],
 };
 const emailRule = "5e1a9c37-4b28-4d60-8f13-2c7a6e0b9d45";
 const returnsRule = "7a3c5e9b-1d2f-4b6c-8e0a-2c4e6a8b0d13";
@@ -471,7 +474,8 @@ export type SupportContracts = [
   Assert<RequiredField<ReplyInboxConversationParams, "id">>,
   Assert<RequiredField<ReplyInboxConversationParams, "newest_message_sequence">>,
   Assert<Equal<ReplyInboxConversationParams["newest_message_sequence"], number | null>>,
-  Assert<OptionalField<ReplyInboxConversationParams, "resolve">>,
+  Assert<RequiredField<ReplyInboxConversationParams, "media_ids">>,
+  Assert<RequiredField<ReplyInboxConversationParams, "resolve">>,
   Assert<RequiredField<ReplyInboxConversationParams, "delivery">>,
   Assert<Missing<ReplyInboxConversationParams, "message_id">>,
   Assert<Equal<InboxStepTypeName, "branch_working_hours" | "branch_calendar_hours" | "move_inbox" | "hand_over_to_space" | "peer_chat" | "resolve" | "message" | "choice" | "input_text" | "input_phone" | "input_email" | "upgrade_to_email" | "send_email" | "branch_identity" | "branch_record" | "branch_json" | "run_function" | "say_speak" | "say_play" | "menu_speak" | "menu_play" | "ring" | "agent" | "message_agent" | "voice_agent" | "web_voice_agent">>,
@@ -504,6 +508,7 @@ export type SupportContracts = [
   Assert<Equal<keyof StorefrontGetInboxConversationParams, "space_id" | "id">>,
   Assert<RequiredField<StartInboxConversationParams, "language">>,
   Assert<RequiredField<StartInboxConversationParams, "inbox_key">>,
+  Assert<RequiredField<StartInboxConversationParams, "subject">>,
   Assert<Equal<StartInboxConversationParams["inbox_key"], string>>,
   Assert<Missing<StartInboxConversationParams, "flow_key" | "channel_key">>,
   Assert<Missing<StorefrontGetInboxConversationParams, "support_token">>,
@@ -529,6 +534,7 @@ export type SupportContracts = [
   Assert<Equal<Extract<InboxStepType, { type: "agent" }>["config"], AgentStepConfig>>,
   Assert<Equal<CallFailureReason, "agent_not_ready" | "month_limit_reached" | "too_many_calls" | "caller_called_too_often" | "agent_no_answer" | "agent_refused" | "prompt_media_missing" | "step_missing">>,
   Assert<Equal<SendInboxConversationMessageParams["input"], ChatInput>>,
+  Assert<RequiredField<SendInboxConversationMessageParams, "media_ids">>,
   Assert<OptionalField<SendInboxConversationMessageParams, "prompt_message_id">>,
   Assert<Equal<StorefrontInboxConversationMessageType["type"], "chat" | "record" | "received_email" | "step_prompt" | "step_email" | "space_reply" | "agent_reply" | "received_sms" | "received_whats_app" | "received_instagram" | "call">>,
   Assert<Equal<Extract<StorefrontInboxConversationMessageType, { type: "chat" }>, { type: "chat"; text: string; identity_id: string; acting: Acting; media_ids: string[] }>>,

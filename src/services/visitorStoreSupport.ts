@@ -775,9 +775,14 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     }
     const target: StorefrontQuoteCartFutureDeliveriesParams = params;
     await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
-    const { scopeQuery } = quoteScopeQuery(target);
+    const { isStore, scopeQuery } = quoteScopeQuery(target);
     return baseCart.quoteFutureDeliveries(
-      target,
+      {
+        space_id: target.space_id,
+        id: target.id,
+        ...(isStore ? {} : { language: target.language }),
+        subscriptions: target.subscriptions,
+      },
       withCartOptions<SubscriptionDeliveryOffers[]>(target, options, scopeQuery),
     );
   }
