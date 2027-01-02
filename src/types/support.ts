@@ -12,7 +12,6 @@ import type { LocationScope } from "./permissionFilter";
 import type { AiModel, IdentityCondition, JsonCondition, JsonTransformValue } from "./automation";
 import type {
   Acting,
-  AttachedRecord,
   ContactName,
   EmailContact,
   LocalizedText,
@@ -25,6 +24,8 @@ import type {
   SortDirection,
   TimeRange,
 } from "./common";
+import type { CartBookingSession } from "./cart";
+import type { ReturnReason } from "./return";
 import type { StoredEmail } from "./user";
 import type { PrivateFileLink, QueryMode } from "./content";
 import type { FieldQueryOperation } from "./field";
@@ -66,7 +67,7 @@ export interface VoiceMenuOption {
   next_step_key: string;
 }
 
-export type CallRecordingSetting = { type: "off" } | { type: "keep"; period: Days };
+export type CallRecordingSetting = { type: "off" } | { type: "keep"; period: Days; notice: LocalizedText };
 
 export type CallVoice = { type: "eleven_labs"; provider_id: string; voice_id: string };
 
@@ -291,7 +292,7 @@ export interface InboxStepInput {
   type: InboxStepType;
 }
 
-export type InboxChannelStatus = "active" | "paused";
+export type InboxChannelStatus = { type: "active" } | { type: "paused" };
 
 export interface InboxChannel {
   id: string;
@@ -341,17 +342,17 @@ export interface InboxSummary {
 }
 
 export type WaitingReason =
-  | "direct"
-  | "hand_over"
-  | "callback_requested"
-  | "reopened"
-  | "snooze_expired"
-  | "reply_not_sent";
+  | { type: "direct" }
+  | { type: "hand_over" }
+  | { type: "callback_requested" }
+  | { type: "reopened" }
+  | { type: "snooze_expired" }
+  | { type: "reply_not_sent" };
 
 export type InboxConversationState =
   | { type: "flow"; step_id: string }
   | { type: "agent"; step_id: string }
-  | { type: "waiting_for_space"; reason: WaitingReason }
+  | { type: "waiting_for_space"; reason: WaitingReason; since: EpochMilliseconds }
   | { type: "waiting_for_party" }
   | { type: "peer_chat" }
   | { type: "snoozed"; until: EpochMilliseconds }
@@ -370,7 +371,8 @@ export type InboxConversationType =
   | { type: "whats_app"; provider_id: string; number: string; last_inbound_at: EpochMilliseconds }
   | { type: "instagram"; provider_id: string; igsid: string }
   | { type: "phone_call" }
-  | { type: "web_voice"; language: string };
+  | { type: "web_voice"; language: string }
+  | { type: "erased" };
 
 export type ReadPosition = { type: "unread" } | { type: "through"; sequence: number };
 
@@ -380,11 +382,19 @@ export type InboxConversationParticipant =
 
 export type InboxConversationAssignee = { type: "none" } | { type: "identity"; identity_id: string };
 
-export interface CompletedExtraction {
-  step_id: string;
-  extract_key: string;
-  record_id: string;
+export interface RefusedValue {
+  field_key: string;
+  value: string;
 }
+
+export type CompletedExtraction =
+  | { type: "saved"; part_from: number; step_id: string; extract_key: string; record_id: string }
+  | { type: "nothing_to_save"; part_from: number; step_id: string; extract_key: string }
+  | { type: "fields_missing"; part_from: number; step_id: string; extract_key: string; field_keys: string[] }
+  | { type: "values_refused"; part_from: number; step_id: string; extract_key: string; values: RefusedValue[] }
+  | { type: "record_refused"; part_from: number; step_id: string; extract_key: string; code: string }
+  | { type: "no_usable_answer"; part_from: number; step_id: string; extract_key: string }
+  | { type: "record_deleted"; part_from: number; step_id: string; extract_key: string };
 
 export type ConversationInput =
   | { type: "answer"; text: string }
@@ -404,6 +414,7 @@ export interface InboxConversation {
   subject: OptionalText;
   type: InboxConversationType;
   state: InboxConversationState;
+  part_from: number;
   participants: Record<string, InboxConversationParticipant>;
   assignee: InboxConversationAssignee;
   context: InboxConversationContext;
@@ -497,15 +508,20 @@ export type StepPromptContent =
   | { type: "input_email"; text: string }
   | { type: "upgrade_to_email"; text: string };
 
-export interface EmailLeftOutAttachment {
+export type LeftOutReason =
+  | { type: "over_limit" }
+  | { type: "media_limit_reached" }
+  | { type: "unavailable" };
+
+export interface LeftOutAttachment {
   file_name: string;
-  reason: "over_limit" | "unavailable";
+  reason: LeftOutReason;
 }
 
 export interface AgentOrderLine {
   price_id: string;
   quantity: number;
-  record: AttachedRecord;
+  record_ids: string[];
 }
 
 export type AgentOrderDestination =
@@ -515,6 +531,8 @@ export type AgentOrderDestination =
 export interface AgentReturnLine {
   order_line_id: string;
   quantity: number;
+  reason: ReturnReason;
+  note: OptionalText;
 }
 
 export interface AgentBookingTerms {
@@ -538,9 +556,11 @@ export type AgentCommand =
       terms: AgentBookingTerms;
       location_id: string;
       interval: TimeRange;
+      guests: number;
       picks: BookingPick[];
+      pass_session: CartBookingSession;
       contact_name: ContactName;
-      record: AttachedRecord;
+      record_ids: string[];
       delivery: BookingDelivery;
     }
   | {
@@ -564,7 +584,6 @@ export type AgentCommand =
       type: "request_return";
       order_id: string;
       items: AgentReturnLine[];
-      reason: string;
     }
   | {
       type: "cancel_subscription";
@@ -699,9 +718,10 @@ export type CallTransfer =
   | { type: "unknown"; to: string; error: ProviderEffectError };
 
 export type CallRecording =
-  | { type: "none" }
   | { type: "starting"; claim: ProviderOperationClaim }
+  | { type: "unknown"; error: ProviderEffectError }
   | { type: "waiting"; provider_recording_id: string; delete_at: EpochMilliseconds }
+  | { type: "media_limit_reached"; provider_recording_id: string; delete_at: EpochMilliseconds }
   | { type: "copy_failed"; provider_recording_id: string; failed_at: EpochMilliseconds; delete_at: EpochMilliseconds }
   | { type: "stored"; media_id: string; delete_at: EpochMilliseconds }
   | { type: "deleted"; at: EpochMilliseconds }
@@ -718,7 +738,7 @@ export type CallSource =
       turn: number;
       ring: CallRing;
       transfer: CallTransfer;
-      recording: CallRecording;
+      recordings: CallRecording[];
     }
   | {
       type: "web_anonymous";
@@ -752,9 +772,24 @@ export interface Call {
   failure: CallFailure;
 }
 
+export type AgentFunctionState =
+  | { type: "started" }
+  | { type: "done"; output: string }
+  | { type: "failed"; code: string }
+  | { type: "unknown"; code: string };
+
 export type InboxConversationMessageType =
   | { type: "chat"; identity_id: string; acting: Acting; text: string; media_ids: string[] }
   | { type: "record"; collection_id: string; record_id: string }
+  | { type: "agent_record"; collection_id: string; record_id: string }
+  | {
+      type: "agent_function";
+      step_id: string;
+      request_message_id: string;
+      automation_id: string;
+      input: string;
+      state: AgentFunctionState;
+    }
   | { type: "step_prompt"; step_id: string; prompt: StepPromptContent }
   | { type: "step_email"; step_id: string; automation_node_id: string; email: ReplyEmail }
   | {
@@ -778,7 +813,7 @@ export type InboxConversationMessageType =
       text: string;
       email: ReceivedEmail;
       media_ids: string[];
-      left_out_attachments: EmailLeftOutAttachment[];
+      left_out_attachments: LeftOutAttachment[];
       reply_link: OutgoingReplyLink;
       visible_in_chat: boolean;
     }
@@ -787,7 +822,7 @@ export type InboxConversationMessageType =
       provider_message_id: string;
       text: string;
       media_ids: string[];
-      left_out_attachments: EmailLeftOutAttachment[];
+      left_out_attachments: LeftOutAttachment[];
       reply_link: OutgoingReplyLink;
     }
   | {
@@ -795,7 +830,7 @@ export type InboxConversationMessageType =
       provider_message_id: string;
       text: string;
       media_ids: string[];
-      left_out_attachments: EmailLeftOutAttachment[];
+      left_out_attachments: LeftOutAttachment[];
       reply_link: OutgoingReplyLink;
     }
   | {
@@ -803,7 +838,7 @@ export type InboxConversationMessageType =
       provider_message_id: string;
       text: string;
       media_ids: string[];
-      left_out_attachments: EmailLeftOutAttachment[];
+      left_out_attachments: LeftOutAttachment[];
     }
   | { type: "call"; call: Call };
 
@@ -859,7 +894,7 @@ export interface StorefrontInboxConversation {
   subject: OptionalText;
   type: StorefrontInboxConversationType;
   state: InboxConversationStateName;
-  user_read: ReadPosition;
+  identity_read: ReadPosition;
   unread: boolean;
   newest_message_at: EpochMilliseconds;
   created_at: EpochMilliseconds;
@@ -888,6 +923,7 @@ export type StorefrontCallOutcome =
 export type StorefrontInboxConversationMessageType =
   | { type: "chat"; text: string; identity_id: string; acting: Acting; media_ids: string[] }
   | { type: "record"; collection_id: string; record_id: string }
+  | { type: "agent_record"; collection_id: string; record_id: string }
   | { type: "received_email"; text: string; media_ids: string[] }
   | { type: "step_prompt"; step_id: string; prompt: StepPromptContent }
   | { type: "step_email"; step_id: string; automation_node_id: string }
@@ -951,16 +987,6 @@ export interface StorefrontGetInboxConversationParams {
 export interface StorefrontFindInboxConversationsParams {
   space_id: string;
   index: string;
-  statuses?: InboxConversationStateName[];
-  contact?: InboxConversationContactName;
-  inbox_id?: string;
-  identity_id?: string;
-  assigned_identity_id?: string;
-  participant_identity_id?: string;
-  unassigned?: boolean;
-  query?: string;
-  sort_field?: "newest_message_at" | "created_at" | "updated_at";
-  sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
 }

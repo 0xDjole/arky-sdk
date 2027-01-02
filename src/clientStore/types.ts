@@ -10,7 +10,7 @@ import type {
   CartDeliveryDestination,
   CartDeliveryDestinationInput,
   CartDeliveryInput,
-  CartLineInput,
+  StorefrontCartLineInput,
   CartSubscriptionDeliveries,
   StorefrontCartQuote,
   CheckoutPaymentChoice,
@@ -25,7 +25,7 @@ import type {
   CheckoutCodeMethod,
 } from "../types/checkoutPolicy";
 import type { StorefrontPrice } from "../types/price";
-import type { CheckoutPaymentAction, StorefrontSavedCardSetupStart, Payment } from "../types/payment";
+import type { CheckoutPaymentAction, StorefrontPaymentMethodSetupStart, Payment } from "../types/payment";
 import type { PaymentOutcome } from "../utils/paymentOutcome";
 import type {
   AvailabilityResponse,
@@ -54,7 +54,7 @@ export interface ArkyCartCreateParams {
   place_of_sale?: PlaceOfSale;
 }
 
-export type ArkyAddLineParams = Omit<CartLineInput, "id"> & { id?: string };
+export type ArkyAddLineParams = Omit<StorefrontCartLineInput, "id"> & { id?: string };
 
 export interface ArkyRemoveLineParams {
   cart_line_id: string;
@@ -159,8 +159,8 @@ export interface ArkyPlacedCheckout {
   number: string | null;
   payment_id: string | null;
   payment_action: CheckoutPaymentAction;
-  saved_card_id: string | null;
-  payment_method_setup: StorefrontSavedCardSetupStart | null;
+  payment_method_id: string | null;
+  payment_method_setup: StorefrontPaymentMethodSetupStart | null;
 }
 
 export type ArkyCheckoutErrorCode =

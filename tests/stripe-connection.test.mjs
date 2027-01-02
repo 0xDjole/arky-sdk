@@ -26,7 +26,7 @@ function stripeOption(webhook = { type: "not_configured" }) {
     space_id: SPACE_ID,
     key: "stripe",
     status: "active",
-    type: { type: "stripe", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 2, account_id: "acct_merchant", environment: "test", publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook, saved_card_terms: savedCardTerms },
+    type: { type: "stripe", provider_id: PROVIDER_ID, provider_status: "active", provider_updated_at: 2, account_id: "acct_merchant", environment: "test", publishable_key: "pk_test_merchant", charges_enabled: true, account_checked_at: 2, webhook, payment_method_terms: savedCardTerms },
     created_at: 1,
     updated_at: 2,
   };
@@ -51,7 +51,7 @@ test("Stripe is connected with the merchant's own keys under an app-picked id, e
   await api.saveStripeWebhookSecret({ space_id: SPACE_ID, id, expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 });
   await api.replaceStripeKeys({ space_id: SPACE_ID, id, expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" });
   await api.refreshStripe({ space_id: SPACE_ID, id, expected_updated_at: 5 });
-  assert.deepEqual(await admin().space.paymentOption.createStripe({ space_id: SPACE_ID, provider_id: id, id: ids.paymentOption, key: "stripe", status: "active", saved_card_terms: savedCardTerms }), stripeOption());
+  assert.deepEqual(await admin().space.paymentOption.createStripe({ space_id: SPACE_ID, provider_id: id, id: ids.paymentOption, key: "stripe", status: "active", payment_method_terms: savedCardTerms }), stripeOption());
   const base = `/v1/spaces/${SPACE_ID}/space-providers/stripe`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", base, { type: "real", id, restricted_key: "rk_test_merchant", publishable_key: "pk_test_merchant" }],
@@ -59,7 +59,7 @@ test("Stripe is connected with the merchant's own keys under an app-picked id, e
     ["PUT", `${base}/${id}/webhook-secret`, { expected_updated_at: 3, signing_secret: "whsec_next", previous_secret_expires_at: 1_700_000_000_000 }],
     ["PUT", `${base}/${id}/secret`, { expected_updated_at: 4, restricted_key: "rk_test_next", publishable_key: "pk_test_next" }],
     ["POST", `${base}/${id}/refresh`, { expected_updated_at: 5 }],
-    ["POST", `/v1/spaces/${SPACE_ID}/payment-options/stripe`, { provider_id: id, id: ids.paymentOption, key: "stripe", status: "active", saved_card_terms: savedCardTerms }],
+    ["POST", `/v1/spaces/${SPACE_ID}/payment-options/stripe`, { provider_id: id, id: ids.paymentOption, key: "stripe", status: "active", payment_method_terms: savedCardTerms }],
   ]);
 });
 
@@ -107,7 +107,7 @@ test("Stripe steps keep the explicit space they were called with and refuse an i
       message: "The space provider id must be a canonical UUID v4 picked by the app",
     });
   }
-  const option = { space_id: SPACE_ID, provider_id: PROVIDER_ID, id: ids.paymentOption, key: "stripe", status: "active", saved_card_terms: savedCardTerms };
+  const option = { space_id: SPACE_ID, provider_id: PROVIDER_ID, id: ids.paymentOption, key: "stripe", status: "active", payment_method_terms: savedCardTerms };
   for (const id of [undefined, "option/one", ids.paymentOption.toUpperCase()]) {
     await assert.rejects(async () => client.space.paymentOption.createStripe({ ...option, id }), {
       name: "TypeError",
@@ -127,12 +127,12 @@ test("Stripe steps keep the explicit space they were called with and refuse an i
 test("editing Stripe wording sends its exact languages and version without changing merchant keys", async (context) => {
   const changedTerms = { type: "enabled", terms: { bs: "Nova izričita saglasnost.\n\nSamo ugovorene obnove." } };
   const option = stripeOption();
-  const result = { ...option, type: { ...option.type, saved_card_terms: changedTerms } };
+  const result = { ...option, type: { ...option.type, payment_method_terms: changedTerms } };
   const calls = recordFetch(context, () => result);
   const api = admin().space.paymentOption;
-  assert.deepEqual(await api.update({ space_id: SPACE_ID, id: ids.paymentOption, expected_updated_at: 7, status: "active", saved_card_terms: changedTerms }), result);
+  assert.deepEqual(await api.update({ space_id: SPACE_ID, id: ids.paymentOption, expected_updated_at: 7, status: "active", payment_method_terms: changedTerms }), result);
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["PUT", `/v1/spaces/${SPACE_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 7, status: "active", saved_card_terms: changedTerms }],
+    ["PUT", `/v1/spaces/${SPACE_ID}/payment-options/${ids.paymentOption}`, { expected_updated_at: 7, status: "active", payment_method_terms: changedTerms }],
   ]);
 });
 

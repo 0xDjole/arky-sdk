@@ -124,6 +124,13 @@ export interface SelectedUnit {
 
 export type RentalIssueStatus = { type: "included" } | { type: "cancelled" } | { type: "moved" };
 
+export type FulfillmentLot = {
+  type: "reference";
+  inventory_item_id: string;
+  quantity: number;
+  reference: string;
+};
+
 export type FulfillmentLineType =
   | {
       type: "order_product";
@@ -133,7 +140,7 @@ export type FulfillmentLineType =
       moved_units: UnitSpan[];
     }
   | { type: "rental_issue"; rental_id: string; status: RentalIssueStatus }
-  | { type: "rental_replacement"; rental_id: string; grant_version_id: string };
+  | { type: "rental_replacement"; rental_id: string; inventory_item_id: string };
 
 export interface FulfillmentLine {
   id: string;
@@ -142,7 +149,7 @@ export interface FulfillmentLine {
   position: number;
   type: FulfillmentLineType;
   selected_units: SelectedUnit[];
-  lot_reference: OptionalText;
+  lots: FulfillmentLot[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -206,12 +213,12 @@ export interface FulfillmentSplitLine {
 export interface FulfillmentPackLine {
   fulfillment_line_id: string;
   selected_units: SelectedUnit[];
-  lot_reference: OptionalText;
+  lots: FulfillmentLot[];
 }
 
-export interface FulfillmentLotReference {
+export interface FulfillmentLineLots {
   fulfillment_line_id: string;
-  lot_reference: string;
+  lots: FulfillmentLot[];
 }
 
 export type FulfillmentCommand =
@@ -234,8 +241,8 @@ export type FulfillmentCommand =
       type: "fulfill";
       timing: FulfillmentExecutionTiming;
       notify_party: boolean;
-      trackings?: Tracking[];
-      lot_references?: FulfillmentLotReference[];
+      trackings: Tracking[];
+      lots: FulfillmentLineLots[];
     };
 
 export interface GetFulfillmentParams {

@@ -220,6 +220,9 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
           expected_updated_at: params.expected_updated_at,
           api_key: params.api_key,
           webhook_secret: params.webhook_secret ?? null,
+          ...(params.previous_secret_expires_at !== undefined
+            ? { previous_secret_expires_at: params.previous_secret_expires_at }
+            : {}),
         },
         options,
       );
@@ -301,7 +304,13 @@ export const createProviderApi = (apiConfig: ApiConfig) => {
     replaceTwilioAuthToken(params: ReplaceTwilioAuthTokenParams, options?: RequestOptions): Promise<Provider> {
       return apiConfig.httpClient.put<Provider>(
         spacePath(params.space_id, `${collection}/twilio/${segment(params.id)}/secret`),
-        { expected_updated_at: params.expected_updated_at, auth_token: params.auth_token },
+        {
+          expected_updated_at: params.expected_updated_at,
+          auth_token: params.auth_token,
+          ...(params.previous_secret_expires_at !== undefined
+            ? { previous_secret_expires_at: params.previous_secret_expires_at }
+            : {}),
+        },
         options,
       );
     },

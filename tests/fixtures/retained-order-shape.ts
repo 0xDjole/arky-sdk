@@ -20,16 +20,14 @@ const billingAddress: PostalAddress = {
 
 const productMoney: LineMoney = {
   unit_price: 1000,
-  discounts: [{ promotion_id: "promotion", amount: 100 }],
-  desk_discount: 0,
-  tax: { tax_category_id: "standard", treatment: { type: "zero_rated", reason: "synthetic fixture" } },
+  discounts: [{ type: "promotion", promotion_id: "promotion", amount: 100 }],
+  tax: { tax_category_id: "standard", country: "US", state: optionalText(null), treatment: { type: "zero_rated", reason: "synthetic fixture" } },
 };
 
 const bookingMoney: LineMoney = {
   unit_price: 2000,
   discounts: [],
-  desk_discount: 0,
-  tax: { tax_category_id: "services", treatment: { type: "not_taxable", reason: "synthetic fixture" } },
+  tax: { tax_category_id: "services", country: "US", state: optionalText(null), treatment: { type: "not_taxable", reason: "synthetic fixture" } },
 };
 
 export const typedRetainedOrder: Order = {
@@ -60,7 +58,6 @@ export const typedRetainedOrder: Order = {
     {
       id: "3e956b8d-efc3-42e6-a5c1-9fb38ea840fa",
       space_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
-      space_type: { type: "live" },
       order_id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
       position: 0,
       type: {
@@ -76,7 +73,7 @@ export const typedRetainedOrder: Order = {
         grant_draws: [],
         allocations: [{ units: { first_unit: 0, quantity: 1 }, place: { type: "billing" }, unit_money: productMoney }],
         document_item: { type: "named", name: "Consultation credit", unit: "pcs" },
-        status: { type: "confirmed" },
+        status: { type: "confirmed", at: placedAt },
       },
       created_at: placedAt,
       updated_at: placedAt,
@@ -84,7 +81,6 @@ export const typedRetainedOrder: Order = {
     {
       id: "19f4bc18-4259-46b8-b5ef-3579d1dac971",
       space_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
-      space_type: { type: "live" },
       order_id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
       position: 1,
       type: {
@@ -119,7 +115,6 @@ export const typedRetainedOrder: Order = {
     {
       id: "6ef796c1-e503-4679-b0d7-79966c193ca2",
       space_id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18",
-      space_type: { type: "live" },
       order_id: "4a2c7c0d-4389-4aae-b3d7-02ff834a024d",
       position: 2,
       type: {
@@ -136,7 +131,7 @@ export const typedRetainedOrder: Order = {
         application: { type: "applied", at: placedAt },
         switch: { type: "none" },
         revocation: { type: "not_revoked" },
-        status: { type: "confirmed" },
+        status: { type: "confirmed", at: placedAt },
         access_offering: { id: "e4c8a2f6-1b73-4d95-a0e7-5f2c9b6d3a18", key: "plans" },
         access: { id: "7b2a6c90-1e45-4f80-9a12-3d5c7e9b0a12", key: "consultation-plan" },
       },
@@ -148,7 +143,7 @@ export const typedRetainedOrder: Order = {
   delivery_step: "none",
   currency: "usd",
   promotions: [{ promotion_id: "promotion", promotion_key: "spring", activation: { type: "code", promotion_code_id: "code", code: "SPRING" } }],
-  discount: { type: "none" },
+  discounts: [],
   billing_address: { type: "address", address: billingAddress },
   language: "en",
   created_at: placedAt,
@@ -177,6 +172,7 @@ export const typedCompanyLocationOrder: Order = {
   source: {
     type: "space",
     cart_id: "9f1b6e23-e2ea-4ab9-a1b7-eaaf550ddf41",
+    actor: { type: "identity", identity_id: "6c1f4e2a-9b37-4d85-a0c6-2e7b9d1f3a58" },
     identity_match: { type: "existing_confirmed" },
   },
   party: {
@@ -191,7 +187,7 @@ export const typedCompanyLocationOrder: Order = {
     type: "on_account",
     payment_option_id: "5b8c1e47-3d29-4a6f-9c15-7e0d2f4a8b31",
     terms: { type: "net", term: 30 },
-    due_at: epochMilliseconds(1791462000000),
+    due_on: "2026-10-08",
     approval: { type: "manual", reason: "One-time Net30 for the location" },
   },
 };

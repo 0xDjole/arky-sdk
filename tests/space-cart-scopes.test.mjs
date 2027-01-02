@@ -33,11 +33,11 @@ const addressA = { name: "Ana", company: null, street1: "Main 1", street2: null,
 const addressB = { ...addressA, street1: "Side 2" };
 
 function productLine(id, variantId, quantity = 1) {
-  return { id, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: variantId, quantity } };
+  return { id, record_ids: [], type: { type: "product", price_id: ids.price, product_id: ids.product, variant_id: variantId, quantity } };
 }
 
 function productInput(variantId, quantity = 1) {
-  return { price_id: ids.price, type: { type: "product", variant_id: variantId, quantity } };
+  return { record_ids: [], type: { type: "product", price_id: ids.price, variant_id: variantId, quantity } };
 }
 
 function quoteLine(lineId, productId, variantId, profile) {
@@ -128,7 +128,7 @@ test("addLine takes its line id from the factory when none is given", async (con
   const cart = arky.commerce.cart({ party: user });
   await cart.create({ id: ids.cart });
   await cart.addLine(productInput(ids.variant));
-  assert.deepEqual(calls[1].body.line, { id: factoryId(5), price_id: ids.price, record_ids: [], type: { type: "product", variant_id: ids.variant, quantity: 1 } });
+  assert.deepEqual(calls[1].body.line, { id: factoryId(5), record_ids: [], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 1 } });
   assert.equal(cart.item_count.get(), 1);
 });
 
@@ -177,7 +177,7 @@ test("a cart write whose answer is lost drops the cart view, so ensure reads the
   ]);
   assert.equal(calls[1].body.expected_updated_at, 1_700_000_000_001);
   assert.equal(calls[3].body.expected_updated_at, 1_700_000_000_002);
-  assert.deepEqual(calls[3].body.lines, [{ id: factoryId(1), price_id: ids.price, record_ids: [], type: { type: "product", variant_id: ids.variant, quantity: 2 } }]);
+  assert.deepEqual(calls[3].body.lines, [{ id: factoryId(1), record_ids: [], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 2 } }]);
 });
 
 test("a write refused for a changed cart drops the view too, while a refused input keeps it", async (context) => {
@@ -528,8 +528,8 @@ test("the quote names the forms each line still needs, and setLineRecords gives 
     market_id: ids.market,
     expected_updated_at: 1_700_000_000_001,
     lines: [
-      { id: ids.line, price_id: ids.price, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 2 } },
-      { id: ids.otherLine, price_id: ids.price, record_ids: [], type: { type: "product", variant_id: otherVariant, quantity: 1 } },
+      { id: ids.line, record_ids: [ids.submission], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 2 } },
+      { id: ids.otherLine, record_ids: [], type: { type: "product", price_id: ids.price, variant_id: otherVariant, quantity: 1 } },
     ],
   });
   assert.deepEqual(cart.forms.get(), []);

@@ -33,7 +33,7 @@ const notHeldByAdmin: readonly AccessRuleTypeName[] = [
   "company_profile",
   "company_locations",
   "company_access_grants",
-  "company_saved_cards",
+  "company_payment_methods",
   "company_place_orders",
   "company_join_subscriptions",
   "company_digital_products",

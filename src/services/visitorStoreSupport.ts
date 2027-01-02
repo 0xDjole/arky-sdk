@@ -26,6 +26,7 @@ import type {
   ClearCartParams,
   StorefrontAddCartLineParams,
   StorefrontCart,
+  StorefrontCartLineInput,
   FindStorefrontCartOffersParams,
   StorefrontCartQuote,
   StorefrontCheckoutAcceptance,
@@ -206,9 +207,10 @@ function isStaffCreateCartParams(params: CreateCartParams | StorefrontCreateCart
   );
 }
 
-function isStaffCartLine({ type }: CartLineInput): boolean {
+function isStaffCartLine({ type }: CartLineInput | StorefrontCartLineInput): boolean {
   return (
-    (type.type === "booking" && type.allow_overbook === true) ||
+    type.type === "custom" ||
+    (type.type === "booking" && "checks" in type && type.checks !== undefined) ||
     (type.type === "subscription" && type.start.type === "amend")
   );
 }
@@ -572,7 +574,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
                 id: params.id,
                 expected_updated_at: params.expected_updated_at,
                 line: clientCartLine(params.line),
-              },
+              } as unknown as AddCartLineParams,
               requestOptions,
             ),
           options,
@@ -612,9 +614,8 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
   }
 
   function quoteScopeQuery(target: { space_id: string; id: string; market_id?: string; language: string }) {
-    const isStore = storeCartScopes.get(cartApi)?.spaceId === target.space_id;
     const place = cartPlaceQuery(target.space_id, target.id, target.market_id);
-    return { isStore, scopeQuery: isStore ? { ...place, language: target.language } : place };
+    return { ...place, language: target.language };
   }
 
   function getCart(params: StorefrontGetCartParams & { token: string | null }, options?: RequestOptions): Promise<StorefrontCart>;
@@ -686,7 +687,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
       isStaffCartLine(params.line) ||
       (isStaffCartOperation(params.space_id, params.id, params) && !("market_id" in params))
     ) {
-      return baseCart.addLine(params, options);
+      return baseCart.addLine(params as AddCartLineParams, options);
     }
     return mutateCart<Cart>(
       params,
@@ -697,7 +698,7 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
             id: params.id,
             expected_updated_at: params.expected_updated_at,
             line: clientCartLine(params.line),
-          },
+          } as unknown as AddCartLineParams,
           requestOptions,
         ),
       options,
@@ -775,12 +776,11 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     }
     const target: StorefrontQuoteCartFutureDeliveriesParams = params;
     await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
-    const { isStore, scopeQuery } = quoteScopeQuery(target);
+    const scopeQuery = quoteScopeQuery(target);
     return baseCart.quoteFutureDeliveries(
       {
         space_id: target.space_id,
         id: target.id,
-        ...(isStore ? {} : { language: target.language }),
         subscriptions: target.subscriptions,
       },
       withCartOptions<SubscriptionDeliveryOffers[]>(target, options, scopeQuery),
@@ -798,12 +798,11 @@ export function createVisitorCartApi(apiConfig: ApiConfig, visitor: VisitorSessi
     }
     const target: StorefrontQuoteCartParams = params;
     await visitor.ensureVisitorSession(target.space_id, { type: "checkout" });
-    const { isStore, scopeQuery } = quoteScopeQuery(target);
+    const scopeQuery = quoteScopeQuery(target);
     return baseCart.quote(
       {
         space_id: target.space_id,
         id: target.id,
-        ...(isStore ? {} : { language: target.language }),
         contact_email: target.contact_email,
         contact_phone: target.contact_phone,
       },

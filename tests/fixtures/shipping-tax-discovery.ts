@@ -33,7 +33,7 @@ type Api = ReturnType<typeof createArky>["space"];
 export type ShippingTaxContract = [
   Assert<Missing<Api, "taxRule" | "shippingRate" | "marketZone" | "marketSalesChannel">>,
   Assert<Equal<TaxCategory["rules"], TaxRule[]>>,
-  Assert<Equal<keyof TaxRule, "id" | "areas" | "treatment" | "schedule">>,
+  Assert<Equal<keyof TaxRule, "areas" | "treatment" | "schedule">>,
   Assert<Equal<TaxRule["schedule"], Schedule>>,
   Assert<Equal<TaxCalculation["type"], "percentage" | "compound_percentage" | "fixed_per_unit">>,
   Assert<Missing<Extract<TaxCalculation, { type: "percentage" }>, "compound">>,

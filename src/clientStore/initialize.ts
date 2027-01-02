@@ -138,20 +138,20 @@ import type {
   PauseSubscriptionParams,
   ResumeSubscriptionParams,
   ReviewSwitchSubscriptionParams,
-  SelectSubscriptionSavedCardParams,
+  SelectSubscriptionPaymentMethodParams,
   SkipNextSubscriptionRenewalParams,
   SubscriptionDetail,
   SwitchSubscriptionParams,
   WithdrawSubscriptionTermsParams,
 } from "../types/subscription";
 import type {
-  StorefrontCancelSavedCardSetupParams,
-  StorefrontFindSavedCardsParams,
-  StorefrontGetSavedCardParams,
-  StorefrontSavedCard,
-  StorefrontSavedCardSetupStart,
-  StorefrontRequestSavedCardSetupParams,
-  StorefrontRevokeSavedCardParams,
+  StorefrontCancelPaymentMethodSetupParams,
+  StorefrontFindPaymentMethodsParams,
+  StorefrontGetPaymentMethodParams,
+  StorefrontPaymentMethod,
+  StorefrontPaymentMethodSetupStart,
+  StorefrontRequestPaymentMethodSetupParams,
+  StorefrontRevokePaymentMethodParams,
 } from "../types/payment";
 import type {
   BookingResourceFindParams,
@@ -670,16 +670,8 @@ function initializeStoreCore(target: StorefrontTarget, config: ArkyStoreConfig) 
         },
         openAnonymous: (
           action: AnonymousAction,
-          options?: RequestOptions & { challenge_token?: string },
-        ) => {
-          if (!options) return client.auth.openAnonymous({ space_id: spaceId, action });
-          const { challenge_token, ...requestOptions } = options;
-          const hasRequestOptions = Object.keys(requestOptions).length > 0;
-          return client.auth.openAnonymous(
-            { space_id: spaceId, action, ...(challenge_token !== undefined ? { challenge_token } : {}) },
-            hasRequestOptions ? requestOptions : undefined,
-          );
-        },
+          options?: RequestOptions,
+        ) => client.auth.openAnonymous({ space_id: spaceId, action }, options),
         ensureSession: (action: AnonymousAction = { type: "checkout" }) => client.auth.ensureSession(spaceId, action),
         requestCode: (params: Omit<RequestStorefrontSignInCodeParams, "space_id">) =>
           client.auth.requestCode({ space_id: spaceId, ...params }),
@@ -1030,39 +1022,39 @@ function initializeStoreCore(target: StorefrontTarget, config: ArkyStoreConfig) 
           download: (params: WithoutSpace<DownloadDigitalLibraryFileParams>, options?: RequestOptions) =>
             client.commerce.library.download({ space_id: spaceId, ...params }, options),
         },
-        savedCard: {
+        paymentMethod: {
           find: (
-            params: WithoutSpace<StorefrontFindSavedCardsParams> = {},
+            params: WithoutSpace<StorefrontFindPaymentMethodsParams> = {},
             options?: RequestOptions,
-          ): Promise<PaginatedResponse<StorefrontSavedCard>> =>
-            client.commerce.savedCard.find({ space_id: spaceId, ...params }, options),
-          get: (params: Omit<StorefrontGetSavedCardParams, "space_id">, options?: RequestOptions): Promise<StorefrontSavedCard> =>
-            client.commerce.savedCard.get({ space_id: spaceId, ...params }, options),
+          ): Promise<PaginatedResponse<StorefrontPaymentMethod>> =>
+            client.commerce.paymentMethod.find({ space_id: spaceId, ...params }, options),
+          get: (params: Omit<StorefrontGetPaymentMethodParams, "space_id">, options?: RequestOptions): Promise<StorefrontPaymentMethod> =>
+            client.commerce.paymentMethod.get({ space_id: spaceId, ...params }, options),
           requestSetup: (
-            params: Omit<StorefrontRequestSavedCardSetupParams, "space_id">,
+            params: Omit<StorefrontRequestPaymentMethodSetupParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<StorefrontSavedCard> =>
-            client.commerce.savedCard.requestSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontPaymentMethod> =>
+            client.commerce.paymentMethod.requestSetup({ space_id: spaceId, ...params }, options),
           startSetup: (
-            params: Omit<StorefrontGetSavedCardParams, "space_id">,
+            params: Omit<StorefrontGetPaymentMethodParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<StorefrontSavedCardSetupStart> =>
-            client.commerce.savedCard.startSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontPaymentMethodSetupStart> =>
+            client.commerce.paymentMethod.startSetup({ space_id: spaceId, ...params }, options),
           completeSetup: (
-            params: Omit<StorefrontGetSavedCardParams, "space_id">,
+            params: Omit<StorefrontGetPaymentMethodParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<StorefrontSavedCard> =>
-            client.commerce.savedCard.completeSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontPaymentMethod> =>
+            client.commerce.paymentMethod.completeSetup({ space_id: spaceId, ...params }, options),
           cancelSetup: (
-            params: Omit<StorefrontCancelSavedCardSetupParams, "space_id">,
+            params: Omit<StorefrontCancelPaymentMethodSetupParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<StorefrontSavedCard> =>
-            client.commerce.savedCard.cancelSetup({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontPaymentMethod> =>
+            client.commerce.paymentMethod.cancelSetup({ space_id: spaceId, ...params }, options),
           revoke: (
-            params: Omit<StorefrontRevokeSavedCardParams, "space_id">,
+            params: Omit<StorefrontRevokePaymentMethodParams, "space_id">,
             options?: RequestOptions,
-          ): Promise<StorefrontSavedCard> =>
-            client.commerce.savedCard.revoke({ space_id: spaceId, ...params }, options),
+          ): Promise<StorefrontPaymentMethod> =>
+            client.commerce.paymentMethod.revoke({ space_id: spaceId, ...params }, options),
         },
         subscription: {
           find: (
@@ -1088,10 +1080,10 @@ function initializeStoreCore(target: StorefrontTarget, config: ArkyStoreConfig) 
             client.commerce.subscription.resume({ space_id: spaceId, ...params }, options),
           skipNext: (params: Omit<SkipNextSubscriptionRenewalParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.skipNext({ space_id: spaceId, ...params }, options),
-          selectSavedCard: (
-            params: Omit<SelectSubscriptionSavedCardParams, "space_id">,
+          selectPaymentMethod: (
+            params: Omit<SelectSubscriptionPaymentMethodParams, "space_id">,
             options?: RequestOptions,
-          ) => client.commerce.subscription.selectSavedCard({ space_id: spaceId, ...params }, options),
+          ) => client.commerce.subscription.selectPaymentMethod({ space_id: spaceId, ...params }, options),
           reviewSwitch: (params: Omit<ReviewSwitchSubscriptionParams, "space_id">, options?: RequestOptions) =>
             client.commerce.subscription.reviewSwitch({ space_id: spaceId, ...params }, options),
           switch: (params: Omit<SwitchSubscriptionParams, "space_id">, options?: RequestOptions) =>

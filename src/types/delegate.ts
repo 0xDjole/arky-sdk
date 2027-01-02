@@ -44,7 +44,7 @@ export interface DelegateIdentityRecordInput {
 
 export interface CreateDelegateIdentityParams {
   id: string;
-  records?: DelegateIdentityRecordInput[];
+  records: DelegateIdentityRecordInput[];
 }
 
 export interface HandoverDelegateChannelParams {

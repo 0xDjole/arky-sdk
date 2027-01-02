@@ -8,7 +8,8 @@ import type { IdentityStatus } from "./user";
 import type {
   OneTimeGrantStatus,
   RecurringGrantStatus,
-  SubscriptionSavedCard,
+  SubscriptionEndCause,
+  SubscriptionPaymentMethod,
   SubscriptionTarget,
 } from "./subscription";
 
@@ -115,7 +116,7 @@ export type GrantParty =
   | { type: "identity"; identity_id: string }
   | { type: "company"; company_id: string; locations: CompanyGrantLocations };
 
-export type AssignedPlanStatus = { type: "active" } | { type: "ended"; at: EpochMilliseconds };
+export type AssignedPlanStatus = { type: "active" } | { type: "ended"; cause: SubscriptionEndCause; at: EpochMilliseconds };
 
 export type AccessGrantType =
   | { type: "everyone"; parties: EveryoneParty[]; access_ids: string[] }
@@ -166,7 +167,7 @@ export type AccessGrantType =
       effective_at: EpochMilliseconds;
       valid_until: When;
       next_occurrence_index: number;
-      saved_card: SubscriptionSavedCard;
+      payment_method: SubscriptionPaymentMethod;
       status: RecurringGrantStatus;
     };
 
@@ -193,6 +194,7 @@ export interface SpaceGrant {
   id: string;
   space_id: string;
   access_ids: string[];
+  valid_until: When;
   status: SpaceGrantStatus;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -278,7 +280,6 @@ export interface IdentityDirectAccessGrant {
   id: string;
   space_id: string;
   identity_id: string;
-  target: SubscriptionTarget;
   access_id: string;
   by_identity_id: string;
   effective_at: EpochMilliseconds;
@@ -292,7 +293,6 @@ export interface CompanyDirectAccessGrant {
   space_id: string;
   company_id: string;
   locations: CompanyGrantLocations;
-  target: SubscriptionTarget;
   access_id: string;
   by_identity_id: string;
   effective_at: EpochMilliseconds;
@@ -321,12 +321,7 @@ export interface GetAccessGrantParams {
   id: string;
 }
 
-export interface DirectIssuance {
-  target_space_id?: string;
-}
-
 export interface CreateIdentityDirectAccessGrantParams {
-  issuance: DirectIssuance;
   space_id: string;
   id: string;
   identity_id: string;
@@ -335,7 +330,6 @@ export interface CreateIdentityDirectAccessGrantParams {
 }
 
 export interface UpdateIdentityDirectAccessGrantParams {
-  issuance: DirectIssuance;
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
@@ -344,7 +338,6 @@ export interface UpdateIdentityDirectAccessGrantParams {
 }
 
 export interface CreateCompanyDirectAccessGrantParams {
-  issuance: DirectIssuance;
   space_id: string;
   id: string;
   company_id: string;
@@ -354,7 +347,6 @@ export interface CreateCompanyDirectAccessGrantParams {
 }
 
 export interface UpdateCompanyDirectAccessGrantParams {
-  issuance: DirectIssuance;
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;

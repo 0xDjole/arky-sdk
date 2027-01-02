@@ -23,12 +23,12 @@ export type RentalStatus =
       type: "ending_by_platform";
       requested_at: EpochMilliseconds;
       cause: RentalEndCause;
+      return_due: When;
     }
   | {
       type: "closed_by_space";
       requested_at: EpochMilliseconds;
       reason: string;
-      return_due: When;
       closed_at: EpochMilliseconds;
     }
   | {
@@ -86,6 +86,7 @@ export type RentalCommand =
       method: RentalReplacementMethod;
     }
   | { type: "end"; reason: string; return_due: When }
+  | { type: "set_return_due"; return_due: When }
   | { type: "resume" }
   | { type: "cancel_issue"; fulfillment_id: string; fulfillment_line_id: string };
 
@@ -172,7 +173,7 @@ export type RentalReturnDisposition = "restocked" | "set_aside" | "written_off";
 export type RentalReturnState =
   | { type: "awaiting_receipt" }
   | { type: "awaiting_inspection"; received_at: EpochMilliseconds }
-  | { type: "inspected"; inspected_at: EpochMilliseconds; disposition: RentalReturnDisposition }
+  | { type: "inspected"; disposition: RentalReturnDisposition }
   | { type: "missing" }
   | { type: "cancelled" }
   | { type: "declined" };

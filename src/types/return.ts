@@ -23,12 +23,10 @@ export type ReturnDisposition =
   | { type: "set_aside"; note: string }
   | { type: "not_restocked"; reason: string };
 
-export interface ReturnDecision {
-  quantity: number;
-  inventory_unit_ids: string[];
-  disposition: ReturnDisposition;
-  decided_at: EpochMilliseconds;
-}
+export type ReturnDecision =
+  | { type: "counted"; quantity: number; disposition: ReturnDisposition }
+  | { type: "individual"; inventory_unit_ids: string[]; disposition: ReturnDisposition }
+  | { type: "untracked"; quantity: number; disposition: ReturnDisposition };
 
 export interface ReturnReceipt {
   quantity: number;
@@ -64,11 +62,11 @@ export interface OrderReturnLine {
 
 export type RentalReturnUnitOutcome =
   | { type: "expected" }
-  | { type: "missing"; marked_at: EpochMilliseconds }
+  | { type: "missing" }
   | { type: "received"; received_at: EpochMilliseconds }
-  | { type: "restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
-  | { type: "set_aside"; received_at: EpochMilliseconds; note: string; decided_at: EpochMilliseconds }
-  | { type: "not_restocked"; received_at: EpochMilliseconds; reason: string; decided_at: EpochMilliseconds };
+  | { type: "restocked"; received_at: EpochMilliseconds }
+  | { type: "set_aside"; received_at: EpochMilliseconds; note: string }
+  | { type: "not_restocked"; received_at: EpochMilliseconds; reason: string };
 
 export interface RentalReturnLine {
   id: string;
@@ -130,7 +128,6 @@ export type StorefrontReturnDisposition = { type: "restocked" } | { type: "set_a
 export interface StorefrontReturnDecision {
   quantity: number;
   disposition: StorefrontReturnDisposition;
-  decided_at: EpochMilliseconds;
 }
 
 export interface StorefrontReturnComponent {
@@ -147,9 +144,9 @@ export type StorefrontRentalReturnUnitOutcome =
   | { type: "expected" }
   | { type: "missing"; marked_at: EpochMilliseconds }
   | { type: "received"; received_at: EpochMilliseconds }
-  | { type: "restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
-  | { type: "set_aside"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds }
-  | { type: "not_restocked"; received_at: EpochMilliseconds; decided_at: EpochMilliseconds };
+  | { type: "restocked"; received_at: EpochMilliseconds }
+  | { type: "set_aside"; received_at: EpochMilliseconds }
+  | { type: "not_restocked"; received_at: EpochMilliseconds };
 
 export type StorefrontRentalReturnLine = Omit<RentalReturnLine, "outcome"> & { outcome: StorefrontRentalReturnUnitOutcome };
 

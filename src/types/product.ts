@@ -117,7 +117,6 @@ export interface BookingService {
   key: string;
   position: number;
   status: BookingServiceStatus;
-  length: Duration;
   tax_category_id: string;
   document_item: DocumentItem;
   created_at: EpochMilliseconds;
@@ -139,10 +138,17 @@ export interface WorkingWindow {
   to: Duration;
 }
 
-export interface WeeklyHours {
-  weekly_availability: Partial<Record<Weekday, WorkingWindow[]>>;
-  date_overrides: Record<CalendarDate, WorkingWindow[]>;
-}
+export type WorkingHours =
+  | { type: "weekday"; weekday: Weekday; windows: WorkingWindow[] }
+  | { type: "day"; day: CalendarDate; windows: WorkingWindow[] }
+  | { type: "day_closed"; day: CalendarDate };
+
+export type WeeklyHours = WorkingHours[];
+
+export type BookingResourceHours =
+  | { type: "weekday"; weekday: Weekday; location_id: string; windows: WorkingWindow[] }
+  | { type: "day"; day: CalendarDate; location_id: string; windows: WorkingWindow[] }
+  | { type: "day_closed"; day: CalendarDate; location_id: string };
 
 export interface BookingResourceDayHours {
   location_id: string;
@@ -160,14 +166,12 @@ export type BookingResourceDailyLimitInput =
   | { type: "all_services"; bookings: number };
 
 export interface BookingResourceTimeOff {
-  id: string;
   interval: TimeRange;
 }
 
 export interface BookingResourceSchedule {
   timezone: string;
-  weekly_availability: Partial<Record<Weekday, BookingResourceDayHours[]>>;
-  date_overrides: Record<CalendarDate, BookingResourceDayHours[]>;
+  hours: BookingResourceHours[];
   time_off: BookingResourceTimeOff[];
   daily_limits: BookingResourceDailyLimit[];
 }
@@ -207,7 +211,11 @@ export type BookingOfferingTime =
   | { type: "until_service_end"; from: Duration; offset: Duration }
   | { type: "until_visit_end"; from: Duration; offset: Duration };
 
-export type BookingAddonAnchor = "visit_start" | "main_start" | "main_end" | "visit_end";
+export type BookingAddonAnchor =
+  | { type: "visit_start" }
+  | { type: "main_start" }
+  | { type: "main_end" }
+  | { type: "visit_end" };
 
 export interface BookingAddonTiming {
   anchor: BookingAddonAnchor;
@@ -255,15 +263,16 @@ export type BookingOfferingStatus =
 export type BookingOfferingEditableStatus = BookingOfferingStatus;
 
 export type BookingOfferingType =
-  | { type: "regular"; holds: BookingOfferingHolds; slot_interval: Duration }
-  | { type: "addon" };
+  | { type: "regular"; length: Duration; holds: BookingOfferingHolds; slot_interval: Duration }
+  | { type: "addon"; length: Duration };
 
-export type StorefrontBookingOfferingType = { type: "regular"; slot_interval: Duration };
+export type StorefrontBookingOfferingType = { type: "regular"; length: Duration; slot_interval: Duration };
 
 export interface BookingOffering {
   id: string;
   space_id: string;
   key: string;
+  position: number;
   booking_service_id: string;
   type: BookingOfferingType;
   locations: BookingOfferingLocations;
@@ -687,7 +696,6 @@ export interface CreateBookingServiceParams {
   key: string;
   position: number;
   status: BookingServiceEditableStatus;
-  length: Duration;
   tax_category_id: string;
   document_item: DocumentItem;
 }
@@ -699,7 +707,6 @@ export interface UpdateBookingServiceParams {
   key?: string;
   position?: number;
   status?: BookingServiceEditableStatus;
-  length?: Duration;
   tax_category_id?: string;
   document_item?: DocumentItem;
 }
@@ -722,8 +729,7 @@ export interface GetBookingResourceByKeyParams {
 
 export interface BookingResourceScheduleInput {
   timezone: string;
-  weekly_availability: Partial<Record<Weekday, BookingResourceDayHours[]>>;
-  date_overrides: Record<CalendarDate, BookingResourceDayHours[]>;
+  hours: BookingResourceHours[];
   time_off: BookingResourceTimeOff[];
   daily_limits: BookingResourceDailyLimitInput[];
 }
@@ -770,8 +776,7 @@ export interface UpdateBookingResourceLocationHoursParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  weekly_availability: Partial<Record<Weekday, BookingResourceDayHours[]>>;
-  date_overrides: Record<CalendarDate, BookingResourceDayHours[]>;
+  hours: BookingResourceHours[];
   daily_limits?: BookingResourceDailyLimitInput[];
 }
 
@@ -811,6 +816,7 @@ export interface CreateBookingOfferingParams {
   space_id: string;
   id: string;
   key: string;
+  position: number;
   booking_service_id: string;
   type: BookingOfferingType;
   locations: BookingOfferingLocations;
@@ -825,6 +831,7 @@ export interface UpdateBookingOfferingParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key?: string;
+  position?: number;
   type?: BookingOfferingType;
   locations?: BookingOfferingLocations;
   hours?: BookingOfferingHours;

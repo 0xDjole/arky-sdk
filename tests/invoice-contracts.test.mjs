@@ -376,12 +376,12 @@ test("the invoice list names its index and filters by words, kind, order, credit
     cursor,
   };
   assert.deepEqual(await api.find({ space_id: spaceId, ...filters }), { items: [issued()], cursor });
-  await api.find({ space_id: spaceId, index: "order-invoices", type: "unissued", unissued_reason: "blocked", order_id: orderId });
+  await api.find({ space_id: spaceId, index: "order-invoices", type: "unissued", unissued_reason: { type: "blocked" }, order_id: orderId });
   await api.find({ space_id: spaceId, index: "order-invoices", type: "credit_note", credited_invoice_id: invoiceId, order_credit_id: creditId });
   const path = `/v1/spaces/${spaceId}/order-invoices/query`;
   assert.deepEqual(calls.map(({ method, path, query, body }) => [method, path, query, body]), [
     ["POST", path, {}, filters],
-    ["POST", path, {}, { index: "order-invoices", type: "unissued", unissued_reason: "blocked", order_id: orderId }],
+    ["POST", path, {}, { index: "order-invoices", type: "unissued", unissued_reason: { type: "blocked" }, order_id: orderId }],
     ["POST", path, {}, { index: "order-invoices", type: "credit_note", credited_invoice_id: invoiceId, order_credit_id: creditId }],
   ]);
 });

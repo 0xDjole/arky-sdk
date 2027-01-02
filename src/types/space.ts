@@ -115,6 +115,7 @@ export interface Space {
   key: string;
   type: SpaceType;
   network_people_scope: NetworkPeopleScope;
+  report_timezone: string;
   effective_residency: DataResidency;
   retention: SpaceRetention[];
   created_at: EpochMilliseconds;
@@ -125,13 +126,20 @@ export interface SpaceSummary {
   id: string;
   key: string;
   type: SpaceType;
+  report_timezone: string;
   retention: SpaceRetention[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
 
+export interface SpaceOwner {
+  identity_id: string;
+  email: string | null;
+  phone: string | null;
+}
+
 export interface SpaceRead extends Space {
-  owner_email?: string;
+  owner?: SpaceOwner;
 }
 
 export type NetworkSpace = SpaceSummary;
@@ -261,6 +269,7 @@ export interface CreateSpaceParams {
   id: string;
   type: CreateSpaceType;
   key: string;
+  report_timezone: string;
   retention: SpaceRetention[];
   market: CreateSpaceMarketInput;
   sales_channel: CreateSpaceSalesChannelInput;
@@ -301,6 +310,7 @@ export interface CreateNetworkSpaceParams {
   id: string;
   type: "isolated_network" | "shared_network" | "hybrid_network";
   key: string;
+  report_timezone: string;
   residency: DataResidency;
   retention: SpaceRetention[];
   market: CreateSpaceMarketInput;
@@ -346,8 +356,8 @@ export interface FindSpacesParams {
 }
 
 export interface StandardSpaceCounts {
-  members: number;
-  users: number;
+  space_grants: number;
+  identities: number;
 }
 
 export interface StandardSpaceUsage {
@@ -367,7 +377,7 @@ export interface StandardSpaceUsage {
 }
 
 export interface StandardSpace extends Space {
-  owner_email: string;
+  owner: SpaceOwner;
   city: string | null;
   counts: StandardSpaceCounts;
   usage: StandardSpaceUsage;
@@ -430,10 +440,31 @@ export interface StandardSpaceMonthUsage {
   phone_messages_day: number;
 }
 
+export interface DeletedStandardSpaceUsage {
+  space_id: string;
+  key: string;
+  retain_until: EpochMilliseconds;
+  sms_by_login: UsageByLogin;
+  viber_messages_by_login: UsageByLogin;
+  whatsapp_messages_by_login: UsageByLogin;
+  emails_by_login: UsageByLogin;
+  call_seconds_by_login: UsageByLogin;
+  agent_seconds_by_login: UsageByLogin;
+  ai_spend_nanodollars_by_login: UsageByLogin;
+  model_input_tokens_by_login: UsageByLogin;
+  model_cached_input_tokens_by_login: UsageByLogin;
+  model_output_tokens_by_login: UsageByLogin;
+  embedding_tokens_by_login: UsageByLogin;
+  transcriptions_by_login: UsageByLogin;
+  day: CalendarDate;
+  phone_messages_day: number;
+}
+
 export interface StandardSpacesUsage {
   network_space_id: string;
   month: CalendarMonth;
   spaces: StandardSpaceMonthUsage[];
+  deleted_spaces: DeletedStandardSpaceUsage[];
 }
 
 export interface SuspendSpaceParams {

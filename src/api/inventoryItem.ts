@@ -5,6 +5,7 @@ import type {
   CreateInventoryItemParams,
   DeleteInventoryItemParams,
   FindInventoryItemsByIdsParams,
+  GetInventoryItemByBarcodeParams,
   GetInventoryItemByKeyParams,
   GetInventoryItemParams,
   InventoryItem,
@@ -53,6 +54,13 @@ export const createInventoryItemApi = (apiConfig: ApiConfig) => ({
   getByKey(params: GetInventoryItemByKeyParams, options?: RequestOptions): Promise<InventoryItem> {
     return apiConfig.httpClient.get<InventoryItem>(
       spacePath(params.space_id, `${collection}/by-key/${segment(params.key)}`),
+      options,
+    );
+  },
+
+  getByBarcode(params: GetInventoryItemByBarcodeParams, options?: RequestOptions): Promise<InventoryItem> {
+    return apiConfig.httpClient.get<InventoryItem>(
+      spacePath(params.space_id, `${collection}/by-barcode/${segment(params.barcode)}`),
       options,
     );
   },

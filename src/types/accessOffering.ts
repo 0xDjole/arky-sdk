@@ -38,12 +38,13 @@ export interface RenewalRules {
   unpaid_renewal: UnpaidRenewalDisposition;
 }
 
-export type AccessOfferingOwnership = "exclusive" | "multiple";
+export type AccessOfferingOwnership = { type: "exclusive" } | { type: "multiple" };
 
 export interface AccessOffering {
   id: string;
   space_id: string;
   key: string;
+  position: number;
   ownership: AccessOfferingOwnership;
   status: AccessOfferingStatus;
   created_at: EpochMilliseconds;
@@ -138,7 +139,7 @@ export type AccessOfferingErrorCode =
   | "ACCESS_GRANT.DIRECT_NON_SPACE_ONLY"
   | "ACCESS_GRANT.DIRECT_NO_PLAN_BENEFITS"
   | "ACCESS_GRANT.ITEMS_TOO_LARGE"
-  | "ACCESS_GRANT.LOGIN_REQUIRED"
+  | "ACCESS_GRANT.SIGN_IN_REQUIRED"
   | "ACCESS_GRANT.SPACE_HAS_PLAN"
   | "ACCESS_GRANT.WRONG_TYPE"
   | "ACCESS_PLAN.KEY_TAKEN"
@@ -164,6 +165,7 @@ export interface CreateAccessOfferingParams {
   space_id: string;
   id: string;
   key: string;
+  position: number;
   ownership: AccessOfferingOwnership;
   status: AccessOfferingStatus;
 }
@@ -173,6 +175,7 @@ export interface UpdateAccessOfferingParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   key: string;
+  position: number;
   ownership: AccessOfferingOwnership;
   status: AccessOfferingStatus;
 }
@@ -222,7 +225,7 @@ export type MigrationSkipReason =
   | "not_current"
   | "outside_scope"
   | "paid_value_review_required"
-  | "saved_card_unavailable"
+  | "payment_method_unavailable"
   | "other_market_or_promotion"
   | "price_not_selected"
   | "settlement_required"
@@ -442,7 +445,6 @@ export interface StorefrontAccessOfferingPrice {
   compare_at: PriceComparison;
   lowest_before: LowestBefore;
   fee_tax: AccessPlanFeeTax;
-  position: number;
 }
 
 export interface AccessOfferingDetail extends AccessOffering {
@@ -469,6 +471,7 @@ export interface StorefrontAccessOffering {
   id: string;
   space_id: string;
   key: string;
+  position: number;
   status: AccessOfferingStatus;
   plans: StorefrontAccessOfferingPlan[];
   updated_at: EpochMilliseconds;

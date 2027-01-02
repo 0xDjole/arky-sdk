@@ -8,14 +8,17 @@ export type OrderCreditSource =
   | { type: "return"; return_id: string; received_version?: EpochMilliseconds }
   | { type: "space"; reason?: string }
   | { type: "booking_addon_removed" }
-  | { type: "platform" };
+  | { type: "plan_switched" }
+  | { type: "switch_paid_too_late" }
+  | { type: "period_paid_back" };
 
 export type CreditTarget =
   | { type: "product"; order_line_id: string; units: UnitSpan }
   | { type: "booking"; order_line_id: string }
   | { type: "rental"; order_line_id: string }
   | { type: "subscription"; order_line_id: string }
-  | { type: "delivery"; order_delivery_id: string };
+  | { type: "delivery"; order_delivery_id: string }
+  | { type: "custom"; order_line_id: string };
 
 export type CreditBasis = { type: "automatic" } | { type: "remaining" } | { type: "part" };
 
@@ -57,7 +60,6 @@ export interface TaxReversal {
 export interface CreditMoney {
   subtotal: number;
   discount_reversals: OrderDiscount[];
-  desk_discount_reversal: number;
   tax_reversals: TaxReversal[];
 }
 
@@ -73,7 +75,8 @@ export interface OrderCreditLine {
 }
 
 export type OrderCreditStatus =
-  | { type: "active"; credit_note_held: boolean }
+  | { type: "active" }
+  | { type: "credit_note_held" }
   | { type: "voided"; reason?: string; voided_at: EpochMilliseconds };
 
 export type OrderCreditSummarySource =
@@ -81,7 +84,9 @@ export type OrderCreditSummarySource =
   | { type: "return"; return_id: string }
   | { type: "space" }
   | { type: "booking_addon_removed"; order_line_id: string }
-  | { type: "platform" };
+  | { type: "plan_switched" }
+  | { type: "switch_paid_too_late" }
+  | { type: "period_paid_back" };
 
 export type OrderCreditSummaryStatus =
   | { type: "active" }

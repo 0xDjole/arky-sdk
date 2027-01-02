@@ -86,7 +86,7 @@ export type AdminDomainContracts = [
   Assert<Missing<Arky['space'], 'commerce'>>,
   Assert<Missing<Arky, 'setSpaceId'>>,
   Assert<Missing<Arky, 'getMarket'>>,
-  Assert<Equal<keyof CreateSpaceParams, 'id' | 'type' | 'key' | 'retention' | 'market' | 'sales_channel'>>,
+  Assert<Equal<keyof CreateSpaceParams, 'id' | 'type' | 'key' | 'report_timezone' | 'retention' | 'market' | 'sales_channel'>>,
   Assert<Equal<CreateSpaceParams, Public.CreateSpaceParams>>,
   Assert<Missing<Public.Space, 'billing_email'>>,
   Assert<Missing<Public.Space, 'contact_email'>>,

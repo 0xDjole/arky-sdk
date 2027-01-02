@@ -15,6 +15,7 @@ import type {
   FulfillmentItem,
   FulfillmentLine,
   FulfillmentLineType,
+  FulfillmentLot,
   FulfillmentPackLine,
   FulfillmentSplitLine,
   FulfillmentStatus,
@@ -114,13 +115,13 @@ export type FulfillmentModelContract = [
 ];
 
 export type FulfillmentLineContract = [
-  Assert<Equal<keyof FulfillmentLine, "id" | "space_id" | "fulfillment_id" | "position" | "type" | "selected_units" | "lot_reference" | "created_at" | "updated_at">>,
-  Assert<Equal<FulfillmentLine["lot_reference"], OptionalText>>,
+  Assert<Equal<keyof FulfillmentLine, "id" | "space_id" | "fulfillment_id" | "position" | "type" | "selected_units" | "lots" | "created_at" | "updated_at">>,
+  Assert<Equal<FulfillmentLine["lots"], FulfillmentLot[]>>,
   Assert<Equal<FulfillmentLine["selected_units"], SelectedUnit[]>>,
   Assert<Equal<SelectedUnit, { unit_index: number; inventory_unit_id: string }>>,
   Assert<Equal<FulfillmentLineType["type"], "order_product" | "rental_issue" | "rental_replacement">>,
   Assert<Equal<Extract<FulfillmentLineType, { type: "order_product" }>, { type: "order_product"; order_line_id: string; order_unit_spans: UnitSpan[]; cancelled_units: UnitSpan[]; moved_units: UnitSpan[] }>>,
-  Assert<Equal<Extract<FulfillmentLineType, { type: "rental_replacement" }>, { type: "rental_replacement"; rental_id: string; grant_version_id: string }>>,
+  Assert<Equal<Extract<FulfillmentLineType, { type: "rental_replacement" }>, { type: "rental_replacement"; rental_id: string; inventory_item_id: string }>>,
   Assert<Equal<FulfillmentItem, { fulfillment_line_id: string; order_number: string | null; product_id: string; product_key: string; variant_id: string; variant_key: string; variant_sku: string | null; document_item: DocumentItem; quantity: number; inventory_requirements: { inventory_item_id: string; quantity: number }[] }>>,
   Assert<Missing<FulfillmentItem, "product_fields" | "variant_fields" | "image" | "source">>,
   Assert<Equal<ReturnType<typeof fulfillmentExecution>, FulfillmentExecution | null>>,
@@ -137,7 +138,7 @@ export type FulfillmentCommandContract = [
   Assert<Equal<FulfillmentSplitLine, { fulfillment_line_id: string; unit_spans: UnitSpan[] }>>,
   Assert<Equal<Command<"release_hold">, { type: "release_hold"; hold_id: string }>>,
   Assert<Equal<Command<"pack">, { type: "pack"; lines: FulfillmentPackLine[] }>>,
-  Assert<Equal<FulfillmentPackLine, { fulfillment_line_id: string; selected_units: SelectedUnit[]; lot_reference: OptionalText }>>,
+  Assert<Equal<FulfillmentPackLine, { fulfillment_line_id: string; selected_units: SelectedUnit[]; lots: FulfillmentLot[] }>>,
   Assert<Equal<Command<"ready">, { type: "ready"; notify_party: boolean }>>,
   Assert<RequiredField<Command<"fulfill">, "timing">>,
 ];

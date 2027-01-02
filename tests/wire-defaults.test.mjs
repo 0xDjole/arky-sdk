@@ -119,14 +119,17 @@ test("cart addLine and bookingCalendar addToCart explicitly serialize record_ids
   const cartStore = store.commerce.cart({ party: { type: "identity" } });
   await cartStore.ensure();
   await cartStore.addLine({
-    price_id: ids.price,
+    record_ids: [],
     type: {
       type: "subscription",
+      price_id: ids.price,
       access_plan_id: ids.plan,
       target: { type: "self_party" },
       quantity: 1,
+      minimum: { type: "from_plan" },
       choices: [],
       start: { type: "on_acceptance" },
+      deliveries: [],
     },
   });
   const calendar = store.commerce.bookingCalendar({ party: { type: "identity" } });
@@ -140,22 +143,25 @@ test("cart addLine and bookingCalendar addToCart explicitly serialize record_ids
   const lineAdds = calls.filter((call) => call.method === "POST" && call.path.endsWith("/lines"));
   assert.equal(lineAdds.length, 2);
   assert.deepEqual(lineAdds[0].body.line.record_ids, []);
+  assert.equal(lineAdds[0].body.line.type.price_id, ids.price);
   assert.deepEqual(lineAdds[0].body.line.type.minimum, { type: "from_plan" });
   assert.deepEqual(lineAdds[0].body.line.type.deliveries, []);
   assert.deepEqual(lineAdds[1].body.line.record_ids, []);
+  assert.equal(lineAdds[1].body.line.type.price_id, ids.price);
   assert.deepEqual(lineAdds[1].body.line.type.picks, []);
   assert.deepEqual(lineAdds[1].body.line.type.pass_session, { type: "none" });
-  assert.equal(lineAdds[1].body.line.type.allow_overbook, false);
+  assert.equal("allow_overbook" in lineAdds[1].body.line.type, false);
+  assert.equal("checks" in lineAdds[1].body.line.type, false);
 });
 
 test("checkoutFlow.place(), freeJoin, and companies.grants.update send exact server-required wire fields", async (context) => {
   installBrowser(context);
   const subLine = {
     id: ids.line,
-    price_id: ids.price,
     record_ids: [],
     type: {
       type: "subscription",
+      price_id: ids.price,
       access_offering_id: ids.accessOffering,
       access_id: ids.access,
       access_plan_id: ids.plan,

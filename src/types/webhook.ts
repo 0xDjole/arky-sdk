@@ -68,6 +68,7 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "refund.returned",
   "payment_dispute.opened",
   "payment_dispute.lost",
+  "payment.hold_opened",
   "order.cancelled",
   "order_product_line.created",
   "order_product_line.updated",
@@ -150,6 +151,7 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "subscription.payment_failed",
   "subscription.switched",
   "subscription.renewal_skipped",
+  "subscription.renewal_waiting",
   "subscription.payment_method_changed",
   "company.created",
   "company.updated",
@@ -174,6 +176,8 @@ export const WEBHOOK_UNIT_EVENT_TYPES = [
   "return.closed",
   "rental.created",
   "rental.updated",
+  "provider.login_refused",
+  "record.publication_failed",
 ] as const;
 
 export type WebhookUnitEventType = (typeof WEBHOOK_UNIT_EVENT_TYPES)[number];
@@ -190,7 +194,7 @@ export interface OrderPaymentFailed {
   amount: number;
 }
 
-export type SpaceField = "key" | "domains" | "type" | "status";
+export type SpaceField = "key" | "domains" | "type" | "status" | "test_delivery";
 
 export interface SpaceUpdated {
   id: string;

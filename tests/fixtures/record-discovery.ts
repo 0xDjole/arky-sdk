@@ -60,6 +60,7 @@ const created: Promise<CollectionRecord> = arky.content.collectionRecord.create(
   collection_id: "collection",
   key: "contact-message",
   fields: [recordField("product", recordLink("product", "4d6f8a0c-2e1b-4c3d-9f5e-7a8b0c1d2e3f"))],
+  status: { type: "draft" },
 } satisfies CreateCollectionRecordParams);
 const updated: Promise<CollectionRecord> = arky.content.collectionRecord.update({
   space_id,
@@ -85,7 +86,7 @@ export type RecordDiscoveryContracts = [
   Assert<Equal<{ space_id: string; id: string; identity_key: string } extends FindCollectionRecordPageParams ? true : false, false>>,
   Assert<Equal<keyof Parameters<StoreContent["collection"]["findRecords"]>[0], "id" | "identity_id" | "identity_key" | "status" | "limit" | "cursor">>,
   Assert<Equal<Parameters<StoreContent["collection"]["findRecords"]>[0]["status"], CollectionRecordStatus["type"] | undefined>>,
-  Assert<Equal<Parameters<StoreContent["collectionRecord"]["create"]>[0]["status"], { type: "active"; unpublish: import("arky-sdk").When } | { type: "draft" } | undefined>>,
+  Assert<Equal<Parameters<StoreContent["collectionRecord"]["create"]>[0]["status"], { type: "active"; unpublish: import("arky-sdk").When } | { type: "draft" } | { type: "final" }>>,
   Assert<Equal<Parameters<StoreContent["collectionRecord"]["update"]>[0]["status"], { type: "active"; unpublish: import("arky-sdk").When } | undefined>>,
   Assert<Equal<CollectionRecordSearchParams["status"], "draft" | "scheduled" | "scheduled_failed" | "active" | "draft_update" | "scheduled_update" | "scheduled_update_failed" | "archived" | "final" | "withdrawn" | "deleting" | undefined>>,
   Assert<Equal<CollectionRecordSearchParams["sort_field"], "key" | "status" | "created_at" | "updated_at" | (string & {}) | undefined>>,

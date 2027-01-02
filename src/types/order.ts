@@ -14,6 +14,7 @@ import type {
   PostalAddressInput,
   PurchaseOrder,
   SortDirection,
+  SpaceActor,
   TaxMode,
   TaxRate,
   TimeRange,
@@ -62,7 +63,7 @@ export type OrderSource =
       identity_match: OrderIdentity;
       acting?: Acting;
     }
-  | { type: "space"; cart_id: string; identity_match: OrderIdentity }
+  | { type: "space"; cart_id: string; actor: SpaceActor; identity_match: OrderIdentity }
   | {
       type: "agent_call";
       cart_id: string;
@@ -136,21 +137,23 @@ export type OrderPayment =
       type: "on_account";
       payment_option_id: string;
       terms: PaymentTerms;
-      due_at: EpochMilliseconds;
+      due_on: CalendarDate;
       approval: OnAccountApproval;
     };
 
 export type OrderCancellationReason =
-  | "cancelled_by_space"
-  | "cancelled_by_party"
-  | "payment_failed"
-  | "expired";
+  | { type: "cancelled_by_space" }
+  | { type: "cancelled_by_party" }
+  | { type: "payment_failed" }
+  | { type: "expired" }
+  | { type: "subscription_ended" }
+  | { type: "identity_merged" };
 
 export type OrderLineStatus =
   | { type: "pending"; expires_at: EpochMilliseconds }
   | { type: "pending_renewal" }
   | { type: "pending_manual" }
-  | { type: "confirmed" }
+  | { type: "confirmed"; at: EpochMilliseconds }
   | { type: "cancelled"; reason: OrderCancellationReason };
 
 export function isOrderLinePending(status: OrderLineStatus): boolean {
@@ -170,8 +173,8 @@ export interface OrderInventoryRequirement {
 
 export type OrderLineFulfillment =
   | { type: "none" }
-  | { type: "digital_files"; media_ids: string[]; revocation: AccessRevocationStatus }
-  | { type: "digital_current_files"; revocation: AccessRevocationStatus }
+  | { type: "digital_files"; media_ids: string[]; first_opened?: When; revocation: AccessRevocationStatus }
+  | { type: "digital_current_files"; first_opened?: When; revocation: AccessRevocationStatus }
   | { type: "physical"; inventory_requirements: OrderInventoryRequirement[] }
   | {
       type: "physical_grams";
@@ -187,15 +190,13 @@ export type OrderLineFulfillment =
 export type OrderLinePrice =
   | { type: "listed"; price_id: string }
   | { type: "offer"; price_id: string }
-  | { type: "subscription"; order_line_id: string; grant_item_id: string };
+  | { type: "subscription"; parent_order_line_id: string; grant_item_id: string };
 
-export interface OrderDiscount {
-  promotion_id: string;
-  amount: number;
-}
+export type OrderDiscount =
+  | { type: "promotion"; promotion_id: string; amount: number }
+  | { type: "desk"; amount: number };
 
 export type CartDiscount =
-  | { type: "none" }
   | { type: "fixed_amount"; amount: number; reason: string }
   | { type: "percentage"; basis_points: number; reason: string };
 
@@ -222,13 +223,14 @@ export type LineTaxTreatment =
 
 export interface LineTax {
   tax_category_id: string;
+  country: string;
+  state: OptionalText;
   treatment: LineTaxTreatment;
 }
 
 export interface LineMoney {
   unit_price: number;
   discounts: OrderDiscount[];
-  desk_discount: number;
   tax: LineTax;
 }
 
@@ -246,7 +248,6 @@ export type DeliveryTax =
 export interface DeliveryMoney {
   price: number;
   discounts: OrderDiscount[];
-  desk_discount: number;
   tax: DeliveryTax;
 }
 
@@ -309,19 +310,20 @@ export type OrderBookingChangeType =
 
 export interface OrderBookingChange {
   type: OrderBookingChangeType;
+  by?: BookingActor;
   at: EpochMilliseconds;
 }
 
-export type BookingResponder =
+export type BookingActor =
   | { type: "link" }
   | { type: "party" }
-  | { type: "agent"; step_id: string; conversation_message_id: string }
+  | { type: "agent" }
   | { type: "space" };
 
 export type BookingResponse =
   | { type: "unanswered" }
-  | { type: "coming"; responder?: BookingResponder; at: EpochMilliseconds }
-  | { type: "change_requested"; responder?: BookingResponder; at: EpochMilliseconds };
+  | { type: "coming"; responder?: BookingActor; at: EpochMilliseconds }
+  | { type: "change_requested"; responder?: BookingActor; at: EpochMilliseconds };
 
 export type BookingAnswer = "coming" | "change_requested";
 
@@ -372,12 +374,13 @@ export type SubscriptionApplication = { type: "waiting" } | { type: "applied"; a
 export type OrderLineType =
   | {
       type: "product";
-      product_id: string | null;
+      product_id: string;
       variant_id: string;
       party?: Party;
       quantity: number;
       cancelled_units: UnitSpan[];
       record_ids: string[];
+      discounts?: CartDiscount[];
       sku: OptionalText;
       price: OrderLinePrice;
       fulfillment: OrderLineFulfillment;
@@ -398,6 +401,7 @@ export type OrderLineType =
       guests: number;
       resources: OrderBookingResource[];
       record_ids: string[];
+      discounts?: CartDiscount[];
       pass_session: OrderBookingSession;
       price: AcceptedPrice;
       billed_quantity: number;
@@ -431,6 +435,7 @@ export type OrderLineType =
       is_renewal: boolean;
       period: SubscriptionOccurrence;
       record_ids: string[];
+      discounts?: CartDiscount[];
       fee: OrderSubscriptionFee;
       application: SubscriptionApplication;
       switch: SwitchAdjustment;
@@ -442,13 +447,23 @@ export type OrderLineType =
   | {
       type: "rental";
       rental_id: string;
-      product_id: string | null;
+      product_id: string;
       variant_id: string;
-      order_line_id: string;
+      parent_order_line_id: string;
       sku: OptionalText;
       inventory_item_id: string;
       place: RentalPlace;
       money: LineMoney;
+      document_item: DocumentItem;
+      status: OrderLineStatus;
+    }
+  | {
+      type: "custom";
+      record_ids: string[];
+      discounts?: CartDiscount[];
+      quantity: number;
+      money: LineMoney;
+      document_item: DocumentItem;
       status: OrderLineStatus;
     };
 
@@ -457,7 +472,6 @@ export type OrderLineTypeName = OrderLineType["type"];
 export interface OrderLine {
   id: string;
   space_id: string;
-  space_type: OrderSpaceType;
   order_id: string;
   position: number;
   type: OrderLineType;
@@ -478,6 +492,8 @@ export type OrderBookingAddonLine = OrderLineOfType<OrderLine, "booking_addon">;
 export type OrderSubscriptionLine = OrderLineOfType<OrderLine, "subscription">;
 
 export type OrderRentalLine = OrderLineOfType<OrderLine, "rental">;
+
+export type OrderCustomLine = OrderLineOfType<OrderLine, "custom">;
 
 export type DeliveryPricing =
   | { type: "rate"; zone_id: string; shipping_rate_id: string }
@@ -561,7 +577,7 @@ export interface Order {
   due_now: number;
   currency: Currency;
   promotions: OrderPromotion[];
-  discount: CartDiscount;
+  discounts?: CartDiscount[];
   billing_address: OptionalAddress;
   language: string;
   created_at: EpochMilliseconds;
@@ -622,7 +638,7 @@ export type OrderFbihPrinterReceiptState =
   | { type: "printing_after_hand"; hand_number: string }
   | { type: "done_after_hand"; hand_number: string; receipt_number: number }
   | { type: "print_failed_after_hand"; hand_number: string }
-  | { type: "confirmed_issued"; receipt_number: string }
+  | { type: "confirmed_issued"; receipt_number: number }
   | { type: "refused" }
   | { type: "unknown" }
   | { type: "confirmed_not_issued" };
@@ -655,6 +671,7 @@ export type OrderRecordLineType =
       party: Party;
       cancelled_units: UnitSpan[];
       record_ids: string[];
+      discounts: CartDiscount[];
       sku: OptionalText;
       price: OrderLinePrice;
       fulfillment: OrderLineFulfillment;
@@ -675,6 +692,7 @@ export type OrderRecordLineType =
       guests: number;
       resources: OrderBookingResource[];
       record_ids: string[];
+      discounts: CartDiscount[];
       pass_session: OrderBookingSession;
       price: AcceptedPrice;
       billed_quantity: number;
@@ -707,6 +725,7 @@ export type OrderRecordLineType =
       is_renewal: boolean;
       period: SubscriptionOccurrence;
       record_ids: string[];
+      discounts: CartDiscount[];
       fee: OrderSubscriptionFee;
       application: SubscriptionApplication;
       switch: SwitchAdjustment;
@@ -717,11 +736,21 @@ export type OrderRecordLineType =
       type: "rental";
       rental_id: string;
       variant_id: string;
-      order_line_id: string;
+      parent_order_line_id: string;
       sku: OptionalText;
       inventory_item_id: string;
       place: RentalPlace;
       money: LineMoney;
+      document_item: DocumentItem;
+      status: OrderLineStatus;
+    }
+  | {
+      type: "custom";
+      record_ids: string[];
+      discounts: CartDiscount[];
+      quantity: number;
+      money: LineMoney;
+      document_item: DocumentItem;
       status: OrderLineStatus;
     };
 

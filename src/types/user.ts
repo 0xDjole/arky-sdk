@@ -12,7 +12,12 @@ import type { OrderInvoice } from "./invoice";
 import type { Message } from "./notification";
 import type { Order, OrderBookingStatus } from "./order";
 import type { OrderCreditSummary } from "./orderCredit";
-import type { CardDetails, Payment, SavedCard, SavedCardConsent } from "./payment";
+import type {
+  CardDetails,
+  Payment,
+  PaymentMethod,
+  StorefrontPaymentMethodConsent,
+} from "./payment";
 import type { PromotionUsage } from "./promotion";
 import type { UserRental } from "./rental";
 import type { StorefrontReturn } from "./return";
@@ -189,7 +194,7 @@ export type MessageSuppressionType =
   | { type: "phone_unsubscribe_space"; number: NotedPhone }
   | { type: "phone_unsubscribe_released_space"; number: NotedPhone }
   | { type: "phone_opt_out"; number: StoredPhone; source: PhoneSuppressionSource }
-  | { type: "phone_opt_out_released"; number: StoredPhone; source: PhoneSuppressionSource };
+  | { type: "phone_opt_out_released"; number: NotedPhone; source: PhoneSuppressionSource };
 
 export type MessageSuppressionStatusName = "active" | "released";
 
@@ -197,6 +202,7 @@ export interface MessageSuppression {
   id: string;
   space_id: string;
   type: MessageSuppressionType;
+  since: EpochMilliseconds;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -479,7 +485,7 @@ export type IdentityExportSection =
   | "messages"
   | "message_suppressions"
   | "automation_runs"
-  | "experiment_assignments"
+  | "experiment_sightings"
   | "promotion_usages"
   | "private_media"
   | "access_grants"
@@ -594,6 +600,7 @@ export interface IdentityExportDelegate {
   target_identity_id: string;
   access_ids: string[];
   status: IdentityExportDelegateStatus;
+  valid_until: When;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -615,7 +622,7 @@ export interface OwnIdentityExportPaymentMethod {
   id: string;
   space_id: string;
   payment_option_id: string;
-  consent: SavedCardConsent;
+  consent: StorefrontPaymentMethodConsent;
   type: OwnIdentityExportPaymentMethodType;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
@@ -635,8 +642,10 @@ export type OwnMessageSuppressionType =
   | { type: "email_complaint_released"; email: StoredEmail }
   | { type: "phone_block"; number: StoredPhone }
   | { type: "phone_block_released"; number: StoredPhone }
-  | { type: "phone_unsubscribe"; number: StoredPhone; source: PhoneSuppressionSource }
-  | { type: "phone_unsubscribe_released"; number: StoredPhone; source: PhoneSuppressionSource }
+  | { type: "phone_unsubscribe"; number: StoredPhone; incoming_key: string; provider_id: string }
+  | { type: "phone_unsubscribe_released"; number: StoredPhone; incoming_key: string; provider_id: string }
+  | { type: "phone_unsubscribe_link"; number: StoredPhone; automation_id: string }
+  | { type: "phone_unsubscribe_link_released"; number: StoredPhone }
   | { type: "phone_unsubscribe_space"; number: StoredPhone }
   | { type: "phone_unsubscribe_released_space"; number: StoredPhone }
   | { type: "phone_opt_out"; number: StoredPhone; source: PhoneSuppressionSource }
@@ -646,6 +655,7 @@ export interface OwnMessageSuppression {
   id: string;
   space_id: string;
   type: OwnMessageSuppressionType;
+  since: EpochMilliseconds;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -661,13 +671,13 @@ export type IdentityExportSectionData =
   | { section: "fulfillments"; items: OwnExportFulfillment[] }
   | { section: "returns"; items: StorefrontReturn[] }
   | { section: "rentals"; items: UserRental[] }
-  | { section: "payment_methods"; items: SavedCard[] }
+  | { section: "payment_methods"; items: PaymentMethod[] }
   | { section: "carts"; items: Cart[] }
   | { section: "actions"; items: Action[] }
   | { section: "messages"; items: Message[] }
   | { section: "message_suppressions"; items: MessageSuppression[] }
   | { section: "automation_runs"; items: AutomationRun[] }
-  | { section: "experiment_assignments"; items: ExperimentSighting[] }
+  | { section: "experiment_sightings"; items: ExperimentSighting[] }
   | { section: "promotion_usages"; items: PromotionUsage[] }
   | { section: "private_media"; items: Media[] }
   | { section: "access_grants"; items: DirectAccessGrantExport[] }
@@ -701,7 +711,7 @@ export type OwnIdentityExportSectionData =
   | { section: "messages"; items: Message[] }
   | { section: "message_suppressions"; items: OwnMessageSuppression[] }
   | { section: "automation_runs"; items: AutomationRun[] }
-  | { section: "experiment_assignments"; items: ExperimentSighting[] }
+  | { section: "experiment_sightings"; items: ExperimentSighting[] }
   | { section: "promotion_usages"; items: PromotionUsage[] }
   | { section: "private_media"; items: Media[] }
   | { section: "access_grants"; items: DirectAccessGrantExport[] }

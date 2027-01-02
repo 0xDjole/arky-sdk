@@ -54,6 +54,7 @@ const created = await arky.commerce.cart.create({
   market_id: market.id,
   id: crypto.randomUUID(),
   party: { type: "identity" },
+  place_of_sale: { type: "none" },
 });
 const cart = await arky.commerce.cart.addLine({
   space_id: spaceId,
@@ -62,8 +63,8 @@ const cart = await arky.commerce.cart.addLine({
   expected_updated_at: created.cart.updated_at,
   line: {
     id: crypto.randomUUID(),
-    price_id: variant.price.price_id,
-    type: { type: "product", variant_id: variant.id, quantity: 1 },
+    record_ids: [],
+    type: { type: "product", price_id: variant.price.price_id, variant_id: variant.id, quantity: 1 },
   },
 });
 const quote = await arky.commerce.cart.quote({
@@ -80,6 +81,8 @@ if (quote.ready && quote.suggested_payment_option_id) {
     presentation_digest: quote.presentation_digest,
     language: "en",
     contact_email: { email: "ana@example.com", language: "en" },
+    contact_name: { type: "none" },
+    purchase_order: { type: "none" },
     payment: {
       type: "payment_option",
       payment_option_id: quote.suggested_payment_option_id,

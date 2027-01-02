@@ -1,6 +1,9 @@
 import type { EpochMilliseconds } from "./time";
 
-export type FiscalDeviceStatus = "active" | "held_after_restore" | "archived";
+export type FiscalDeviceStatus =
+  | { type: "active" }
+  | { type: "held_after_restore" }
+  | { type: "archived" };
 
 export type OfsEnvironment = "sandbox" | "production";
 
@@ -85,7 +88,7 @@ export interface FindFiscalDevicesParams {
   space_id: string;
   location_id?: string;
   type?: FiscalDeviceTypeName;
-  status?: FiscalDeviceStatus;
+  status?: FiscalDeviceStatus["type"];
   limit?: number;
   cursor?: string | null;
 }
@@ -192,7 +195,7 @@ export interface FiscalDeviceFindParams {
   index: string;
   location_id?: string;
   type?: FiscalDeviceTypeName;
-  status?: FiscalDeviceStatus;
+  status?: FiscalDeviceStatus["type"];
   limit?: number;
   cursor?: string | null;
 }

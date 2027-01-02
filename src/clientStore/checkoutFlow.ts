@@ -337,7 +337,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
       number: result.number,
       payment_id: result.payment_id,
       payment_action: result.payment_action,
-      saved_card_id: result.saved_card_id,
+      payment_method_id: result.payment_method_id,
       payment_method_setup: result.payment_method_setup,
     };
     patch({ pending: null, placed, payment: null, confirmation: null, confirmation_proof: null });
@@ -738,7 +738,7 @@ export function createCheckoutFlow(context: CheckoutFlowContext, cart: CartStore
             number: opened.order.number,
             payment_id: payment?.id ?? null,
             payment_action: { type: "none" },
-            saved_card_id: null,
+            payment_method_id: null,
             payment_method_setup: null,
           },
           payment,

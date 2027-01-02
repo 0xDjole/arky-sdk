@@ -156,10 +156,10 @@ test("joinFree places one zero-price order with factory ids and refuses a visito
   assert.deepEqual(calls[0].query, { sales_channel_id: ids.channel, market_id: ids.market });
   assert.deepEqual(calls[2].body.line, {
     id: factoryId(2),
-    price_id: ids.price,
     record_ids: [],
     type: {
       type: "subscription",
+      price_id: ids.price,
       access_plan_id: ids.plan,
       target: { type: "self_party" },
       quantity: 1,
@@ -233,7 +233,7 @@ test("buying another price list cannot authorize a read-only price on the same p
   await assert.rejects(api.commerce.subscription.joinFree({ ...request, price_list_id: ids.priceList }), (error) => error instanceof SubscriptionJoinError && error.code === "not_free");
   assert.equal(calls.some((call) => call.path.endsWith("/carts")), false);
   await api.commerce.subscription.joinFree({ ...request, price_list_id: ids.otherPriceList });
-  assert.equal(calls.find((call) => call.path.endsWith("/lines")).body.line.price_id, ids.otherPrice);
+  assert.equal(calls.find((call) => call.path.endsWith("/lines")).body.line.type.price_id, ids.otherPrice);
 });
 
 test("a negotiated purchase minimum requires an agreed amount and retains it on retry", async (context) => {
@@ -293,7 +293,7 @@ test("a free sign-up picks the access's zero-amount one-time price and refuses a
   const calls = joinServer(context, { accessOffering: groupWithExtra });
   assert.deepEqual(await client(signedInStorage()).commerce.subscription.joinFree({ access_offering_id: ids.accessOffering, access_id: ids.access, language: "en" }), { type: "joined", order_id: ids.order });
   const line = calls.find((call) => call.path.endsWith("/lines"));
-  assert.equal(line.body.line.price_id, ids.price);
+  assert.equal(line.body.line.type.price_id, ids.price);
   assert.equal(line.body.line.type.access_plan_id, ids.plan);
   for (const derived of ["access_offering_id", "access_id"]) assert.equal(derived in line.body.line.type, false, derived);
   for (const planOverrides of [
@@ -425,7 +425,7 @@ test("joining one of two free plans for the same access requires the exact choic
   await api.commerce.subscription.joinFree({ ...params, access_plan_id: ids.otherOrder });
   const chosen = calls.find((call) => call.path.endsWith("/lines")).body.line;
   assert.equal(chosen.type.access_plan_id, ids.otherOrder);
-  assert.equal(chosen.price_id, ids.otherPrice);
+  assert.equal(chosen.type.price_id, ids.otherPrice);
 });
 
 test("retrying a lost free sign-up still reads the accepted order after the offering changes", async (context) => {

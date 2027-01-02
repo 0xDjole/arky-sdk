@@ -49,7 +49,7 @@ export type VisitorCheck = { type: "instant" } | { type: "bot_check"; provider_i
 
 export type VisitorCheckTypeName = VisitorCheck["type"];
 
-export type CreateRecordStatus = "draft" | "active";
+export type CreateRecordStatus = "draft" | "active" | "final";
 
 export type CreateRecordRequirement =
   | { type: "none" }
@@ -97,7 +97,8 @@ export type AccessRuleType =
   | { type: "parent_access_grants_by_access_key"; action: PermissionAction; keys: string[] }
   | { type: "parent_delegates"; action: PermissionAction }
   | { type: "parent_delegates_filtered"; action: PermissionAction; filters: PermissionParentDelegateFilter[] }
-  | { type: "parent_read_indexes"; keys: string[]; join_records: boolean }
+  | { type: "parent_read_indexes"; keys: string[] }
+  | { type: "parent_join_indexes"; keys: string[] }
   | { type: "sign_in_phone"; signup: Signup; pin: Pin }
   | { type: "sign_in_email"; signup: Signup; pin: Pin }
   | { type: "create_dependent_identity"; access_ids: string[]; conditions: RecordCondition[] }
@@ -224,7 +225,7 @@ export type AccessRuleType =
   | { type: "company_profile" }
   | { type: "company_locations" }
   | { type: "company_access_grants" }
-  | { type: "company_saved_cards" }
+  | { type: "company_payment_methods" }
   | { type: "company_place_orders" }
   | { type: "company_join_subscriptions" }
   | { type: "company_digital_products" }

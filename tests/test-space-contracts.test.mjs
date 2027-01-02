@@ -10,7 +10,7 @@ const optionId = "3c9d1f75-8a26-4e40-b7c1-2d6f8b0e4a93";
 const providerId = "7f4a2d18-5c93-4b06-a1e8-6b0d3c9f2e75";
 const planId = "9a1d6b34-2f87-4c5e-8d09-4e7b1c3a6f20";
 const terms = { type: "enabled", terms: { en: "Save this card for the space's agreed renewals." } };
-const body = { id: optionId, key: "card", status: "active", saved_card_terms: terms };
+const body = { id: optionId, key: "card", status: "active", payment_method_terms: terms };
 
 function admin() {
   return createArky({ apiUrl: "https://api.example.test", apiToken: "arky_api_ttttttttttttttttttttttttttttttttttttttttttA" });
@@ -43,8 +43,8 @@ test("space.create names a test space's live parent and answers that type, and r
 test("simulated Stripe and Monri logins connect with a keyless call, and their card options are ordinary Stripe and Monri options that name the login, key, status and card wording", async (context) => {
   const stripeLogin = { id: providerId, space_id: spaceId, type: { type: "simulated_stripe", account_id: "acct_arky", environment: "test", publishable_key: "pk_test_arky_space", secret_key: "restricted", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: { type: "none" } } }, status: "active", created_at: 1, updated_at: 2 };
   const monriLogin = { ...stripeLogin, type: { type: "simulated_monri", environment: "test" } };
-  const stripeOption = { id: optionId, space_id: spaceId, key: "card", status: "active", type: { type: "stripe", provider_id: providerId, provider_status: "active", provider_updated_at: 2, account_id: "acct_arky", environment: "test", publishable_key: "pk_test_arky_space", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: { type: "none" } }, saved_card_terms: terms }, created_at: 1, updated_at: 2 };
-  const monriOption = { ...stripeOption, type: { type: "monri", provider_id: providerId, provider_status: "active", provider_updated_at: 2, environment: "test", saved_card_terms: terms } };
+  const stripeOption = { id: optionId, space_id: spaceId, key: "card", status: "active", type: { type: "stripe", provider_id: providerId, provider_status: "active", provider_updated_at: 2, account_id: "acct_arky", environment: "test", publishable_key: "pk_test_arky_space", charges_enabled: true, account_checked_at: 2, webhook: { type: "awaiting_first_event", endpoint_id: "we_arky", enabled_events: [], previous_signing_secret: { type: "none" } }, payment_method_terms: terms }, created_at: 1, updated_at: 2 };
+  const monriOption = { ...stripeOption, type: { type: "monri", provider_id: providerId, provider_status: "active", provider_updated_at: 2, environment: "test", payment_method_terms: terms } };
   const calls = recordFetch(context, (call) => call.path.includes("/space-providers/")
     ? (call.path.endsWith("/stripe") ? stripeLogin : monriLogin)
     : (call.path.endsWith("/stripe") ? stripeOption : monriOption));

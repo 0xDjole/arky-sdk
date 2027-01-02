@@ -76,16 +76,16 @@ test("public reads open no session, and concurrent first stateful calls share on
   assert.equal(sessionValues(storage)[0].session.session.token, tokenA);
 });
 
-test("chat sends the visitor challenge only when opening its session", async (context) => {
+test("chat opens its visitor session once and keeps no challenge in storage", async (context) => {
   const calls = recordFetch(context, (call) => call.path === anonymousPath ? visitorSession(ids.user, ids.session, tokenA) : {});
   const storage = new SessionStorage();
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: storage });
   const action = { type: "start_conversation" };
-  await client.auth.openAnonymous({ space_id: ids.space, action, challenge_token: "proof-for-chat" });
+  await client.auth.openAnonymous({ space_id: ids.space, action });
   await client.auth.ensureSession(ids.space, action);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].path, anonymousPath);
-  assert.deepEqual(calls[0].body, { action, challenge_token: "proof-for-chat" });
+  assert.deepEqual(calls[0].body, { action });
   assert.ok(!JSON.stringify(sessionValues(storage)).includes("proof-for-chat"));
 });
 

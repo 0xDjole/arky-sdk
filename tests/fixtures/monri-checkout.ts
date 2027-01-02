@@ -1,5 +1,5 @@
 import { MonriCheckoutError, mountCheckoutAction } from "arky-sdk";
-import type { CardDetails, CheckoutPaymentAction, EmbeddedCheckoutMount, MonriBuyerDetails, MonriCardStatus, MonriCardToken, MonriComponentsAction, MountCheckoutActionParams, MountSavedCardSetupParams, SimulatorTexts, StorefrontMonriCardStatus } from "arky-sdk";
+import type { CardDetails, CheckoutPaymentAction, EmbeddedCheckoutMount, MonriBuyerDetails, MonriCardStatus, MonriCardToken, MonriComponentsAction, MountCheckoutActionParams, MountPaymentMethodSetupParams, SimulatorTexts, StorefrontMonriCardStatus } from "arky-sdk";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -25,7 +25,7 @@ export type MonriCheckoutContracts = [
   Assert<Equal<Extract<StorefrontMonriCardStatus, { type: "ready" }>, { type: "ready"; details: CardDetails }>>,
   Assert<Equal<Extract<MonriCardStatus, { type: "ready" }>["token"], MonriCardToken>>,
   Assert<Equal<MountCheckoutActionParams["simulator_texts"], SimulatorTexts | undefined>>,
-  Assert<Equal<MountSavedCardSetupParams["simulator_texts"], SimulatorTexts | undefined>>,
+  Assert<Equal<MountPaymentMethodSetupParams["simulator_texts"], SimulatorTexts | undefined>>,
   Assert<Equal<keyof SimulatorTexts, "title" | "description" | "complete" | "decline" | "expire" | "cancel">>,
 ];
 

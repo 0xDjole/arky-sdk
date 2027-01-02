@@ -8,6 +8,7 @@ import type {
   EmailContact,
   OptionalAddress,
   Party,
+  PlaceOfSale,
   PostalAddressInput,
   PurchaseOrder,
   TimeRange,
@@ -59,15 +60,16 @@ export type SwitchAdjustment =
       result: SwitchResult;
     };
 
-export type SubscriptionSavedCard =
+export type SubscriptionPaymentMethod =
   | { type: "none" }
-  | { type: "card"; saved_card_id: string; accepted_at: EpochMilliseconds };
+  | { type: "card"; payment_method_id: string; accepted_at: EpochMilliseconds };
 
 export type SubscriptionEndCause =
   | { type: "cancelled_by_party" }
   | { type: "cancelled_by_space" }
   | { type: "revoked_by_space" }
   | { type: "stay_over" }
+  | { type: "owner_changed" }
   | { type: "renewal_unpaid"; order_id: string }
   | { type: "order_cancelled"; order_id: string }
   | { type: "replaced"; grant_id: string }
@@ -87,7 +89,7 @@ export type OneTimeGrantStatus =
 export type SubscriptionBlockCause =
   | { type: "period_missed" }
   | { type: "renewal_unpaid"; order_id: string }
-  | { type: "saved_card_not_ready" }
+  | { type: "payment_method_not_ready" }
   | { type: "company_not_active" }
   | { type: "company_location_not_active" }
   | { type: "purchase_order_number_required" }
@@ -101,7 +103,13 @@ export type SubscriptionBlockCause =
   | { type: "renewal_refused"; code: string };
 
 export type SubscriptionPauseCause =
-  | { type: "requested"; reason: string; resumes: When }
+  | { type: "requested_by_party"; reason: string; resumes: When }
+  | { type: "requested_by_space"; reason: string; resumes: When }
+  | { type: "renewal_unpaid"; order_id: string };
+
+export type StorefrontSubscriptionPauseCause =
+  | { type: "requested_by_party"; reason: string; resumes: When }
+  | { type: "requested_by_space"; resumes: When }
   | { type: "renewal_unpaid"; order_id: string };
 
 export type RecurringGrantStatus =
@@ -165,7 +173,7 @@ export type SubscriptionRenewal =
   | {
       type: "every";
       next_occurrence_index: number;
-      saved_card: SubscriptionSavedCard;
+      payment_method: SubscriptionPaymentMethod;
       renewal_end: RenewalEnd;
     };
 
@@ -174,7 +182,14 @@ export type SubscriptionStatus =
   | { type: "active" }
   | { type: "blocked"; cause: SubscriptionBlockCause; blocked_at: EpochMilliseconds }
   | { type: "paused"; cause: SubscriptionPauseCause; paused_at: EpochMilliseconds }
-  | { type: "ended"; at: EpochMilliseconds };
+  | { type: "ended"; cause: SubscriptionEndCause; at: EpochMilliseconds };
+
+export type StorefrontSubscriptionStatus =
+  | { type: "awaiting_activation" }
+  | { type: "active" }
+  | { type: "blocked"; cause: SubscriptionBlockCause; blocked_at: EpochMilliseconds }
+  | { type: "paused"; cause: StorefrontSubscriptionPauseCause; paused_at: EpochMilliseconds }
+  | { type: "ended"; cause: SubscriptionEndCause; at: EpochMilliseconds };
 
 export type SubscriptionTarget =
   | { type: "self_party" }
@@ -210,6 +225,7 @@ export interface SubscriptionPricedTerms {
   fee_tax: AccessPlanFeeTax;
   deliveries: SubscriptionDeliveryTerms[];
   billing_address: OptionalAddress;
+  place_of_sale: PlaceOfSale;
   purchase_order: PurchaseOrder;
 }
 
@@ -243,7 +259,7 @@ export type AccessGrantVersionStatus =
   | { type: "active" }
   | {
       type: "pending";
-      card: SubscriptionSavedCard;
+      payment_method: SubscriptionPaymentMethod;
       usage: UsageTransfer;
     }
   | { type: "replaced"; next_grant_version_id: string; at: EpochMilliseconds }
@@ -397,6 +413,7 @@ export interface FindSubscriptionsParams {
   company_id?: string;
   company_location_id?: string;
   access_offering_id?: string;
+  access_plan_id?: string;
   access_id?: string;
   target_space_id?: string;
   renewal_type?: "never" | "every";
@@ -452,7 +469,7 @@ export interface ScheduleSubscriptionEndParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   end_at: EpochMilliseconds;
-  notify_party?: boolean;
+  notify_party: boolean;
 }
 
 export interface PauseSubscriptionParams {
@@ -477,11 +494,11 @@ export interface SkipNextSubscriptionRenewalParams {
   occurrence_index: number;
 }
 
-export interface SelectSubscriptionSavedCardParams {
+export interface SelectSubscriptionPaymentMethodParams {
   space_id: string;
   id: string;
   expected_updated_at: EpochMilliseconds;
-  saved_card_id: string;
+  payment_method_id: string;
 }
 
 export interface ReviewSwitchSubscriptionParams {

@@ -1,7 +1,7 @@
 import type { DataResidency, RetentionPolicy, SpaceRetention } from "./common";
 import type { EpochMilliseconds } from "./time";
 import type { InvoiceCounterTarget } from "./invoice";
-import type { JobTypeName } from "./job";
+import type { ReportedPayment } from "./job";
 import type { CheckoutMode } from "./permission";
 import type { PriceChoice } from "./price";
 
@@ -77,7 +77,8 @@ export type AuditSubjectType =
   | "shipping_method"
   | "order_credit"
   | "invoice"
-  | "saved_card"
+  | "payment_method"
+  | "access_plan"
   | "experiment"
   | "session"
   | "layout"
@@ -88,6 +89,11 @@ export type AuditSubjectType =
 export interface AuditSubject {
   type: AuditSubjectType;
   id: string;
+}
+
+export interface StripeEvent {
+  event_type: string;
+  object_id: string;
 }
 
 export type AuditCollectionAudit = { type: "none" } | { type: "writes" } | { type: "reads_and_writes" };
@@ -112,6 +118,9 @@ export type AuditLogType =
   | { type: "identity_direct_grant_updated"; grant_id: string; identity_id: string; access_ids: string[] }
   | { type: "identity_direct_grant_deleted"; grant_id: string; identity_id: string; access_ids: string[] }
   | { type: "company_direct_grant_created"; grant_id: string; company_id: string; access_ids: string[] }
+  | { type: "space_direct_grant_created"; grant_id: string; standard_space_id: string; access_ids: string[] }
+  | { type: "space_direct_grant_updated"; grant_id: string; standard_space_id: string; access_ids: string[] }
+  | { type: "space_direct_grant_deleted"; grant_id: string; standard_space_id: string; access_ids: string[] }
   | { type: "company_direct_grant_updated"; grant_id: string; company_id: string; access_ids: string[] }
   | { type: "company_direct_grant_deleted"; grant_id: string; company_id: string; access_ids: string[] }
   | { type: "agent_access_grant_created"; grant_id: string; step_id: string; inbox_id: string; access_ids: string[] }
@@ -158,7 +167,7 @@ export type AuditLogType =
       retention_from: SpaceRetention[];
       retention_to: SpaceRetention[];
     }
-  | { type: "space_deleted"; space_id: string }
+  | { type: "space_deleted"; space_id: string; space_key: string }
   | { type: "location_created"; location_id: string }
   | { type: "location_updated"; location_id: string }
   | { type: "location_deleted"; location_id: string }
@@ -168,11 +177,11 @@ export type AuditLogType =
   | { type: "provider_created"; provider_id: string }
   | { type: "provider_updated"; provider_id: string }
   | { type: "provider_deleted"; provider_id: string }
-  | { type: "phone_number_created"; provider_id: string }
-  | { type: "phone_number_updated"; provider_id: string }
-  | { type: "phone_number_deleted"; provider_id: string }
-  | { type: "email_address_created"; provider_id: string }
-  | { type: "email_address_deleted"; provider_id: string }
+  | { type: "phone_number_created"; provider_id: string; phone_number_id: string }
+  | { type: "phone_number_updated"; provider_id: string; phone_number_id: string }
+  | { type: "phone_number_deleted"; provider_id: string; phone_number_id: string }
+  | { type: "email_address_created"; provider_id: string; email_address_id: string }
+  | { type: "email_address_deleted"; provider_id: string; email_address_id: string }
   | { type: "sales_channel_created"; sales_channel_id: string }
   | { type: "sales_channel_updated"; sales_channel_id: string }
   | { type: "sales_channel_deleted"; sales_channel_id: string }
@@ -181,11 +190,25 @@ export type AuditLogType =
   | { type: "api_token_created"; identity_id: string; api_token_id: string }
   | { type: "api_token_deleted"; identity_id: string; api_token_id: string }
   | { type: "api_token_revoked"; identity_id: string; api_token_id: string }
-  | { type: "job_retried"; job_id: string; job_type: JobTypeName }
-  | { type: "job_dismissed"; job_id: string; job_type: JobTypeName }
+  | { type: "stripe_payment_report_retried"; job_id: string; payment_option_id: string; payment: ReportedPayment; event: StripeEvent }
+  | { type: "stripe_payment_report_dismissed"; job_id: string; payment_option_id: string; payment: ReportedPayment; event: StripeEvent }
+  | { type: "monri_payment_report_retried"; job_id: string; payment_option_id: string; payment_id: string; monri_transaction_id: string }
+  | { type: "monri_payment_report_dismissed"; job_id: string; payment_option_id: string; payment_id: string; monri_transaction_id: string }
+  | { type: "incoming_email_retried"; job_id: string; provider_id: string; resend_email_id: string }
+  | { type: "incoming_email_dismissed"; job_id: string; provider_id: string; resend_email_id: string }
+  | { type: "incoming_sms_retried"; job_id: string; provider_id: string; provider_message_id: string }
+  | { type: "incoming_sms_dismissed"; job_id: string; provider_id: string; provider_message_id: string }
+  | { type: "incoming_whats_app_retried"; job_id: string; provider_id: string; provider_message_id: string }
+  | { type: "incoming_whats_app_dismissed"; job_id: string; provider_id: string; provider_message_id: string }
+  | { type: "incoming_instagram_retried"; job_id: string; provider_id: string; provider_message_id: string }
+  | { type: "incoming_instagram_dismissed"; job_id: string; provider_id: string; provider_message_id: string }
+  | { type: "phone_recording_cleanup_retried"; job_id: string; provider_id: string; conversation_message_id: string; provider_recording_id: string }
+  | { type: "phone_recording_cleanup_dismissed"; job_id: string; provider_id: string; conversation_message_id: string; provider_recording_id: string }
+  | { type: "eleven_labs_cleanup_retried"; job_id: string; provider_id: string; conversation_message_id: string; provider_conversation_id: string }
+  | { type: "eleven_labs_cleanup_dismissed"; job_id: string; provider_id: string; conversation_message_id: string; provider_conversation_id: string }
   | { type: "session_revoked"; identity_id: string; session_id: string }
-  | { type: "space_open_dispute_acknowledged"; payment_id: string }
-  | { type: "space_retained_records_acknowledged" }
+  | { type: "space_open_dispute_acknowledged"; space_id: string; payment_id: string }
+  | { type: "space_retained_records_acknowledged"; space_id: string }
   | { type: "sign_in_succeeded" }
   | { type: "sign_in_failed"; identity_id: string }
   | { type: "sign_in_failed_unknown_identity" }
@@ -236,14 +259,14 @@ export type AuditLogType =
   | { type: "experiment_paused"; experiment_id: string }
   | { type: "experiment_resumed"; experiment_id: string }
   | { type: "experiment_completed"; experiment_id: string }
-  | { type: "conversation_created"; conversation_id: string; identity_id: string }
-  | { type: "conversation_updated"; conversation_id: string; identity_id: string }
-  | { type: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { type: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { type: "conversation_message_list_read"; conversation_id: string; identity_id: string }
-  | { type: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_id: string; media_id: string }
-  | { type: "call_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
-  | { type: "call_recording_read"; conversation_id: string; conversation_message_id: string; identity_id: string }
+  | { type: "conversation_created"; conversation_id: string; identity_ids: string[] }
+  | { type: "conversation_updated"; conversation_id: string; identity_ids: string[] }
+  | { type: "conversation_message_created"; conversation_id: string; conversation_message_id: string; identity_ids: string[] }
+  | { type: "conversation_message_updated"; conversation_id: string; conversation_message_id: string; identity_ids: string[] }
+  | { type: "conversation_message_list_read"; conversation_id: string; identity_ids: string[] }
+  | { type: "conversation_message_file_read"; conversation_id: string; conversation_message_id: string; identity_ids: string[]; media_id: string }
+  | { type: "call_read"; conversation_id: string; conversation_message_id: string; identity_ids: string[] }
+  | { type: "call_recording_read"; conversation_id: string; conversation_message_id: string; identity_ids: string[] }
   | { type: "automation_created"; automation_id: string }
   | { type: "automation_updated"; automation_id: string }
   | { type: "automation_deleted"; automation_id: string }
@@ -340,7 +363,7 @@ export type AuditLogType =
   | { type: "subscription_cancellation_accepted"; grant_id: string }
   | { type: "subscription_switched"; grant_id: string }
   | { type: "subscription_renewal_skipped"; grant_id: string }
-  | { type: "subscription_saved_card_changed"; grant_id: string }
+  | { type: "subscription_payment_method_changed"; grant_id: string }
   | { type: "fulfillment_created"; fulfillment_id: string }
   | { type: "fulfillment_ready"; fulfillment_id: string }
   | { type: "fulfillment_dispatched"; fulfillment_id: string }
@@ -394,9 +417,9 @@ export type AuditLogType =
   | { type: "outside_credit_note_attached"; order_id: string; order_invoice_id: string }
   | { type: "outside_credit_note_detached"; order_id: string; order_invoice_id: string }
   | { type: "invoice_counter_confirmed"; target: InvoiceCounterTarget }
-  | { type: "saved_card_created"; saved_card_id: string }
-  | { type: "saved_card_updated"; saved_card_id: string }
-  | { type: "saved_card_revoked"; saved_card_id: string };
+  | { type: "payment_method_created"; payment_method_id: string }
+  | { type: "payment_method_updated"; payment_method_id: string }
+  | { type: "payment_method_revoked"; payment_method_id: string };
 
 export type AuditResult = "allowed" | "refused";
 

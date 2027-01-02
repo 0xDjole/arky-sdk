@@ -63,13 +63,13 @@ test("a refund is a record of its own on its payment: create, record receipts, c
     assert.equal(removed in payments(), false, removed);
   }
   await api.create({ space_id: spaceId, payment_id: paymentId, id: refundId, money, reason: "party_request", application, notify_party: true });
-  await api.recordOutcome({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 2, receipt: { type: "sent", reference: "SEPA-1", method: { type: "bank_transfer" } } });
+  await api.recordOutcome({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 2, receipt: { type: "sent", method: { type: "bank_transfer", reference: "SEPA-1", sent_on: "2027-01-01" }, place_of_sale: { type: "none" } } });
   await api.cancel({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 3 });
   await api.resolve({ space_id: spaceId, payment_id: paymentId, refund_id: refundId, expected_updated_at: 4, outcome: { type: "made", transaction_id: "18446744073709551615" } });
   const base = `/v1/spaces/${spaceId}/payments/${paymentId}/refunds`;
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["POST", base, { id: refundId, money, reason: "party_request", application, notify_party: true }],
-    ["POST", `${base}/${refundId}/receipts`, { expected_updated_at: 2, receipt: { type: "sent", reference: "SEPA-1", method: { type: "bank_transfer" } } }],
+    ["POST", `${base}/${refundId}/receipts`, { expected_updated_at: 2, receipt: { type: "sent", method: { type: "bank_transfer", reference: "SEPA-1", sent_on: "2027-01-01" }, place_of_sale: { type: "none" } } }],
     ["POST", `${base}/${refundId}/cancel`, { expected_updated_at: 3 }],
     ["POST", `${base}/${refundId}/resolve`, { expected_updated_at: 4, outcome: { type: "made", transaction_id: "18446744073709551615" } }],
   ]);

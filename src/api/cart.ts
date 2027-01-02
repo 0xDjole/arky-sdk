@@ -137,7 +137,7 @@ export const createCartApi = (apiConfig: ApiConfig) => {
         params.space_id,
         params.id,
         "discount",
-        { expected_updated_at: params.expected_updated_at, discount: params.discount },
+        { expected_updated_at: params.expected_updated_at, discounts: params.discounts, lines: params.lines },
         options,
       );
     },

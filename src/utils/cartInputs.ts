@@ -3,6 +3,8 @@ import type {
   CartBookingSession,
   CartLineInput,
   CartLineTypeInput,
+  StorefrontCartLineInput,
+  StorefrontCartLineTypeInput,
   StorefrontUpdateCartParams,
 } from "../types/cart";
 import type { BookingPick, BookingResourcePick } from "../types/product";
@@ -72,45 +74,53 @@ export function cartTokenOptions(options?: RequestOptions, token?: string | null
   };
 }
 
-function clientCartLineType(type: CartLineTypeInput): CartLineTypeInput {
+function clientCartLineType(type: CartLineTypeInput | StorefrontCartLineTypeInput): StorefrontCartLineTypeInput {
   switch (type.type) {
     case "product":
-      return { type: "product", variant_id: type.variant_id, quantity: type.quantity };
+      return {
+        type: "product",
+        price_id: requireId(type.price_id, "price"),
+        variant_id: type.variant_id,
+        quantity: type.quantity,
+      };
     case "booking":
       return {
         type: "booking",
+        price_id: requireId(type.price_id, "price"),
         booking_offering_id: type.booking_offering_id,
         location_id: requireId(type.location_id, "space location"),
         requested_interval: { from: type.requested_interval.from, to: type.requested_interval.to },
         guests: type.guests,
-        picks: type.picks === undefined ? [] : copyBookingPicks(type.picks),
-        pass_session: type.pass_session === undefined ? { type: "none" } : copyBookingSession(type.pass_session),
-        allow_overbook: type.allow_overbook ?? false,
+        picks: copyBookingPicks(type.picks),
+        pass_session: copyBookingSession(type.pass_session),
       };
     case "subscription":
+      if (type.start.type === "amend") {
+        throw new TypeError("Amending a subscription from the storefront is not allowed");
+      }
       return {
         type: "subscription",
+        price_id: requireId(type.price_id, "price"),
         access_plan_id: requireId(type.access_plan_id, "access plan"),
         target:
           type.target.type === "space"
             ? { type: "space", space_id: requireId(type.target.space_id, "target space") }
             : { type: "self_party" },
         quantity: type.quantity,
-        minimum: type.minimum ?? { type: "from_plan" },
+        minimum: type.minimum,
         choices: type.choices.map(({ access_rule_id, variant_id }) => ({ access_rule_id, variant_id })),
         start: type.start,
-        deliveries: type.deliveries === undefined ? [] : type.deliveries,
+        deliveries: type.deliveries,
       };
     default:
       throw new TypeError("A cart line must be a product, a booking or a subscription");
   }
 }
 
-export function clientCartLine(line: CartLineInput): CartLineInput {
+export function clientCartLine(line: CartLineInput | StorefrontCartLineInput): StorefrontCartLineInput {
   return {
     id: requireId(line.id, "cart line"),
-    price_id: requireId(line.price_id, "price"),
-    record_ids: line.record_ids === undefined ? [] : [...line.record_ids],
+    record_ids: [...line.record_ids],
     type: clientCartLineType(line.type),
   };
 }

@@ -38,7 +38,7 @@ const offer = {
   free_shipping_applied: false,
   delivery_estimate: { type: "none" },
 };
-const line = { id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
+const line = { id: ids.line, record_ids: [], type: { type: "product", price_id: ids.price, product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
 const ana = { email: "ana@example.test", language: "en" };
 const refreshedAccess = `arky_access_${"n".repeat(43)}`;
 const quoteLine = {
@@ -192,7 +192,7 @@ test("the headless checkout walks details, shipping and payment, then places wit
     return_url: `https://shop.example.test/order/${ids.order}`,
     save_payment_method: { type: "dont_save" },
   });
-  assert.equal(state.placed.saved_card_id, null);
+  assert.equal(state.placed.payment_method_id, null);
   assert.equal(state.placed.payment_method_setup, null);
   await assert.rejects(checkout.selectShipping({ delivery_id: factoryId(9), shipping_method_id: offer.shipping_method_id }), (error) => {
     assert.ok(error instanceof CheckoutFlowError);
@@ -664,7 +664,7 @@ test("a zero total placed with a card to save sends the payment option, and plac
     publishable_key: "pk_test_setup",
     runs_on: { type: "provider" },
   };
-  const calls = server(context, () => placedAcceptance({ saved_card_id: methodId, payment_method_setup: setup }));
+  const calls = server(context, () => placedAcceptance({ payment_method_id: methodId, payment_method_setup: setup }));
   const { checkout } = await readyCheckout();
   checkout.cart.quote_result.set({ ...checkout.cart.quote_result.get(), totals: freeTotals });
   const terms = "Save my card for renewals";
@@ -682,7 +682,7 @@ test("a zero total placed with a card to save sends the payment option, and plac
     number: "1001",
     payment_id: null,
     payment_action: { type: "none" },
-    saved_card_id: methodId,
+    payment_method_id: methodId,
     payment_method_setup: setup,
   });
 });
@@ -700,7 +700,7 @@ test("an order opened from its link is placed with no card setup to mount", asyn
   const { state, url } = await checkout.openOrder({ order_id: ids.order, url: `https://shop.example.test/order/${ids.order}#order_token=${token}` });
   assert.equal(url, `https://shop.example.test/order/${ids.order}`);
   assert.equal(state.step, "placed");
-  assert.deepEqual(state.placed, { order_id: ids.order, number: "1001", payment_id: null, payment_action: { type: "none" }, saved_card_id: null, payment_method_setup: null });
+  assert.deepEqual(state.placed, { order_id: ids.order, number: "1001", payment_id: null, payment_action: { type: "none" }, payment_method_id: null, payment_method_setup: null });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.headers.get("x-arky-order-token")]), [
     ["GET", `/v1/spaces/${ids.space}/orders/${ids.order}`, token],
     ["GET", `/v1/spaces/${ids.space}/orders/${ids.order}/payments`, token],
@@ -716,7 +716,7 @@ test("a zero total placed without a card to save is free", async (context) => {
   assert.equal(state.step, "placed");
   const accept = calls.find((call) => call.path === `/v1/spaces/${ids.space}/carts/accept`);
   assert.deepEqual(accept.body.payment, { type: "free" });
-  assert.equal(state.placed.saved_card_id, null);
+  assert.equal(state.placed.payment_method_id, null);
   assert.equal(state.placed.payment_method_setup, null);
 });
 
@@ -845,7 +845,7 @@ test("a form a line still needs holds the details step until setLineRecords give
   assert.equal(state.step, "payment");
   assert.deepEqual(state.cart.lines[0].record_ids, [ids.submission]);
   assert.deepEqual(calls.find((call) => call.method === "PUT").body.lines, [
-    { id: ids.line, price_id: ids.price, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 1 } },
+    { id: ids.line, record_ids: [ids.submission], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 1 } },
   ]);
   await assert.rejects(checkout.setLineRecords({ cart_line_id: ids.otherLine, record_ids: [] }), (error) => error instanceof CheckoutFlowError && error.code === "not_ready");
 });

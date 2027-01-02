@@ -2,7 +2,7 @@ import type { createArky } from "arky-sdk";
 import {
   isSimulatedPayment,
   mountCheckoutAction,
-  mountSavedCardSetup,
+  mountPaymentMethodSetup,
   simulatePayment,
 } from "arky-sdk";
 import type {
@@ -45,7 +45,7 @@ import type {
   MonriComponentsAction,
   MonriConnection,
   PaginatedResponse,
-  SavedCardSetupStart,
+  PaymentMethodSetupStart,
   PaymentOption,
   PaymentOptionType,
   PaymentOptionTypeName,
@@ -81,11 +81,11 @@ import type {
   Provider,
   ProviderTypeName,
   SpaceParentLogin,
-  SavedCardTerms,
+  PaymentMethodTerms,
   SpaceParentLoginType,
   SpaceType,
   CreateSpaceType,
-  StorefrontSavedCardSetupStart,
+  StorefrontPaymentMethodSetupStart,
   StorefrontPaymentOption,
   StripeCheckoutLogin,
   StripeEmbeddedCheckoutAction,
@@ -118,8 +118,8 @@ export type TestSpaceContracts = [
   Assert<Equal<StripeAction["runs_on"], PaymentRunsOn>>,
   Assert<Equal<StripeCardConfirmationAction["runs_on"], PaymentRunsOn>>,
   Assert<Equal<MonriComponentsAction["runs_on"], PaymentRunsOn>>,
-  Assert<Equal<SavedCardSetupStart["runs_on"], PaymentRunsOn>>,
-  Assert<Equal<Parameters<typeof isSimulatedPayment>[0], CheckoutPaymentAction | StorefrontSavedCardSetupStart>>,
+  Assert<Equal<PaymentMethodSetupStart["runs_on"], PaymentRunsOn>>,
+  Assert<Equal<Parameters<typeof isSimulatedPayment>[0], CheckoutPaymentAction | StorefrontPaymentMethodSetupStart>>,
   Assert<Equal<ReturnType<typeof isSimulatedPayment>, boolean>>,
 
   Assert<Equal<PaymentSimulation["type"], "stripe_checkout" | "stripe_payment_intent" | "monri" | "card_setup">>,
@@ -129,7 +129,7 @@ export type TestSpaceContracts = [
   Assert<Equal<Extract<PaymentSimulation, { type: "stripe_payment_intent" }>["outcome"], "complete" | "decline">>,
   Assert<Equal<Extract<PaymentSimulation, { type: "monri" }>["action"], MonriComponentsAction>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "monri" }>["outcome"], "complete" | "decline">>,
-  Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["setup"], StorefrontSavedCardSetupStart>>,
+  Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["setup"], StorefrontPaymentMethodSetupStart>>,
   Assert<Equal<Extract<PaymentSimulation, { type: "card_setup" }>["outcome"], "complete" | "cancel" | "decline">>,
   Assert<Missing<Extract<PaymentSimulation, { type: "monri" }>, "payment_id" | "attempt_id">>,
   Assert<Equal<keyof SimulatePaymentParams, "simulation">>,
@@ -153,9 +153,9 @@ export type TestSpaceContracts = [
   Assert<Equal<Awaited<ReturnType<Providers["connectSimulatedMonri"]>>, Provider>>,
   Assert<Equal<Parameters<PaymentOptions["createStripe"]>[0], CreateCardPaymentOptionParams>>,
   Assert<Equal<Parameters<PaymentOptions["createMonri"]>[0], CreateCardPaymentOptionParams>>,
-  Assert<Equal<keyof CreateCardPaymentOptionParams, "space_id" | "provider_id" | "id" | "key" | "status" | "saved_card_terms">>,
-  Assert<Equal<CreateCardPaymentOptionParams["saved_card_terms"], SavedCardTerms>>,
-  Assert<Equal<StorefrontPaymentOption["saved_card_terms"], LocalizedMarkdown | null>>,
+  Assert<Equal<keyof CreateCardPaymentOptionParams, "space_id" | "provider_id" | "id" | "key" | "status" | "payment_method_terms">>,
+  Assert<Equal<CreateCardPaymentOptionParams["payment_method_terms"], PaymentMethodTerms>>,
+  Assert<Equal<StorefrontPaymentOption["payment_method_terms"], LocalizedMarkdown | null>>,
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createStripe"]>>, PaymentOption>>,
   Assert<Equal<Awaited<ReturnType<PaymentOptions["createMonri"]>>, PaymentOption>>,
 
@@ -166,7 +166,7 @@ export type TestSpaceContracts = [
   Assert<Equal<ConnectSimulatedResendProviderParams, { space_id: string; id: string; domains: string[] }>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectSimulatedResend"]>>, Provider>>,
 
-  Assert<Equal<Extract<Provider["type"], { type: "simulated_twilio" }>, { type: "simulated_twilio"; region: TwilioRegion; account_sid: string }>>,
+  Assert<Equal<Extract<Provider["type"], { type: "simulated_twilio" }>, { type: "simulated_twilio"; region: TwilioRegion; account_sid: string; previous_webhook_secret: import("arky-sdk").PreviousWebhookSecret }>>,
   Assert<Equal<Extract<Provider["type"], { type: "eleven_labs" }>, { type: "eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }>>,
   Assert<Equal<Extract<Provider["type"], { type: "simulated_eleven_labs" }>, { type: "simulated_eleven_labs"; region: ElevenLabsRegion; setup: ElevenLabsSetup }>>,
   Assert<Equal<ElevenLabsRegion, "global" | "us" | "eu" | "in" | "sg">>,
@@ -197,7 +197,7 @@ export type TestSpaceContracts = [
   Assert<Equal<ReplaceDeepSeekKeyParams, { space_id: string; id: string; expected_updated_at: EpochMilliseconds; api_key: string }>>,
   Assert<Equal<Awaited<ReturnType<Providers["replaceDeepSeekKey"]>>, Provider>>,
   Assert<Equal<Awaited<ReturnType<Providers["connectSimulatedTwilio"]>>, Provider>>,
-  Assert<Equal<Extract<Provider["type"], { type: "infobip" | "simulated_infobip" }>, { type: "infobip"; region: InfobipRegion; base_url: string; calls: import("arky-sdk").InfobipCalls; sms_report_url: string; sms_received_url: string; viber_report_url: string; calls_webhook_url: string | null } | { type: "simulated_infobip"; region: InfobipRegion; base_url: string; calls: import("arky-sdk").InfobipCalls; sms_report_url: string; sms_received_url: string; viber_report_url: string; calls_webhook_url: string | null }>>,
+  Assert<Equal<Extract<Provider["type"], { type: "infobip" | "simulated_infobip" }>, { type: "infobip"; region: InfobipRegion; base_url: string; calls: import("arky-sdk").InfobipCalls; previous_webhook_secret: import("arky-sdk").PreviousWebhookSecret; sms_report_url: string; sms_received_url: string; viber_report_url: string; calls_webhook_url: string | null } | { type: "simulated_infobip"; region: InfobipRegion; base_url: string; calls: import("arky-sdk").InfobipCalls; previous_webhook_secret: import("arky-sdk").PreviousWebhookSecret; sms_report_url: string; sms_received_url: string; viber_report_url: string; calls_webhook_url: string | null }>>,
   Assert<Equal<Parameters<Providers["connectInfobip"]>[0], ConnectInfobipProviderParams>>,
   Assert<Equal<Parameters<Providers["connectSimulatedInfobip"]>[0], ConnectSimulatedInfobipProviderParams>>,
   Assert<Equal<Parameters<Providers["replaceInfobipKeys"]>[0], ReplaceInfobipKeysParams>>,
@@ -365,10 +365,10 @@ export const monthlyQuota: CreateSimulatorPlannedOutcomeParams = {
   outcome: { type: "monthly_quota_exceeded" },
 };
 
-export async function mounts(element: string, action: CheckoutPaymentAction, setup: SavedCardSetupStart): Promise<void> {
+export async function mounts(element: string, action: CheckoutPaymentAction, setup: PaymentMethodSetupStart): Promise<void> {
   const mount = await mountCheckoutAction({ action, element });
   if (mount?.type === "simulator") mount.destroy();
-  const card = await mountSavedCardSetup({ setup, element });
+  const card = await mountPaymentMethodSetup({ setup, element });
   const answer = await card.confirm({ return_url: "http://localhost:4173/member" });
   void answer.setup_intent_id;
 }

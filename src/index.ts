@@ -194,7 +194,7 @@ import { createInvoiceCountersApi, createOrderInvoiceApi } from "./api/invoice";
 import { createFiscalDeviceApi } from "./api/fiscalDevice";
 import { createFiscalReceiptApi } from "./api/fiscalReceipt";
 import { createPaymentApi, createPaymentRefundApi } from "./api/payment";
-import { createSavedCardApi } from "./api/paymentMethod";
+import { createPaymentMethodApi } from "./api/paymentMethod";
 import { createPaymentOptionApi } from "./api/paymentOption";
 import { createPhoneNumberApi } from "./api/phoneNumber";
 import { createNetworkSpaceApi, createStandardSpaceApi } from "./api/networkSpace";
@@ -331,7 +331,7 @@ export {
   sendWithBotCheck,
 } from "./challenge";
 export type { BotCheckAppearance, FormBotCheck, MountBotCheckOptions } from "./challenge";
-export { mountCheckoutAction, mountSavedCardSetup } from "./checkout";
+export { mountCheckoutAction, mountPaymentMethodSetup } from "./checkout";
 export { isSimulatedPayment, simulatePayment } from "./paymentSimulator";
 export type { PaymentSimulation, SimulatePaymentOptions, SimulatePaymentParams } from "./paymentSimulator";
 export { CheckoutFlowError, initialize } from "./clientStore";
@@ -441,7 +441,6 @@ function createArkyCore(
   let automaticRefreshPromise: Promise<AuthToken> | null = null;
   let anonymousPromise: {
     action: AnonymousAction["type"];
-    challenge?: string;
     promise: Promise<AnonymousSession>;
   } | null = null;
   let pendingSignIn: {
@@ -962,7 +961,6 @@ function createArkyCore(
       space_id: string;
       identity_scope?: IdentityScope;
       action: AnonymousAction;
-      challenge_token?: string;
     },
     requestOptions?: RequestOptions,
   ): Promise<AnonymousSession> {
@@ -973,7 +971,7 @@ function createArkyCore(
     const scope = bindSession(spaceId, params.identity_scope);
     const lifetime = authority.current();
     if (anonymousPromise) {
-      if (anonymousPromise.action !== params.action.type || anonymousPromise.challenge !== params.challenge_token) {
+      if (anonymousPromise.action !== params.action.type) {
         throw new ArkyError("context_changed", "An anonymous session for a different action is already pending");
       }
       return anonymousPromise.promise;
@@ -984,7 +982,6 @@ function createArkyCore(
         {
           identity_scope: scope,
           action: params.action,
-          ...(params.challenge_token !== undefined ? { challenge_token: params.challenge_token } : {}),
         },
         requestOptions,
       )
@@ -1000,7 +997,7 @@ function createArkyCore(
       .finally(() => {
         if (anonymousPromise?.promise === promise) anonymousPromise = null;
       });
-    anonymousPromise = { action: params.action.type, challenge: params.challenge_token, promise };
+    anonymousPromise = { action: params.action.type, promise };
     return promise;
   }
 
@@ -1882,7 +1879,7 @@ function createArkyCore(
         orderInvoice: createOrderInvoiceApi(apiConfig),
         payment: createPaymentApi(apiConfig),
         paymentRefund: createPaymentRefundApi(apiConfig),
-        savedCard: createSavedCardApi(apiConfig),
+        paymentMethod: createPaymentMethodApi(apiConfig),
         subscription: createSubscriptionApi(apiConfig),
         promotion: createPromotionApi(apiConfig),
         promotionCode: createPromotionCodeApi(apiConfig),

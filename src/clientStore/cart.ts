@@ -7,8 +7,8 @@ import type {
   CartDeliveryDestinationInput,
   CartDelivery,
   CartDeliveryInput,
-  CartLineInput,
-  CartLineTypeInput,
+  StorefrontCartLineInput,
+  StorefrontCartLineTypeInput,
   StorefrontCartQuote,
   StorefrontCheckoutAcceptance,
   SubscriptionDeliveryOffers,
@@ -20,7 +20,8 @@ import type {
   StorefrontSubscriptionStart,
 } from "../types/cart";
 import type { OrderLineFulfillment } from "../types/order";
-import type { SubscriptionStartInput } from "../types/subscription";
+import type { EpochMilliseconds } from "../types/time";
+import type { SwitchMode, SwitchStay, UsageTransfer } from "../types/accessOffering";
 import { cartBookingLines, cartProductLines, cartSubscriptionLines } from "../types/cart";
 import { CartError } from "../types/cartSelection";
 import { ArkyApiError, ArkyNetworkError, errorInfo } from "../types/apiError";
@@ -112,7 +113,12 @@ function quoteBody(
   };
 }
 
-function subscriptionStartInput(start: StorefrontSubscriptionStart): SubscriptionStartInput {
+function subscriptionStartInput(
+  start: StorefrontSubscriptionStart,
+):
+  | { type: "on_acceptance" }
+  | { type: "scheduled"; starts_at: EpochMilliseconds }
+  | { type: "switch"; grant_id: string; mode: SwitchMode; stay: SwitchStay; usage: UsageTransfer } {
   if (start.type === "amend") throw new CartError("not_ready", "The cart holds the team's amend line, which only the team changes");
   return start;
 }
@@ -144,25 +150,28 @@ export function cartDeliveryInput(delivery: CartDelivery | CartDeliveryInput): C
   };
 }
 
-function cartLineTypeInput(type: StorefrontCartLineType): CartLineTypeInput {
+function cartLineTypeInput(type: StorefrontCartLineType): StorefrontCartLineTypeInput | null {
   switch (type.type) {
     case "product":
-      return { type: "product", variant_id: type.variant_id, quantity: type.quantity };
+      return { type: "product", variant_id: type.variant_id, price_id: type.price_id, quantity: type.quantity };
     case "booking":
       return {
         type: "booking",
         booking_offering_id: type.booking_offering_id,
         location_id: type.location_id,
+        price_id: type.price_id,
         requested_interval: type.requested_interval,
         guests: type.guests,
         picks: type.picks,
         pass_session: type.pass_session,
       };
     case "subscription":
+      if (type.start.type === "amend") return null;
       return {
         type: "subscription",
         access_plan_id: type.access_plan_id,
         target: type.target,
+        price_id: type.price_id,
         quantity: type.quantity,
         minimum: type.minimum,
         choices: type.choices,
@@ -172,11 +181,15 @@ function cartLineTypeInput(type: StorefrontCartLineType): CartLineTypeInput {
           destination: cartDeliveryDestinationInput(delivery.destination),
         })),
       };
+    case "custom":
+      return null;
   }
 }
 
-function cartLineInput(line: StorefrontCartLine): CartLineInput {
-  return { id: line.id, price_id: line.price_id, record_ids: line.record_ids, type: cartLineTypeInput(line.type) };
+function cartLineInput(line: StorefrontCartLine): StorefrontCartLineInput | null {
+  const type = cartLineTypeInput(line.type);
+  if (!type) return null;
+  return { id: line.id, record_ids: line.record_ids, type };
 }
 
 function ships(fulfillment: OrderLineFulfillment): boolean {
@@ -424,13 +437,15 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     return loaded ?? create();
   }
 
-  function version(current: StorefrontCart) {
-    const marketId = context.marketId();
+  function version(current: StorefrontCart, marketId = context.marketId()) {
+    if (marketId === undefined) {
+      throw new CartError("not_ready", "A cart names its market; set the store's market first");
+    }
     return {
       space_id: spaceId,
       id: current.id,
       expected_updated_at: current.updated_at,
-      ...(marketId !== undefined ? { market_id: marketId } : {}),
+      market_id: marketId,
     };
   }
 
@@ -450,29 +465,67 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
     const { cart_line_id, quantity } = params;
     return runCartWrite((current) => {
       if (!Number.isInteger(quantity) || quantity < 1) throw new TypeError("A cart quantity is a whole number of at least 1");
-      if (!cartProductLines(current).some((line) => line.id === cart_line_id)) {
+      const currentLine = cartProductLines(current).find((line) => line.id === cart_line_id);
+      if (!currentLine) {
         throw new CartError("not_ready", "The cart has no such product line");
       }
-      const lines = current.lines.map((line) => {
+      const lines = current.lines.flatMap((line) => {
         const input = cartLineInput(line);
-        return input.type.type === "product" && input.id === cart_line_id
-          ? { ...input, type: { ...input.type, quantity } }
-          : input;
+        if (!input) return [];
+        return [
+          input.type.type === "product" && input.id === cart_line_id
+            ? { ...input, type: { ...input.type, quantity } }
+            : input,
+        ];
       });
       const holders = current.deliveries.flatMap((delivery) =>
         delivery.allocations.filter((allocation) => allocation.type === "product" && allocation.cart_line_id === cart_line_id),
       );
-      const deliveries =
-        holders.length === 1
-          ? current.deliveries.map((delivery) => ({
+      let deliveries: CartDeliveryInput[] | undefined;
+      if (holders.length === 1) {
+        deliveries = current.deliveries.map((delivery) => ({
+          ...cartDeliveryInput(delivery),
+          allocations: delivery.allocations.map((allocation) =>
+            allocation.type === "product" && allocation.cart_line_id === cart_line_id
+              ? { ...allocation, quantity }
+              : allocation,
+          ),
+        }));
+      } else if (holders.length > 1) {
+        const delta = quantity - currentLine.type.quantity;
+        if (delta > 0) {
+          let added = false;
+          deliveries = current.deliveries.map((delivery) => ({
+            ...cartDeliveryInput(delivery),
+            allocations: delivery.allocations.map((allocation) => {
+              if (!added && allocation.type === "product" && allocation.cart_line_id === cart_line_id) {
+                added = true;
+                return { ...allocation, quantity: allocation.quantity + delta };
+              }
+              return allocation;
+            }),
+          }));
+        } else if (delta < 0) {
+          let remainingToSubtract = -delta;
+          deliveries = current.deliveries.map((delivery) => {
+            const mapped = delivery.allocations.map((allocation) => ({ ...allocation }));
+            for (let index = mapped.length - 1; index >= 0 && remainingToSubtract > 0; index -= 1) {
+              const allocation = mapped[index]!;
+              if (allocation.type !== "product" || allocation.cart_line_id !== cart_line_id) continue;
+              const cut = Math.min(allocation.quantity, remainingToSubtract);
+              allocation.quantity -= cut;
+              remainingToSubtract -= cut;
+            }
+            return {
               ...cartDeliveryInput(delivery),
-              allocations: delivery.allocations.map((allocation) =>
-                allocation.type === "product" && allocation.cart_line_id === cart_line_id
-                  ? { ...allocation, quantity }
-                  : allocation,
+              allocations: mapped.filter(
+                (allocation) =>
+                  allocation.type !== "product" || allocation.cart_line_id !== cart_line_id || allocation.quantity > 0,
               ),
-            }))
-          : undefined;
+            };
+          });
+        }
+      }
       return client.commerce.cart.update({
         ...version(current),
         lines,
@@ -489,9 +542,10 @@ export function createCartStore(context: CartStoreContext, scope: ArkyCartScope)
       }
       return client.commerce.cart.update({
         ...version(current),
-        lines: current.lines.map((line) => {
+        lines: current.lines.flatMap((line) => {
           const input = cartLineInput(line);
-          return input.id === cart_line_id ? { ...input, record_ids } : input;
+          if (!input) return [];
+          return [input.id === cart_line_id ? { ...input, record_ids } : input];
         }),
       });
     });

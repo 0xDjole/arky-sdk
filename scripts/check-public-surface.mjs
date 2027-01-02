@@ -177,7 +177,10 @@ const removedIdentifiers = [
   "FindStorefrontBookingServicesParams",
   "StorefrontCartProductLineInput",
   "StorefrontCartBookingLineInput",
-  "StorefrontCartLineInput",
+  "SavedCard",
+  "mountSavedCardSetup",
+  "experiment_assignments",
+  "clear_field_ids",
   "price_override",
   "options_valid",
   "loadMoreOfferings",
@@ -726,7 +729,6 @@ const removedIdentifiers = [
   "BookingOfferingSupplement",
   "BookingOfferingSupplementResources",
   "BookingResourceDateEntry",
-  "BookingResourceHours",
   "BookingSelfChanges",
   "BookingSlotPick",
   "BookingSupplement",
@@ -1283,7 +1285,8 @@ forbidPattern("utils/indexQuery.ts", /\b(?:sales_channel_id|market_id|language|p
 forbidPattern("types/price.ts", /export interface CatalogQueryParamsBase\s*\{[^}]*\b(?:sales_channel_id|market_id|language|price_list_id)\b/, "runtime CatalogQueryParams omit definition-bound scope fields");
 requirePattern("types/lookup.ts", /type: "catalog_item_search";\s*sales_channel_id: string;\s*market_id: string;\s*price_list_id: string;\s*language: IndexLanguage;/, "a catalog_item_search index binds its sales channel, market, price_list_id and language");
 requirePattern("types/lookup.ts", /type: "identity_record_search";/, "IdentityRecordSearch replaces IdentityRegisterSearch");
-requirePattern("types/permission.ts", /type: "parent_read_indexes"; keys: string\[\]; join_records: boolean/, "a Network opens its lists of people in the stores with an Access rule, never on the index");
+requirePattern("types/permission.ts", /type: "parent_read_indexes"; keys: string\[\]/, "a Network opens its lists of people in the stores with an Access rule, never on the index");
+requirePattern("types/permission.ts", /type: "parent_join_indexes"; keys: string\[\]/, "a Network opens joins across its stores with parent_join_indexes on an Access rule");
 for (const file of listTypeScriptFiles(sourceDir)) {
   const source = stripComments(readFileSync(file, "utf8"));
   const headerMatch = source.match(/["']X-Arky-(?:Space-Id|Sales-Channel-Id|Locale|Market)["']/i);
@@ -1368,8 +1371,9 @@ requirePattern("types/accessOffering.ts", /export interface AccessPlan\b[^}]*\ba
 requirePattern("types/access.ts", /export interface Access\b[^}]*\bconditions:\s*RecordCondition\[\];\s*rules:\s*AccessRule\[\];/, "Access carries its conditions and rules");
 forbidPattern("types/access.ts", /export interface (?:Access|(?:Create|Update)AccessParams)\s*\{[^}]*\b(?:fields|offering_id|position|product_choices)\b/, "Access is independent of offerings and plans");
 requirePattern("types/subscription.ts", /export interface ReviewSwitchSubscriptionParams\b[^}]*\bprice_id:\s*string;/, "a subscription switch review names the exact price it is priced from");
-requirePattern("types/cart.ts", /export interface CartLine \{\s*id: string;\s*price_id: string;\s*record_ids: string\[\];\s*type: CartLineType;\s*\}/, "a cart line names its exact price and the answers to its forms");
-requirePattern("types/cart.ts", /export interface CartLineInput \{\s*id: string;\s*price_id: string;/, "a new cart line names its exact price");
+requirePattern("types/cart.ts", /export interface CartLine \{\s*id: string;\s*record_ids: string\[\];\s*discounts: CartDiscount\[\];\s*type: CartLineType;\s*\}/, "a cart line names its form answers, discounts, and type-scoped price");
+requirePattern("types/cart.ts", /export interface CartLineInput \{\s*id: string;\s*record_ids: string\[\];\s*type: CartLineTypeInput;\s*\}/, "a new cart line names its record_ids and line type");
+requirePattern("types/cart.ts", /export interface StorefrontCartLineInput \{\s*id: string;\s*record_ids: string\[\];\s*type: StorefrontCartLineTypeInput;\s*\}/, "storefront cart line inputs omit checks, custom lines, and amend starts");
 requirePattern("services/cartSelection.ts", /export function cartScopeKey\(scope: StorefrontCurrentCartParams, market: string \| null\)/, "a cart scope is one party and market");
 requirePattern("services/freeJoin.ts", /candidate\.type\.type === "one_time"[\s\S]*price\.level\.type === "buy" &&\s*price\.amount === 0/, "a free sign-up requires authority to buy a free one-time plan");
 requirePattern("api/price.ts", /\/copy`/, "prices can be copied across tiers and markets");
@@ -1393,8 +1397,8 @@ forbidPattern("types/fiscalReceipt.ts", /export interface Find[A-Za-z]*FiscalRec
 requirePattern("types/fiscalReceipt.ts", /export interface FiscalReceiptDetail extends FiscalReceipt \{\s*deliverable: boolean;\s*\}/, "every staff receipt answer says whether deliver takes the receipt now");
 forbidPattern("types/fiscalReceipt.ts", /export interface FiscalReceipt \{[^}]*\bdeliverable\b/, "the desk agent's claim and recorded payments answer the plain receipt, with no deliverable");
 forbidPattern("api/fiscalReceipt.ts", /Promise<(?:PaginatedResponse<)?FiscalReceipt(?:\[\])?>/, "the staff receipt routes answer FiscalReceiptDetail");
-requirePattern("types/order.ts", /type: "product";\s*product_id: string \| null;\s*variant_id: string;\s*party\?: Party;\s*quantity: number;/, "a product line names its product, null only when its variant is gone, and operators read its party");
-requirePattern("types/order.ts", /type: "rental";\s*rental_id: string;\s*product_id: string \| null;/, "a rental line names the product it rents, null only when its variant is gone");
+requirePattern("types/order.ts", /type: "product";\s*product_id: string;\s*variant_id: string;\s*party\?: Party;\s*quantity: number;/, "a product line names its non-null product and operators read its party");
+requirePattern("types/order.ts", /type: "rental";\s*rental_id: string;\s*product_id: string;/, "a rental line names the non-null product it rents");
 requirePattern("types/order.ts", /access_offering: OrderLineAccessOffering;\s*access: OrderLineAccess;/, "a subscription line carries its access summary");
 requirePattern("types/order.ts", /delivery_step\?: OrderDeliveryStep;/, "unified Order gates operator delivery_step as optional");
 requirePattern("types/payment.ts", /access\?: PermissionAction;/, "unified Payment gates operator access as optional");

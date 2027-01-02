@@ -152,7 +152,7 @@ export type MembershipDiscoveryContracts = [
   Assert<Equal<AccessRuleTypeName,
     | "admin" | "markets" | "sales_channels" | "locations" | "price_lists" | "zones" | "tax_categories" | "shipping_profiles" | "shipping_methods" | "domains" | "fiscal_devices" | "payment_options" | "audit_logs" | "standard_space_usage" | "networks" | "create_own_standard_space"
     | "standard_spaces" | "standard_space_access_grants" | "standard_space_access_grants_filtered" | "standard_space_everyone_access"
-    | "parent_identities" | "parent_identities_filtered" | "parent_access_grants" | "parent_access_grants_by_access" | "parent_access_grants_by_access_key" | "parent_delegates" | "parent_delegates_filtered" | "parent_read_indexes"
+    | "parent_identities" | "parent_identities_filtered" | "parent_access_grants" | "parent_access_grants_by_access" | "parent_access_grants_by_access_key" | "parent_delegates" | "parent_delegates_filtered" | "parent_read_indexes" | "parent_join_indexes"
     | "sign_in_phone" | "sign_in_email" | "create_dependent_identity" | "identity_recovery"
     | "identities" | "identities_filtered" | "identities_deny" | "access_grants" | "access_grants_by_access" | "access_grants_by_access_key" | "delegates" | "delegates_filtered"
     | "collections" | "collections_filtered" | "create_records" | "create_records_filtered" | "read_indexes" | "inboxes" | "conversations" | "conversations_filtered" | "start_conversations" | "start_conversations_by_inbox" | "start_conversations_by_inbox_key"
@@ -163,12 +163,13 @@ export type MembershipDiscoveryContracts = [
     | "get_product" | "rent_product" | "booking_sessions" | "product_allowance" | "purchase_limit"
     | "purchase_minimum" | "space_features"
     | "company_admin" | "company_profile" | "company_locations" | "company_access_grants"
-    | "company_saved_cards" | "company_place_orders" | "company_join_subscriptions" | "company_digital_products"
+    | "company_payment_methods" | "company_place_orders" | "company_join_subscriptions" | "company_digital_products"
     | "company_orders" | "company_own_orders" | "company_subscriptions" | "company_own_subscriptions">>,
   Assert<Equal<Extract<AccessRuleType, { type: "company_orders" }>, { type: "company_orders" }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "company_own_orders" }>, { type: "company_own_orders" }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "own_orders" }>, { type: "own_orders" }>>,
-  Assert<Equal<Extract<AccessRuleType, { type: "parent_read_indexes" }>, { type: "parent_read_indexes"; keys: string[]; join_records: boolean }>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "parent_read_indexes" }>, { type: "parent_read_indexes"; keys: string[] }>>,
+  Assert<Equal<Extract<AccessRuleType, { type: "parent_join_indexes" }>, { type: "parent_join_indexes"; keys: string[] }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "read_indexes" }>, { type: "read_indexes"; keys: string[] }>>,
   Assert<Equal<Extract<AccessRuleType, { type: "get_product" }>["delivery"], GrantItemDelivery>>,
   Assert<Equal<GrantItemDelivery, { type: "none" } | { type: "once_per_period"; offset: Days; window: Days } | { type: "repeating_in_period"; cadence: RecurringCadence; count: GrantItemDeliveryCount; offset: Days; window: Days }>>,

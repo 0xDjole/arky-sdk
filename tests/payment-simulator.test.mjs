@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ArkyError, MonriCheckoutError, isSimulatedPayment, mountCheckoutAction, mountSavedCardSetup, simulatePayment } from "../dist/index.js";
+import { ArkyError, MonriCheckoutError, isSimulatedPayment, mountCheckoutAction, mountPaymentMethodSetup, simulatePayment } from "../dist/index.js";
 import { ids, installGlobal, jsonResponse, recordFetch } from "./helpers/arky-fixtures.mjs";
 
 const api_url = "https://api.example.test";
@@ -343,7 +343,7 @@ test("a simulated Monri confirm sends complete until another is chosen, and a po
 test("a simulated card setup keeps its mount with no Stripe.js: confirm sends the chosen outcome and a decline throws declined", async (context) => {
   const target = fakePage(context);
   const calls = recordFetch(context, accepted);
-  const mounted = await mountSavedCardSetup({ setup, element: "#payment", simulator_texts });
+  const mounted = await mountPaymentMethodSetup({ setup, element: "#payment", simulator_texts });
   assert.equal("type" in mounted, false);
   const buttons = outcomeButtons(target);
   assert.deepEqual(Object.keys(buttons), ["complete", "decline", "cancel"]);
@@ -378,7 +378,7 @@ test("a card setup that Stripe already waits on is confirmed as the setup intent
   const target = fakePage(context);
   recordFetch(context, accepted);
   const status = { type: "requires_action", stripe_customer_id: "cus_arky_3", stripe_setup_intent_id: "seti_named", action_reference: "action" };
-  const mounted = await mountSavedCardSetup({ setup: { ...setup, method: { type: { type: "stripe_dedicated", status } } }, element: target, simulator_texts });
+  const mounted = await mountPaymentMethodSetup({ setup: { ...setup, method: { type: { type: "stripe_dedicated", status } } }, element: target, simulator_texts });
   assert.deepEqual(await mounted.confirm({ return_url: "https://shop.example.test/member" }), { type: "completed", setup_intent_id: "seti_named" });
   mounted.destroy();
 });
@@ -387,7 +387,7 @@ test("a simulated card setup answers not_confirmed when the post isn't confirmed
   const target = fakePage(context);
   let status = 502;
   const calls = recordFetch(context, () => (status === 204 ? accepted() : jsonResponse({}, status)));
-  const mounted = await mountSavedCardSetup({ setup, element: target, simulator_texts });
+  const mounted = await mountPaymentMethodSetup({ setup, element: target, simulator_texts });
   await assert.rejects(mounted.confirm({ return_url: "https://shop.example.test/member" }), (error) => error instanceof ArkyError && error.code === "not_confirmed");
   const { complete } = outcomeButtons(target);
   assert.equal(complete.disabled, false);
@@ -403,11 +403,11 @@ test("a simulated payment form shows only the page's own words, and refuses to m
   for (const texts of [undefined, { ...simulator_texts, decline: " " }, { title: "Test" }]) {
     await assert.rejects(mountCheckoutAction({ action: stripe, element: target, simulator_texts: texts }), (error) => error instanceof ArkyError && error.code === "not_ready");
     await assert.rejects(mountCheckoutAction({ action: monri, element: target, payment_id: ids.payment, simulator_texts: texts }), (error) => error instanceof ArkyError && error.code === "not_ready");
-    await assert.rejects(mountSavedCardSetup({ setup, element: target, simulator_texts: texts }), (error) => error instanceof ArkyError && error.code === "not_ready");
+    await assert.rejects(mountPaymentMethodSetup({ setup, element: target, simulator_texts: texts }), (error) => error instanceof ArkyError && error.code === "not_ready");
   }
   assert.equal(target.children.length, 0);
   assert.equal(calls.length, 0);
-  const mounted = await mountSavedCardSetup({ setup, element: target, simulator_texts });
+  const mounted = await mountPaymentMethodSetup({ setup, element: target, simulator_texts });
   const words = flatten(target).map((element) => element.textContent).filter(Boolean);
   assert.deepEqual(words, ["Pagamento di prova", "Nessun denaro reale si muove", "Paga", "Rifiuta", "Annulla"]);
   mounted.destroy();

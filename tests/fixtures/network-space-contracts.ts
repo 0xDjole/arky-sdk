@@ -96,7 +96,7 @@ export type NetworkSpaceContracts = [
       | { type: "conversations"; policy: RetentionPolicy }
     >
   >,
-  Assert<Equal<keyof Space, "id" | "key" | "type" | "effective_residency" | "network_people_scope" | "retention" | "created_at" | "updated_at">>,
+  Assert<Equal<keyof Space, "id" | "key" | "type" | "report_timezone" | "effective_residency" | "network_people_scope" | "retention" | "created_at" | "updated_at">>,
   Assert<Missing<Space, "status" | "seller" | "invoicing" | "fulfillment">>,
   Assert<
     Equal<
@@ -171,7 +171,7 @@ export type NetworkSpaceContracts = [
   Assert<Parameters<Arky["everyoneAccessGrant"]["create"]>[0] extends CreateEveryoneAccessGrantParams ? true : false>,
   Assert<Equal<Parameters<Arky["space"]["domains"]["setSubdomains"]>[0], SetDomainSubdomainsParams>>,
   Assert<Equal<SetDomainSubdomainsParams["subdomains"], StandardSubdomains>>,
-  Assert<Equal<Exclude<keyof StandardSpace, keyof Space>, "owner_email" | "city" | "counts" | "usage" | "plan_grant">>,
+  Assert<Equal<Exclude<keyof StandardSpace, keyof Space>, "owner" | "city" | "counts" | "usage" | "plan_grant">>,
   Assert<Equal<StandardSpace["usage"], StandardSpaceUsage>>,
   Assert<Equal<StandardSpace["plan_grant"], SpacePlan | null>>,
   Assert<
@@ -196,13 +196,13 @@ export type NetworkSpaceContracts = [
   >,
   Assert<Equal<StandardSpaceUsageField, Exclude<keyof StandardSpaceUsage, "month">>>,
   Assert<Equal<StandardSpace["city"], string | null>>,
-  Assert<Equal<StandardSpaceCounts, { members: number; users: number }>>,
+  Assert<Equal<StandardSpaceCounts, { space_grants: number; identities: number }>>,
   Assert<Equal<keyof Arky["space"]["standardSpaces"], "get" | "getUsage" | "find">>,
   Assert<Equal<keyof GetStandardSpaceParams, "space_id" | "standard_space_id" | "month">>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["standardSpaces"]["get"]>>, StandardSpace>>,
   Assert<Equal<GetStandardSpacesUsageParams, { space_id: string; month: CalendarMonth; ids: string[] }>>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["standardSpaces"]["getUsage"]>>, StandardSpacesUsage>>,
-  Assert<Equal<keyof StandardSpacesUsage, "network_space_id" | "month" | "spaces">>,
+  Assert<Equal<keyof StandardSpacesUsage, "network_space_id" | "month" | "spaces" | "deleted_spaces">>,
   Assert<Equal<StandardSpacesUsage["spaces"], StandardSpaceMonthUsage[]>>,
   Assert<
     Equal<

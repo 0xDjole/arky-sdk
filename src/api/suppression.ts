@@ -67,7 +67,7 @@ export const createMessageSuppressionApi = (apiConfig: ApiConfig) => {
 
     releaseEmail(params: UnblockEmailMessageSuppressionParams, options?: RequestOptions): Promise<MessageSuppression> {
       return apiConfig.httpClient.post<MessageSuppression>(
-        `${spaceRecordPath(params.space_id, collection, params.id)}/unblock-email`,
+        `${spaceRecordPath(params.space_id, collection, params.id)}/release-email`,
         {
           note: params.note,
           expected_updated_at: params.expected_updated_at,

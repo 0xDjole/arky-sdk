@@ -135,8 +135,8 @@ export type PriceContracts = [
   True<Same<OrderBookingLine["type"]["price"], AcceptedPrice>>,
   True<Same<AcceptedPrice["type"], "listed" | "offer">>,
   False<"price_override" | "price" extends keyof CartLineInput ? true : false>,
-  True<Same<CartLineInput["price_id"], string>>,
-  True<Same<keyof CartLineInput, "id" | "price_id" | "record_ids" | "type">>,
-  True<Same<keyof ProductLineInput, "type" | "variant_id" | "quantity">>,
+  True<Same<ProductLineInput["price_id"], string>>,
+  True<Same<keyof CartLineInput, "id" | "record_ids" | "type">>,
+  True<Same<keyof ProductLineInput, "type" | "price_id" | "variant_id" | "quantity">>,
   True<RequiredField<CatalogReadOptions, "sales_channel_id">>,
 ];

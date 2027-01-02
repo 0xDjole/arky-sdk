@@ -75,10 +75,14 @@ test("the webhook event list carries the thirteen subscription events and access
     "subscription.renewal_skipped",
     "subscription.payment_method_changed",
   ];
-  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 141);
+  assert.equal(WEBHOOK_UNIT_EVENT_TYPES.length, 145);
   for (const added of ["promotion_code.updated", "credit_note.outside_number_removed", "payment_dispute.opened"]) assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(added), added);
   assert.equal(new Set(WEBHOOK_UNIT_EVENT_TYPES).size, WEBHOOK_UNIT_EVENT_TYPES.length);
-  assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), subscriptionEvents);
+  assert.deepEqual(WEBHOOK_UNIT_EVENT_TYPES.filter((event) => event.startsWith("subscription.")), [
+    ...subscriptionEvents.slice(0, 12),
+    "subscription.renewal_waiting",
+    ...subscriptionEvents.slice(12),
+  ]);
   for (const kept of ["access_offering.created", "access_offering.updated", "access_offering.deleted", "price.created", "price.updated", "price.deleted"]) {
     assert.ok(WEBHOOK_UNIT_EVENT_TYPES.includes(kept), kept);
   }

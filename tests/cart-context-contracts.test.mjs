@@ -24,9 +24,9 @@ const OTHER_SPACE_ID = ids.otherSpace;
 const clientBase = `/v1/spaces/${SPACE_ID}`;
 const subscriptionLineId = ids.otherLine;
 const subscriptionLine = {
-  id: subscriptionLineId, price_id: ids.price, record_ids: [],
+  id: subscriptionLineId, record_ids: [],
   type: {
-    type: "subscription", access_plan_id: ids.plan, target: { type: "self_party" },
+    type: "subscription", price_id: ids.price, access_plan_id: ids.plan, target: { type: "self_party" },
     quantity: 1, minimum: { type: "negotiated", amount: 12000 }, choices: [], start: { type: "on_acceptance" }, deliveries: [],
   },
 };
@@ -106,37 +106,35 @@ test("Admin Cart commands send exactly the caller's ids, buyer, channel and mark
     () => admin().commerce.cart.create({ space_id: SPACE_ID, ...create, id: "cart-one" }),
     () => admin().commerce.cart.create({ space_id: "space-one", ...create }),
     () => admin().commerce.cart.addLine({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 6, line: { ...subscriptionLine, id: "sub-line" } }),
-    () => admin().commerce.cart.addLine({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 6, line: { price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 1 } } }),
-    () => admin().commerce.cart.addLine({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 6, line: { id: "booking-line", price_id: ids.price, type: { type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 1, to: 2 }, guests: 1 } } }),
+    () => admin().commerce.cart.addLine({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 6, line: { record_ids: [], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 1 } } }),
+    () => admin().commerce.cart.addLine({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 6, line: { id: "booking-line", record_ids: [], type: { type: "booking", price_id: ids.price, booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 1, to: 2 }, guests: 1, picks: [], pass_session: { type: "none" }, checks: { type: "storefront" } } } }),
   ]) await assert.rejects(async () => operation(), TypeError);
   assert.equal(calls.length, 5);
 });
 
 test("a cart line of any type is added through one route and removed by its cart line id", async (context) => {
   const calls = recordFetch(context, () => cartRecord());
-  const product = { id: ids.line, price_id: ids.price, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 2 } };
-  const booking = {
-    id: ids.credit, price_id: ids.otherPrice,
-    type: { type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 2 },
+  const product = { id: ids.line, record_ids: [ids.submission], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 2 } };
+  const bookingType = {
+    type: "booking", price_id: ids.otherPrice, booking_offering_id: ids.product,
+    location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 2, picks: [], pass_session: { type: "none" },
   };
-  const lines = [product, booking, subscriptionLine];
+  const adminBooking = { id: ids.credit, record_ids: [], type: { ...bookingType, checks: { type: "storefront" } } };
+  const clientBooking = { id: ids.credit, record_ids: [], type: bookingType };
+  const adminLines = [product, adminBooking, subscriptionLine];
+  const clientLines = [product, clientBooking, subscriptionLine];
   const scope = { space_id: SPACE_ID, id: ids.cart };
-  for (const [index, line] of lines.entries()) await admin().commerce.cart.addLine({ ...scope, expected_updated_at: index, line });
+  for (const [index, line] of adminLines.entries()) await admin().commerce.cart.addLine({ ...scope, expected_updated_at: index, line });
   await admin().commerce.cart.removeLine({ ...scope, expected_updated_at: 3, cart_line_id: ids.line });
   const client = storefront();
-  for (const [index, line] of lines.entries()) await client.commerce.cart.addLine({ ...scope, expected_updated_at: index, line });
+  for (const [index, line] of clientLines.entries()) await client.commerce.cart.addLine({ ...scope, expected_updated_at: index, line });
   await client.commerce.cart.removeLine({ ...scope, expected_updated_at: 3, cart_line_id: ids.line });
   const sentAdmin = [
-    ...lines.map((line, index) => ["POST", `${clientBase}/carts/${ids.cart}/lines`, { expected_updated_at: index, line }]),
-    ["POST", `${clientBase}/carts/${ids.cart}/lines/remove`, { expected_updated_at: 3, cart_line_id: ids.line }],
+    ...adminLines.map((line, index) => ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/lines`, { expected_updated_at: index, line }]),
+    ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/lines/remove`, { expected_updated_at: 3, cart_line_id: ids.line }],
   ];
-  const normalizedBooking = {
-    ...booking,
-    record_ids: [],
-    type: { ...booking.type, picks: [], pass_session: { type: "none" }, allow_overbook: false },
-  };
   const sentStorefront = [
-    ...[product, normalizedBooking, subscriptionLine].map((line, index) => ["POST", `${clientBase}/carts/${ids.cart}/lines`, { expected_updated_at: index, line }]),
+    ...clientLines.map((line, index) => ["POST", `${clientBase}/carts/${ids.cart}/lines`, { expected_updated_at: index, line }]),
     ["POST", `${clientBase}/carts/${ids.cart}/lines/remove`, { expected_updated_at: 3, cart_line_id: ids.line }],
   ];
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [...sentAdmin, ...sentStorefront]);
@@ -260,8 +258,8 @@ test("direct client quotes keep the cart's sales channel with its market", async
   await client.commerce.cart.quoteFutureDeliveries({ ...target, language: "bs", subscriptions: [] });
   assert.equal(calls.length, 3);
   for (const call of calls.slice(1)) {
-    assert.deepEqual(call.query, scope);
-    assert.equal(call.body.language, "bs");
+    assert.deepEqual(call.query, { ...scope, language: "bs" });
+    assert.equal("language" in call.body, false);
     assert.equal(call.headers.get("x-arky-cart-token"), "cart-recovery-token");
   }
 });
@@ -273,9 +271,9 @@ test("a client's quote and delivery quote carry the language the caller names, n
   await client.commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "bs", token: "explicit-cart-token" });
   await client.commerce.cart.quoteFutureDeliveries({ space_id: SPACE_ID, id: ids.cart, language: "en", subscriptions: [{ cart_line_id: subscriptionLineId, deliveries: [] }] }, { locale: "it" });
   assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, {}, { language: "en" }],
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, {}, { language: "bs" }],
-    ["POST", `${clientBase}/carts/${ids.cart}/future-delivery-quote`, {}, { language: "en", subscriptions: [{ cart_line_id: subscriptionLineId, deliveries: [] }] }],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en" }, {}],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "bs" }, {}],
+    ["POST", `${clientBase}/carts/${ids.cart}/future-delivery-quote`, { language: "en" }, { subscriptions: [{ cart_line_id: subscriptionLineId, deliveries: [] }] }],
   ]);
   for (const call of calls) {
     assert.equal(call.headers.get("x-arky-locale"), null);
@@ -289,10 +287,10 @@ test("quotes carry the buyer's contact email and phone when the caller has them,
   await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_email: "buyer@example.test", contact_phone: "+38761222333" });
   await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_phone: "+38761222333" });
   await admin().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "bs", contact_phone: "+38761222333" });
-  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en", contact_email: "buyer@example.test", contact_phone: "+38761222333" }],
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en", contact_phone: "+38761222333" }],
-    ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/quote`, { language: "bs", contact_phone: "+38761222333" }],
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en" }, { contact_email: "buyer@example.test", contact_phone: "+38761222333" }],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en" }, { contact_phone: "+38761222333" }],
+    ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/quote`, {}, { language: "bs", contact_phone: "+38761222333" }],
   ]);
 });
 
@@ -310,12 +308,12 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
     sales_channel_id: ids.channel,
     party: { type: "identity" },
     lines: [
-      { id: ids.line, price_id: ids.price, amount: 0, price_override: override, space_id: "spoof", type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 2, price_override: override } },
-      { id: ids.otherLine, price_id: ids.otherPrice, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 1 } },
+      { id: ids.line, record_ids: [], amount: 0, price_override: override, space_id: "spoof", type: { type: "product", price_id: ids.price, product_id: ids.product, variant_id: ids.variant, quantity: 2, price_override: override } },
+      { id: ids.otherLine, record_ids: [ids.submission], type: { type: "product", price_id: ids.otherPrice, variant_id: ids.variant, quantity: 1 } },
       {
-        id: ids.credit, price_id: ids.otherPrice, record_ids: [],
+        id: ids.credit, record_ids: [],
         type: {
-          type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000, timezone: "spoof" }, guests: 1,
+          type: "booking", price_id: ids.otherPrice, booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000, timezone: "spoof" }, guests: 1,
           picks: [{ ...picks[0], units: 4 }, { ...picks[1], amount: 0, resources: [{ ...picks[1].resources[0], units: 4 }] }],
           pass_session: { ...passSession, unlimited: true }, price_override: override,
         },
@@ -327,18 +325,18 @@ test("Client Cart lines carry their own ids, price ids and record ids and strip 
     expected_updated_at: 3,
     party: { type: "identity" },
     lines: [
-      { id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", variant_id: ids.variant, quantity: 2 } },
-      { id: ids.otherLine, price_id: ids.otherPrice, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 1 } },
-      { id: ids.credit, price_id: ids.otherPrice, record_ids: [], type: { type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 1, picks, pass_session: passSession, allow_overbook: false } },
+      { id: ids.line, record_ids: [], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 2 } },
+      { id: ids.otherLine, record_ids: [ids.submission], type: { type: "product", price_id: ids.otherPrice, variant_id: ids.variant, quantity: 1 } },
+      { id: ids.credit, record_ids: [], type: { type: "booking", price_id: ids.otherPrice, booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 1, picks, pass_session: passSession } },
       { ...subscriptionLine, id: ids.submission },
     ],
   });
   const before = calls.length;
   const update = (line) => client.commerce.cart.update({ space_id: SPACE_ID, id: ids.cart, expected_updated_at: 3, lines: [line] });
-  const product = { id: ids.line, price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 1 } };
-  const booking = { id: ids.line, price_id: ids.price, type: { type: "booking", booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 1 } };
-  const { price_id: _price, ...unpriced } = product;
-  await assert.rejects(update(unpriced), /The price id must be a canonical UUID v4/);
+  const product = { id: ids.line, record_ids: [], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 1 } };
+  const booking = { id: ids.line, record_ids: [], type: { type: "booking", price_id: ids.price, booking_offering_id: ids.product, location_id: locationId, requested_interval: { from: 0, to: 60000 }, guests: 1, picks: [], pass_session: { type: "none" } } };
+  const { price_id: _price, ...unpricedType } = product.type;
+  await assert.rejects(update({ ...product, type: unpricedType }), /The price id must be a canonical UUID v4/);
   await assert.rejects(update({ ...product, id: "line-1" }), /The cart line id must be a canonical UUID v4/);
   await assert.rejects(update({ ...product, type: { ...product.type, type: "digital_product" } }), /product, a booking or a subscription/);
   await assert.rejects(update({ ...booking, type: { ...booking.type, picks: [picks[0], { ...picks[0], booking_resource_id: ids.otherUser }] } }), /Each rule of a booking offering takes one pick/);
@@ -450,9 +448,10 @@ test("Admin and client future delivery choices are quoted and saved with the exp
   assert.deepEqual(calls.map((call) => call.body), [
     { language: "bs", subscriptions: choices },
     { expected_updated_at: 4, subscriptions: saved },
-    { language: "bs", subscriptions: choices },
+    { subscriptions: choices },
     { expected_updated_at: 4, subscriptions: saved },
   ]);
+  assert.deepEqual(calls[2].query, { language: "bs" });
   assert.equal(calls[2].headers.get("x-arky-locale"), null);
 });
 
@@ -510,9 +509,9 @@ test("quotes carry transient receipt email without forwarding identity or persis
   const contact_email = "guest@example.test";
   await admin().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_email });
   await storefront().commerce.cart.quote({ space_id: SPACE_ID, id: ids.cart, language: "en", contact_email, identity_id: ids.otherUser });
-  assert.deepEqual(calls.map((call) => [call.method, call.path, call.body]), [
-    ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/quote`, { language: "en", contact_email }],
-    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en", contact_email }],
+  assert.deepEqual(calls.map((call) => [call.method, call.path, call.query, call.body]), [
+    ["POST", `/v1/spaces/${SPACE_ID}/carts/${ids.cart}/quote`, {}, { language: "en", contact_email }],
+    ["POST", `${clientBase}/carts/${ids.cart}/quote`, { language: "en" }, { contact_email }],
   ]);
 });
 

@@ -161,7 +161,7 @@ export type InvoiceContract = [
   Assert<Equal<OptionalSellerTax, { type: "none" } | { type: "tax"; tax: SellerTax }>>,
   Assert<Equal<OptionalLocalizedText, { type: "none" } | { type: "text"; text: Record<string, string> }>>,
   Assert<Equal<keyof SpaceApi["invoiceCounters"], "find" | "confirm">>,
-  Assert<Equal<NumberingStatus, "open" | "held_after_restore">>,
+  Assert<Equal<NumberingStatus, { type: "open" } | { type: "held_after_restore" }>>,
   Assert<Equal<keyof InvoiceCounter, "space_id" | "target" | "last_number" | "status" | "created_at" | "updated_at">>,
   Assert<Equal<ConfirmInvoiceCountersParams, { space_id: string; target: InvoiceCounterTarget; expected_updated_at: EpochMilliseconds; next_number: number }>>,
   Assert<Equal<SellerTax, { type: "vat_registered"; tax_id: string; vat_id: string } | { type: "not_vat_registered"; tax_id: string }>>,
@@ -184,7 +184,7 @@ export type InvoiceContract = [
 
 export type UnissuedContracts = [
   Assert<Equal<keyof FindUnissuedOrderInvoicesParams, "space_id" | "reason" | "limit" | "cursor">>,
-  Assert<Equal<UnissuedInvoiceReason, "awaiting_outside_number" | "awaiting_receipts" | "counter_held" | "blocked">>,
+  Assert<Equal<UnissuedInvoiceReason, { type: "awaiting_outside_number" } | { type: "awaiting_receipts" } | { type: "counter_held" } | { type: "blocked" }>>,
   Assert<Equal<UnissuedInvoiceExplanation["type"], "ready" | "paused" | "awaiting_outside_number" | "blocked">>,
   Assert<Equal<Awaited<ReturnType<InvoiceApi["findUnissued"]>>["items"][number], UnissuedOrderInvoice>>,
   Assert<Equal<Awaited<ReturnType<InvoiceApi["detachOutside"]>>, OrderInvoice | null>>,
@@ -199,7 +199,7 @@ export const invoiceList = {
   index: "order_invoices",
   query: "2026-0000",
   type: "unissued",
-  unissued_reason: "blocked",
+  unissued_reason: { type: "blocked" },
   currency: "bam",
   document_at_from: issuedAt,
   document_at_to: issuedAt,

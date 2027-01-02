@@ -147,7 +147,7 @@ test("an unsubscribe with a token the Server can't read comes back as its refusa
   assert.equal(calls.length, 1);
 });
 
-test("storefront automation is space-bound and run_automation anonymous challenge forwards challenge_token", async (context) => {
+test("storefront automation is space-bound and opens an anonymous session before run_automation", async (context) => {
   const run = { id: runId, space_id: storefrontIdentity.spaceId, automation_id: automationId, trigger_node_id: testId, subject: { type: "function" }, exit_on: [], status: { type: "completed", at: 1_700_000_000_000 }, values: {}, outputs: {}, created_at: 1, updated_at: 1 };
   const calls = recordFetch(context, (call) => {
     if (call.path.endsWith("/auth/anonymous")) {
@@ -158,10 +158,10 @@ test("storefront automation is space-bound and run_automation anonymous challeng
   });
   const store = initialize(storefrontIdentity, { ...idFactories, apiUrl, sessionStorage: new SessionStorage() });
   assert.deepEqual(Object.keys(store.automation).sort(), ["run", "unsubscribe"]);
-  await store.auth.openAnonymous({ type: "run_automation" }, { challenge_token: "cf-turnstile-token" });
+  await store.auth.openAnonymous({ type: "run_automation" });
   assert.deepEqual(await store.automation.run({ automation_id: automationId, input: { hello: "world" } }), { type: "run", run });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${storefrontIdentity.spaceId}/auth/anonymous`, { action: { type: "run_automation" }, challenge_token: "cf-turnstile-token" }],
+    ["POST", `/v1/spaces/${storefrontIdentity.spaceId}/auth/anonymous`, { action: { type: "run_automation" } }],
     ["POST", `/v1/spaces/${storefrontIdentity.spaceId}/automations/${automationId}/run`, { input: { hello: "world" } }],
   ]);
 });

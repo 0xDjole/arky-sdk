@@ -65,16 +65,16 @@ test("a record that names a person is written and read through the one record fa
   assert.equal("record" in admin().content, false);
 });
 
-test("a record change names only the fields it fills and the fields it empties", async (context) => {
+test("a record change names only the fields it fills and the values it empties", async (context) => {
   const calls = recordFetch(context, () => chart());
   const api = admin().content.collectionRecord;
   const note = { id: ids.otherLine, key: "note", type: { type: "text", value: "Left early" } };
   await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 6, fields: [note] });
-  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 7, clear_field_ids: [patientFieldId] });
+  await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 7, clear_value_ids: [patientFieldId] });
   await api.update({ space_id: ids.space, id: recordId, expected_updated_at: 8, key: "chart-renamed" });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
     ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 6, fields: [note] }],
-    ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 7, clear_field_ids: [patientFieldId] }],
+    ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 7, clear_value_ids: [patientFieldId] }],
     ["PUT", `${recordsPath}/${recordId}`, { expected_updated_at: 8, key: "chart-renamed" }],
   ]);
 });

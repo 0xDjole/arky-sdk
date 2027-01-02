@@ -180,7 +180,7 @@ export const createCollectionRecordApi = (apiConfig: ApiConfig, writeContext?: S
         collection_id: params.collection_id,
         key: params.key,
         fields: params.fields,
-        status: params.status ?? null,
+        status: params.status,
         language: params.language ?? null,
       },
       appId: () => flows.appId("record"),

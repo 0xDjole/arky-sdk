@@ -364,7 +364,7 @@ test("cart ids are the app's: creation and reorder refuse a missing or non-canon
 
 test("a visitor who signs in as an existing user lands on the cart the server merged their guest cart into", async (context) => {
   const storage = visitorStorage(ids.user, ids.session);
-  const guestLine = { id: ids.line, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
+  const guestLine = { id: ids.line, record_ids: [], type: { type: "product", price_id: ids.price, product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
   const store = carts();
   const target = cartRecord({ id: ids.otherCart, identity_id: ids.otherUser, lines: [guestLine] });
   const calls = recordFetch(context, (call) => {
@@ -385,7 +385,7 @@ test("a visitor who signs in as an existing user lands on the cart the server me
   });
   const arky = client(storage);
   await arky.commerce.cart.create({ ...scopeBase, id: ids.cart, party: userBuyer });
-  await arky.commerce.cart.addLine({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, line: { id: ids.line, price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 1 } } });
+  await arky.commerce.cart.addLine({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, line: { id: ids.line, record_ids: [], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 1 } } });
   await arky.auth.requestCode({ space_id: ids.space, channel: { type: "email", email: "buyer@example.test", language: "en" }, sms_only: false });
   await arky.auth.verify({ space_id: ids.space, code: "123456" });
   assert.equal(arky.session.identity_id, ids.otherUser);

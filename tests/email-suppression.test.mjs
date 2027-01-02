@@ -48,7 +48,7 @@ test("suppressions are blocked and released by explicit commands with the app's 
     `/v1/spaces/${spaceId}/message-suppressions/record-unsubscribe`,
     `/v1/spaces/${spaceId}/message-suppressions/block-phone`,
     `/v1/spaces/${spaceId}/message-suppressions/record-phone-unsubscribe`,
-    `/v1/spaces/${spaceId}/message-suppressions/${id}/unblock-email`,
+    `/v1/spaces/${spaceId}/message-suppressions/${id}/release-email`,
     `/v1/spaces/${override}/message-suppressions/${id}/record-resubscribe`,
     `/v1/spaces/${spaceId}/message-suppressions/${id}/release-phone`,
   ]);
@@ -141,7 +141,7 @@ test("an email unblock that can't reach every email login keeps the Server's ref
       return true;
     });
     assert.deepEqual(calls.map((call) => [call.method, call.url.pathname, call.body]), [
-      ["POST", `/v1/spaces/${spaceId}/message-suppressions/${id}/unblock-email`, { note: "Bounce fixed", expected_updated_at: 1_800_000_000_123 }],
+      ["POST", `/v1/spaces/${spaceId}/message-suppressions/${id}/release-email`, { note: "Bounce fixed", expected_updated_at: 1_800_000_000_123 }],
     ]);
     context.mock.restoreAll();
   }

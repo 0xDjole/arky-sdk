@@ -345,10 +345,10 @@ test("client booking runtime reads one offering and its resource and sends the s
   });
   const line = {
     id: lineId,
-    price_id: ids.price,
     record_ids: [ids.submission],
     type: {
       type: "booking",
+      price_id: ids.price,
       booking_offering_id: offeringId,
       location_id: locationId,
       requested_interval: visit,
@@ -357,6 +357,7 @@ test("client booking runtime reads one offering and its resource and sends the s
         { type: "resource", rule_id: roomRuleId, booking_resource_id: resourceId },
         { type: "offering", rule_id: childRuleId, booking_offering_id: supplementOfferingId, resources: [] },
       ],
+      pass_session: { type: "none" },
     },
   };
   await client.commerce.cart.addLine({
@@ -384,7 +385,7 @@ test("client booking runtime reads one offering and its resource and sends the s
   assert.equal(addition.url.pathname, `${clientBase}/carts/${ids.cart}/lines`);
   assert.deepEqual(addition.body, {
     expected_updated_at: 7,
-    line: { ...line, type: { ...line.type, pass_session: { type: "none" }, allow_overbook: false } },
+    line,
   });
   const cancellation = calls.at(-1);
   assert.equal(cancellation.url.pathname, `${clientBase}/orders/${ids.order}/booking-lines/${lineId}/cancel`);
@@ -554,17 +555,16 @@ test("the booking calendar prices each slot from its offering and adds one cart 
     expected_updated_at: 1_700_000_000_001,
     line: {
       id: lineId,
-      price_id: ids.price,
       record_ids: [ids.submission],
       type: {
         type: "booking",
+        price_id: ids.price,
         booking_offering_id: offeringId,
         location_id: locationId,
         requested_interval: { from: slot.from, to: slot.to },
         guests: 1,
         picks: [],
         pass_session: { type: "none" },
-        allow_overbook: false,
       },
     },
   });

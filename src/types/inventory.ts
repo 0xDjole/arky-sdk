@@ -102,7 +102,6 @@ export type InventoryUnitStatus =
       type: "written_off_at_location";
       location_id: string;
       reason: string;
-      written_off_at: EpochMilliseconds;
     }
   | {
       type: "written_off_on_rental";
@@ -116,7 +115,12 @@ export type InventoryUnitStatus =
       return_id: string;
       location_id: string;
       reason: string;
-      written_off_at: EpochMilliseconds;
+    }
+  | {
+      type: "used_in_visit";
+      location_id: string;
+      order_id: string;
+      order_line_id: string;
     };
 
 export interface InventoryUnit {
@@ -161,6 +165,11 @@ export interface GetInventoryItemParams {
 export interface GetInventoryItemByKeyParams {
   space_id: string;
   key: string;
+}
+
+export interface GetInventoryItemByBarcodeParams {
+  space_id: string;
+  barcode: string;
 }
 
 export interface FindInventoryItemsBySearchParams {

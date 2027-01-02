@@ -164,9 +164,11 @@ test("a person reads, adds and changes their own calendars and sees the visits o
   const calendarsPath = "/v1/identities/me/booking-resources";
   const schedule = {
     timezone: "Europe/Sarajevo",
-    weekly_availability: { monday: [{ location_id: ids.companyLocation, windows: [{ from: 28_800_000, to: 57_600_000 }] }] },
-    date_overrides: { "2026-12-24": [] },
-    time_off: [{ id: ids.picked, interval: { from: 1_798_000_000_000, to: 1_798_086_400_000 } }],
+    hours: [
+      { type: "weekday", weekday: "monday", location_id: ids.companyLocation, windows: [{ from: 28_800_000, to: 57_600_000 }] },
+      { type: "day_closed", day: "2026-12-24", location_id: ids.companyLocation },
+    ],
+    time_off: [{ interval: { from: 1_798_000_000_000, to: 1_798_086_400_000 } }],
   };
   const calendar = { id: calendarId, key: "ana", schedule: { ...schedule, daily_limits: [] }, updated_at: 5 };
   const busy = { type: "busy", interval: { from: 1_798_000_000_000, to: 1_798_003_600_000 } };

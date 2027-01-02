@@ -66,8 +66,10 @@ export type InvoiceSupply =
 export type DocumentLineTarget =
   | { type: "product"; order_line_id: string; units: UnitSpan }
   | { type: "booking"; order_line_id: string }
+  | { type: "rental"; order_line_id: string }
   | { type: "subscription"; order_line_id: string }
-  | { type: "delivery"; order_delivery_id: string };
+  | { type: "delivery"; order_delivery_id: string }
+  | { type: "custom"; order_line_id: string };
 
 export type InvoiceItem =
   | { type: "named"; name: string; unit: string }
@@ -163,7 +165,11 @@ export type OutsideDocument =
   | { type: "link"; url: string }
   | { type: "paper" };
 
-export type UnissuedInvoiceReason = "awaiting_outside_number" | "awaiting_receipts" | "counter_held" | "blocked";
+export type UnissuedInvoiceReason =
+  | { type: "awaiting_outside_number" }
+  | { type: "awaiting_receipts" }
+  | { type: "counter_held" }
+  | { type: "blocked" };
 
 export type UnissuedInvoiceExplanation =
   | { type: "ready" }
@@ -365,7 +371,7 @@ export interface DeleteOutsideCreditNoteParams {
   expected_updated_at: EpochMilliseconds;
 }
 
-export type NumberingStatus = "open" | "held_after_restore";
+export type NumberingStatus = { type: "open" } | { type: "held_after_restore" };
 
 export interface InvoiceCounter {
   space_id: string;
@@ -395,7 +401,7 @@ export interface ConfirmInvoiceCountersParams {
 
 export interface FindUnissuedOrderInvoicesParams {
   space_id: string;
-  reason: UnissuedInvoiceReason;
+  reason: UnissuedInvoiceReason["type"];
   limit?: number;
   cursor?: string | null;
 }

@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { DataResidency, ProviderEffectError, SecretInput } from "./common";
-import type { StripeWebhook } from "./payment";
+import type { PreviousWebhookSecret, StripeWebhook } from "./payment";
 import type { PhoneNumberSetup } from "./phoneNumber";
 
 export type ProviderStatus =
@@ -69,13 +69,14 @@ export type ProviderType =
   | { type: "simulated_resend" }
   | ({ type: "simulated_stripe" } & SpaceStripeLogin)
   | { type: "simulated_monri"; environment: ProviderEnvironment }
-  | { type: "twilio"; account_sid: string; region: TwilioRegion }
-  | { type: "simulated_twilio"; account_sid: string; region: TwilioRegion }
+  | { type: "twilio"; account_sid: string; region: TwilioRegion; previous_webhook_secret: PreviousWebhookSecret }
+  | { type: "simulated_twilio"; account_sid: string; region: TwilioRegion; previous_webhook_secret: PreviousWebhookSecret }
   | {
       type: "infobip";
       base_url: string;
       region: InfobipRegion;
       calls: InfobipCalls;
+      previous_webhook_secret: PreviousWebhookSecret;
       sms_report_url: string;
       sms_received_url: string;
       viber_report_url: string;
@@ -86,6 +87,7 @@ export type ProviderType =
       base_url: string;
       region: InfobipRegion;
       calls: InfobipCalls;
+      previous_webhook_secret: PreviousWebhookSecret;
       sms_report_url: string;
       sms_received_url: string;
       viber_report_url: string;
@@ -263,6 +265,7 @@ export interface ReplaceInfobipKeysParams {
   expected_updated_at: EpochMilliseconds;
   api_key: string;
   webhook_secret?: string | null;
+  previous_secret_expires_at?: EpochMilliseconds | null;
 }
 
 export interface UpdateInfobipConfigParams {
@@ -318,6 +321,7 @@ export interface ReplaceTwilioAuthTokenParams {
   id: string;
   expected_updated_at: EpochMilliseconds;
   auth_token: string;
+  previous_secret_expires_at?: EpochMilliseconds | null;
 }
 
 export interface ConnectStripeProviderParams {

@@ -140,7 +140,7 @@ test("unblockEmail allows omitting email when anonymized, orders.find forwards s
     return_url: "https://shop.test/return",
   });
   assert.deepEqual(calls.map(({ method, path, body }) => [method, path, body]), [
-    ["POST", `/v1/spaces/${spaceId}/message-suppressions/${ids.member}/unblock-email`, { expected_updated_at: 3, note: "customer requested" }],
+    ["POST", `/v1/spaces/${spaceId}/message-suppressions/${ids.member}/release-email`, { expected_updated_at: 3, note: "customer requested" }],
     ["POST", `/v1/spaces/${spaceId}/orders/query`, { index: "orders", scope: "own", limit: 5 }],
     ["POST", `/v1/spaces/${spaceId}/orders/${ids.order}/payments/checkout`, { id: ids.paymentOption, payment_option_id: ids.otherPaymentOption, return_url: "https://shop.test/return" }],
   ]);

@@ -65,7 +65,7 @@ export type RentalContract = [
   Assert<Missing<RentalTerms, "product">>,
   Assert<Missing<Rental, "product_id" | "quantity" | "inventory_item_id">>,
   Assert<Equal<RentalStatus["type"], "waiting" | "active" | "ending_by_space" | "ending_by_platform" | "closed_by_space" | "closed_by_platform" | "withdrawn">>,
-  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_by_space" }>, "type" | "requested_at" | "reason" | "return_due" | "closed_at">>,
+  Assert<Equal<keyof Extract<RentalStatus, { type: "closed_by_space" }>, "type" | "requested_at" | "reason" | "closed_at">>,
   Assert<Equal<keyof Extract<RentalStatus, { type: "closed_by_platform" }>, "type" | "requested_at" | "cause" | "closed_at">>,
   Assert<Equal<Extract<RentalStatus, { type: "waiting" }>, { type: "waiting" }>>,
   Assert<Equal<Extract<RentalStatus, { type: "active" }>, { type: "active" }>>,
@@ -75,14 +75,14 @@ export type RentalContract = [
   Assert<Equal<keyof EndingManual, "type" | "requested_at" | "reason" | "return_due">>,
   Assert<Equal<EndingManual["return_due"], When>>,
   Assert<Missing<EndingManual, "actor">>,
-  Assert<Equal<keyof EndingPlatform, "type" | "requested_at" | "cause">>,
+  Assert<Equal<keyof EndingPlatform, "type" | "requested_at" | "cause" | "return_due">>,
   Assert<Equal<EndingPlatform["cause"], RentalEndCause>>,
   Assert<Equal<RentalEndCause, { type: "access_changed" } | { type: "purchase_cancelled" } | { type: "subscription_ended" }>>,
   Assert<Equal<keyof RentalTerms, "product_id" | "variant_id" | "inventory_item_id" | "product_key" | "variant_sku">>,
   Assert<Equal<keyof RentalDetail, "rental" | "terms" | "product" | "units">>,
   Assert<Equal<RentalDetail["product"], ProductReference | null>>,
   Assert<Equal<RentalDetail["units"], UserRentalUnit[]>>,
-  Assert<Equal<RentalCommand["type"], "request_replacement" | "end" | "resume" | "cancel_issue">>,
+  Assert<Equal<RentalCommand["type"], "request_replacement" | "end" | "set_return_due" | "resume" | "cancel_issue">>,
   Assert<Equal<Action<"request_replacement">["replacement"], RentalReplacement>>,
   Assert<Equal<keyof Action<"request_replacement">, "type" | "fulfillment_id" | "fulfillment_line_id" | "replacement" | "location_id" | "method">>,
   Assert<Equal<Action<"cancel_issue">, { type: "cancel_issue"; fulfillment_id: string; fulfillment_line_id: string }>>,
@@ -139,7 +139,7 @@ const replacement: RentalCommand = {
   method: { type: "pickup" },
 };
 const waiting: RentalStatus = { type: "waiting" };
-const memberEnded: RentalStatus = { type: "ending_by_platform", requested_at: epochMilliseconds(1_700_000_000_000), cause: { type: "subscription_ended" } };
+const memberEnded: RentalStatus = { type: "ending_by_platform", requested_at: epochMilliseconds(1_700_000_000_000), cause: { type: "subscription_ended" }, return_due: { type: "never" } };
 const withdrawn: UserRentalStatus = { type: "withdrawn", withdrawn_at: epochMilliseconds(1_700_000_000_000) };
 const waitingList: FindRentalsParams = { space_id: "6c1e9a47-2b58-4d93-8f0a-3e7b5d2c9f14", status: "waiting" };
 void [ending, replacement, waiting, memberEnded, withdrawn, waitingList];

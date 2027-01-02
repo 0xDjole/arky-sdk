@@ -3,7 +3,7 @@ import type { StorefrontPaymentOption } from "./payment";
 import type { Pin, Signup } from "./permission";
 import type { BookingServiceStatus } from "./product";
 import type { DocumentItem } from "./invoice";
-import type { CalendarDate, Duration, EpochMilliseconds } from "./time";
+import type { CalendarDate, EpochMilliseconds } from "./time";
 
 export interface GetSpaceChildByKeyParams {
   apiUrl?: string;
@@ -79,7 +79,6 @@ export interface NetworkBookingService {
   space_id: string;
   key: string;
   status: BookingServiceStatus;
-  length: Duration;
   tax_category_id: string;
   document_item: DocumentItem;
   created_at: EpochMilliseconds;

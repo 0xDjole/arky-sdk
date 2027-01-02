@@ -6,7 +6,7 @@ import * as sdk from "../dist/index.js";
 test("the browser checkout surface exposes one mount helper for payments, one for card setup, and typed Monri errors", () => {
   assert.equal("createStripeEmbeddedCheckout" in sdk, false);
   assert.equal(typeof sdk.mountCheckoutAction, "function");
-  assert.equal(typeof sdk.mountSavedCardSetup, "function");
+  assert.equal(typeof sdk.mountPaymentMethodSetup, "function");
   assert.equal(typeof sdk.MonriCheckoutError, "function");
 });
 

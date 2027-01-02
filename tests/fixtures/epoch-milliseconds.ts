@@ -86,7 +86,7 @@ export type ContractChecks = [
   Assert<DateFieldValue["value"] extends CalendarDate ? true : false>,
   Assert<DateFieldValue["value"] extends EpochMilliseconds ? false : true>,
   Assert<DaySlots["date"] extends CalendarDate ? true : false>,
-  Assert<keyof WeeklyHours["date_overrides"] extends string ? true : false>,
+  Assert<WeeklyHours[number]["type"] extends "weekday" | "day" | "day_closed" ? true : false>,
   Assert<number extends Order["created_at"] ? false : true>,
   Assert<number extends GetAvailabilityParams["from"] ? false : true>,
 ];

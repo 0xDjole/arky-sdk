@@ -14,6 +14,7 @@ try {
       recordField("message", { type: "text", value: "Is this one still made?" }),
       recordField("product", recordLink("product", "9c4e1a7b-5d38-4f62-8b0a-2e6d9f3c7a51")),
     ],
+    status: { type: "active", unpublish: { type: "never" } },
     language: "en",
   });
   console.log("sent", record.id);

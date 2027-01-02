@@ -1,6 +1,6 @@
 import type { EpochMilliseconds } from "./time";
 import type { Currency, PurchaseOrder, TimeRange } from "./common";
-import type { CheckoutPaymentAction, StorefrontSavedCardSetupStart } from "./payment";
+import type { CheckoutPaymentAction, StorefrontPaymentMethodSetupStart } from "./payment";
 import type { CheckoutPaymentChoice } from "./cart";
 import type { CheckoutMode } from "./permission";
 import type { RefusalCodeFor } from "./refusalCodes";
@@ -85,8 +85,8 @@ export type CartLinkAcceptance =
       cart_id: string;
       payment_id: string | null;
       payment_action: CheckoutPaymentAction;
-      saved_card_id: string | null;
-      payment_method_setup: StorefrontSavedCardSetupStart | null;
+      payment_method_id: string | null;
+      payment_method_setup: StorefrontPaymentMethodSetupStart | null;
       sign_in: CheckoutSignIn;
     }
   | ({ type: "continue" } & CartConfirmation);

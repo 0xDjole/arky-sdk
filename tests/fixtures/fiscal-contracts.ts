@@ -53,8 +53,8 @@ type RequestFields = { invoiceType: "Normal"; transactionType: "Sale"; payment: 
 const heldDevice: FiscalDeviceReadiness = { type: "not_ready", reason: "counter_held" };
 const heldAfterRestore: FiscalDeviceReadiness = { type: "not_ready", reason: "held_after_restore" };
 const businessParty: CroatiaParty = { type: "business", oib: "12345678903" };
-const goodsAdvance: FiscalReceiptType = { type: "advance_goods", payments: [] };
-const visitAdvance: FiscalReceiptType = { type: "advance_target", target: { type: "booking", order_line_id: "7c2e9a41-5b38-4d06-8f1a-3e6b0d9c2a57" }, payments: [] };
+const goodsAdvance: FiscalReceiptType = { type: "advance_goods", payments: [], waits_for: { type: "none" } };
+const visitAdvance: FiscalReceiptType = { type: "advance_target", target: { type: "booking", order_line_id: "7c2e9a41-5b38-4d06-8f1a-3e6b0d9c2a57" }, payments: [], waits_for: { type: "none" } };
 const writtenByHand: FiscalReceiptSettlement = { type: "written_by_hand", hand_number: "17", written_at: 5 as EpochMilliseconds };
 const plainSale: TaxCoreInvoiceRequest = { invoiceType: "Normal", transactionType: "Sale", payment: [], items: [], cashier: "Ana Kovač" };
 const refund: TaxCoreInvoiceRequest = {
@@ -112,8 +112,8 @@ export type FiscalReceiptWireContracts = [
   Assert<Equal<keyof FiscalReceipt, "id" | "space_id" | "order_id" | "fiscal_device_id" | "type" | "document" | "print" | "created_at" | "updated_at">>,
   Assert<Equal<FiscalReceipt["print"], FiscalReceiptPrint>>,
   Assert<Equal<FiscalReceiptPrint, "at_desk" | "not_printed">>,
-  Assert<Equal<Extract<FiscalReceiptType, { type: "advance_goods" }>, { type: "advance_goods"; payments: FiscalPaymentPart[] }>>,
-  Assert<Equal<Extract<FiscalReceiptType, { type: "advance_target" }>, { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[] }>>,
+  Assert<Equal<Extract<FiscalReceiptType, { type: "advance_goods" }>, { type: "advance_goods"; payments: FiscalPaymentPart[]; waits_for: import("arky-sdk").FiscalReceiptWait }>>,
+  Assert<Equal<Extract<FiscalReceiptType, { type: "advance_target" }>, { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[]; waits_for: import("arky-sdk").FiscalReceiptWait }>>,
   Assert<Equal<Extract<FiscalReceiptType, { type: "advance" }>, never>>,
   Assert<Equal<Extract<DocumentLineTarget, { type: "booking" }>, { type: "booking"; order_line_id: string }>>,
   Assert<Equal<Extract<FiscalReceiptType, { type: "next_advance" }>, { type: "next_advance"; advance_fiscal_receipt_id: string; payments: FiscalPaymentPart[] }>>,
@@ -134,7 +134,7 @@ export type FiscalReceiptWireContracts = [
   Assert<Equal<Extract<FbihPrinterReceiptState, { type: "printing_after_hand" }>, { type: "printing_after_hand"; hand_number: string; written_at: EpochMilliseconds; claim: ProviderOperationClaim }>>,
   Assert<Equal<Extract<FbihPrinterReceiptState, { type: "done_after_hand" }>, { type: "done_after_hand"; hand_number: string; written_at: EpochMilliseconds; receipt_number: number; printed_at: EpochMilliseconds }>>,
   Assert<Equal<Extract<FbihPrinterReceiptState, { type: "print_failed_after_hand" }>, { type: "print_failed_after_hand"; hand_number: string; written_at: EpochMilliseconds; error: ProviderEffectError }>>,
-  Assert<Equal<Extract<FbihPrinterReceiptState, { type: "confirmed_issued" }>, { type: "confirmed_issued"; receipt_number: string; issued_at: EpochMilliseconds }>>,
+  Assert<Equal<Extract<FbihPrinterReceiptState, { type: "confirmed_issued" }>, { type: "confirmed_issued"; receipt_number: number; issued_at: EpochMilliseconds }>>,
   Assert<Equal<FiscalReceiptSettlement, { type: "issued"; number: string; issued_at: EpochMilliseconds } | { type: "written_by_hand"; hand_number: string; written_at: EpochMilliseconds } | { type: "not_issued" }>>,
   Assert<Equal<SettleFiscalReceiptParams["outcome"], FiscalReceiptSettlement>>,
   Assert<Equal<FbihPrinterReference, { type: "none" } | { type: "printed"; receipt_number: number } | { type: "other_device"; number: string }>>,
@@ -187,12 +187,12 @@ export type FiscalReceiptListContracts = [
 ];
 
 export type FiscalDeviceHoldContracts = [
-  Assert<Equal<FiscalDeviceStatus, "active" | "held_after_restore" | "archived">>,
+  Assert<Equal<FiscalDeviceStatus, { type: "active" } | { type: "held_after_restore" } | { type: "archived" }>>,
   Assert<Equal<FiscalDevice["status"], FiscalDeviceStatus>>,
   Assert<Equal<FiscalDevice["location_id"], string>>,
   Assert<Equal<FindFiscalDevicesParams["location_id"], string | undefined>>,
   Assert<Equal<Extract<import("arky-sdk").LocationFiscal, { fiscal_device_id: string }>["type"], "croatia_online" | "republika_srpska_online">>,
-  Assert<Equal<FindFiscalDevicesParams["status"], FiscalDeviceStatus | undefined>>,
+  Assert<Equal<FindFiscalDevicesParams["status"], FiscalDeviceStatus["type"] | undefined>>,
   Assert<Equal<keyof Arky["space"]["fiscalDevice"], "find" | "get" | "getByKey" | "create" | "rename" | "archive" | "release" | "token">>,
   Assert<Equal<Awaited<ReturnType<Arky["space"]["fiscalDevice"]["getByKey"]>>, FiscalDevice>>,
   Assert<Equal<Parameters<Arky["space"]["fiscalDevice"]["release"]>[0], ReleaseFiscalDeviceParams>>,

@@ -1,5 +1,5 @@
 import type { StripeEmbeddedCheckout } from "@stripe/stripe-js";
-import type { CheckoutPaymentAction, StorefrontSavedCardSetupStart } from "./payment";
+import type { CheckoutPaymentAction, StorefrontPaymentMethodSetupStart } from "./payment";
 import type { MonriBuyerDetails, MonriCheckoutError } from "./monriCheckout";
 
 export type StripeEmbeddedCheckoutAction = Extract<
@@ -57,17 +57,17 @@ export type EmbeddedCheckoutMount =
       destroy(): void;
     };
 
-export interface MountSavedCardSetupParams {
-  setup: StorefrontSavedCardSetupStart;
+export interface MountPaymentMethodSetupParams {
+  setup: StorefrontPaymentMethodSetupStart;
   element: string | HTMLElement;
   simulator_texts?: SimulatorTexts;
 }
 
-export interface ConfirmSavedCardSetupParams {
+export interface ConfirmPaymentMethodSetupParams {
   return_url: string;
 }
 
-export interface SavedCardSetupMount {
-  confirm(params: ConfirmSavedCardSetupParams): Promise<{ type: "completed" | "pending"; setup_intent_id: string }>;
+export interface PaymentMethodSetupMount {
+  confirm(params: ConfirmPaymentMethodSetupParams): Promise<{ type: "completed" | "pending"; setup_intent_id: string }>;
   destroy(): void;
 }

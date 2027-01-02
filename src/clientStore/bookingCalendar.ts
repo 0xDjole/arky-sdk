@@ -510,12 +510,12 @@ export function createBookingCalendar(context: BookingCalendarContext, cart: Car
       await cart.ensure();
       const result = await cart.addLine({
         ...(params.id !== undefined ? { id: params.id } : {}),
-        price_id: slot.price.price_id,
         record_ids: params.record_ids ?? [],
         type: {
           type: "booking",
           booking_offering_id: slot.booking_offering_id,
           location_id: slot.location_id,
+          price_id: slot.price.price_id,
           requested_interval: { from: slot.from, to: slot.to },
           guests: current.selection.guests,
           picks: visitPicks(current, slot),

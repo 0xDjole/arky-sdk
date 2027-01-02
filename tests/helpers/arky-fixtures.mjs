@@ -357,7 +357,7 @@ export function placedAcceptance(overrides = {}) {
     cart_id: ids.cart,
     number: "1001",
     payment_id: null,
-    saved_card_id: null,
+    payment_method_id: null,
     payment_method_setup: null,
     payment_action: { type: "none" },
     sign_in: { type: "none" },

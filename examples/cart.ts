@@ -18,8 +18,8 @@ const variant = await store.commerce.productVariant.get({
 await cart.ensure();
 if (variant.price) {
   await cart.addLine({
-    price_id: variant.price.price_id,
-    type: { type: "product", variant_id: variant.id, quantity: 1 },
+    record_ids: [],
+    type: { type: "product", price_id: variant.price.price_id, variant_id: variant.id, quantity: 1 },
   });
 }
 
@@ -50,6 +50,7 @@ if (question) {
     collection_id: question.form.collection_id,
     key: answerId,
     fields: [recordField("greeting", { type: "text", value: "Happy birthday" })],
+    status: { type: "active", unpublish: { type: "never" } },
   });
   await cart.setLineRecords({ cart_line_id: question.line_id, record_ids: [answerId] });
 }

@@ -362,7 +362,7 @@ test("unified order, payment, record and cart types are emitted cleanly without 
   const directory = new URL("../dist/", import.meta.url);
   const names = (await readdir(directory)).filter((name) => name.endsWith(".d.ts"));
   const declarations = (await Promise.all(names.map((name) => readFile(new URL(name, directory), "utf8")))).join("\n");
-  for (const name of ["Order", "Payment", "PaymentsByOrder", "CollectionRecord", "Return", "StorefrontReturn", "Subscription", "StorefrontCart", "StorefrontCheckoutAcceptance", "StorefrontSavedCard"]) {
+  for (const name of ["Order", "Payment", "PaymentsByOrder", "CollectionRecord", "Return", "StorefrontReturn", "Subscription", "StorefrontCart", "StorefrontCheckoutAcceptance", "StorefrontPaymentMethod"]) {
     assert.match(declarations, new RegExp(`interface ${name}\\b|type ${name}\\b`), name);
   }
   assert.equal(/\b(?:interface|type)\s+(?:StorefrontOrder|StorefrontPayment|StorefrontOrderPayments|StorefrontRecord|StorefrontSubscription)\b/.test(declarations), false);

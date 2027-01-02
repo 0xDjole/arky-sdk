@@ -2,25 +2,25 @@ import { loadStripe } from "@stripe/stripe-js/pure/index.js";
 import type {
   EmbeddedCheckoutMount,
   MountCheckoutActionParams,
-  MountSavedCardSetupParams,
-  SavedCardSetupMount,
+  MountPaymentMethodSetupParams,
+  PaymentMethodSetupMount,
 } from "./types/embeddedCheckout";
 import { ArkyError } from "./types/apiError";
 import { mountMonriCheckoutAction } from "./services/monriCheckout";
 import { mountSimulatedCardConfirmation, mountSimulatedCardSetup, mountSimulatedStripeCheckout } from "./services/simulatorPanel";
 import { isSimulatedPayment } from "./paymentSimulator";
 export type {
-  ConfirmSavedCardSetupParams,
+  ConfirmPaymentMethodSetupParams,
   EmbeddedCheckoutAction,
   EmbeddedCheckoutMount,
   MountCheckoutActionParams,
-  MountSavedCardSetupParams,
-  SavedCardSetupMount,
+  MountPaymentMethodSetupParams,
+  PaymentMethodSetupMount,
   StripeCardConfirmationAction,
   StripeEmbeddedCheckoutAction,
 } from "./types/embeddedCheckout";
 
-function setupIntentId(start: MountSavedCardSetupParams["setup"]): string {
+function setupIntentId(start: MountPaymentMethodSetupParams["setup"]): string {
   const status = start.method.type.type === "stripe_dedicated" ? start.method.type.status : null;
   if (status && status.type === "requires_action") return status.stripe_setup_intent_id;
   const secret = start.client_secret;
@@ -36,7 +36,7 @@ async function stripeFor(publishableKey: string) {
   return stripe;
 }
 
-export async function mountSavedCardSetup(params: MountSavedCardSetupParams): Promise<SavedCardSetupMount> {
+export async function mountPaymentMethodSetup(params: MountPaymentMethodSetupParams): Promise<PaymentMethodSetupMount> {
   const start = params.setup;
   if (!start.client_secret || !start.publishable_key) {
     throw new TypeError("Card setup requires its exact confirmation secret and publishable key");

@@ -1,6 +1,37 @@
-import type { OptionalText } from "./common";
+import type { ProviderEffectError } from "./common";
 import type { MigrationProgress, MigrationSegment } from "./accessOffering";
 import type { EpochMilliseconds } from "./time";
+
+export type IncomingEmailWaitReason =
+  | { type: "space_archived" }
+  | { type: "login_missing" }
+  | { type: "login_refused" }
+  | { type: "rate_limited" }
+  | { type: "provider_daily_quota_used_up" }
+  | { type: "provider_monthly_quota_used_up" }
+  | { type: "provider_rejected" }
+  | { type: "no_answer" }
+  | { type: "address_removed" }
+  | { type: "no_inbox_takes_it" }
+  | { type: "several_conversations_fit" }
+  | { type: "another_email_answered" }
+  | { type: "not_saved" }
+  | { type: "not_tried_in_time" };
+
+export type IncomingMessageWaitReason =
+  | { type: "login_missing" }
+  | { type: "number_moved" }
+  | { type: "no_inbox_takes_it" }
+  | { type: "not_saved" };
+
+export type IncomingPaymentWaitReason =
+  | { type: "login_missing" }
+  | { type: "login_refused" }
+  | { type: "no_answer" }
+  | { type: "payment_missing" }
+  | { type: "another_payment" }
+  | { type: "not_saved" }
+  | { type: "not_tried_in_time" };
 
 export type JobTypeName =
   | "access_plan_migration"
@@ -61,8 +92,8 @@ export type JobType =
       payment_option_id: string;
       report: IncomingPaymentReport;
       received_at: EpochMilliseconds;
-      last_error: OptionalText;
       attempts: number;
+      reason: IncomingPaymentWaitReason;
     }
   | {
       type: "incoming_email";
@@ -71,6 +102,7 @@ export type JobType =
       recipients: string[];
       received_at: EpochMilliseconds;
       attempts: number;
+      reason: IncomingEmailWaitReason;
     }
   | {
       type: "incoming_message";
@@ -78,6 +110,7 @@ export type JobType =
       message: IncomingPhone;
       received_at: EpochMilliseconds;
       attempts: number;
+      reason: IncomingMessageWaitReason;
     }
   | {
       type: "call_cleanup";
@@ -85,6 +118,7 @@ export type JobType =
       conversation_message_id: string;
       copy: CallCopy;
       attempts: number;
+      error: ProviderEffectError;
     };
 
 export interface Job {

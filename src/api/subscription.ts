@@ -20,7 +20,7 @@ import type {
   ReviewSwitchSubscriptionParams,
   RevokeSubscriptionParams,
   ScheduleSubscriptionEndParams,
-  SelectSubscriptionSavedCardParams,
+  SelectSubscriptionPaymentMethodParams,
   SkipNextSubscriptionRenewalParams,
   Subscription,
   SubscriptionCalendar,
@@ -99,12 +99,12 @@ export const createSubscriptionApi = (apiConfig: ApiConfig) => {
       return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/skip-next`, body, options);
     },
 
-    selectSavedCard(
-      params: SelectSubscriptionSavedCardParams,
+    selectPaymentMethod(
+      params: SelectSubscriptionPaymentMethodParams,
       options?: RequestOptions,
     ): Promise<SubscriptionDetail> {
       const { space_id, id, ...body } = params;
-      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/saved-card`, body, options);
+      return apiConfig.httpClient.post<SubscriptionDetail>(`${pathFor(space_id, id)}/payment-method`, body, options);
     },
 
     reviewSwitch(params: ReviewSwitchSubscriptionParams, options?: RequestOptions): Promise<SubscriptionSwitchReview> {

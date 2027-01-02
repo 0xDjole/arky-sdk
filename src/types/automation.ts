@@ -1,4 +1,4 @@
-import type { DataResidency, Money, OptionalLanguage, OptionalText, Party, SecretInput } from "./common";
+import type { DataResidency, OptionalLanguage, OptionalText, Party, SecretInput } from "./common";
 import type { EmailContent, PhoneContent, PushContent } from "./notification";
 import type { RecordCondition } from "./permission";
 import type { Weekday, WeeklyHours } from "./product";
@@ -37,8 +37,8 @@ export interface PushTemplate {
 export type IdentityCondition =
   | { type: "has_any_access"; access_ids: string[] }
   | { type: "without_access"; access_ids: string[] }
-  | { type: "ordered_product"; product_id: string }
-  | { type: "booked_service"; booking_service_id: string }
+  | { type: "ordered_any_product"; product_ids: string[] }
+  | { type: "booked_any_service"; booking_service_ids: string[] }
   | { type: "ordered_within"; within: Days; timezone: string }
   | { type: "not_ordered_within"; within: Days; timezone: string };
 
@@ -87,7 +87,7 @@ export interface HttpCall {
 
 export type AiResponseFormat = "text" | "json";
 
-export type FlowReentry = "once_while_active" | "always";
+export type FlowReentry = { type: "once_while_active" } | { type: "always" };
 
 export type FlowEvent =
   | { type: "order_updated" }
@@ -166,7 +166,8 @@ export type FlowEvent =
   | { type: "company_grant_created" }
   | { type: "company_grant_updated" }
   | { type: "conversation_updated" }
-  | { type: "conversation_message_created" }
+  | { type: "conversation_message_received" }
+  | { type: "conversation_reply_created" }
   | { type: "record_updated" }
   | { type: "record_field_updated"; watched_field_id: string }
   | { type: "any_order_created" }
@@ -203,18 +204,21 @@ export type EmailRecipient =
   | { type: "assigned_identity" }
   | { type: "access"; access_id: string; language: string }
   | { type: "fixed_email"; email: string; language: string }
-  | { type: "record_email_field"; field_id: string };
+  | { type: "record_email_field"; field_id: string }
+  | { type: "record_identity_field"; field_id: string };
 
 export type PhoneRecipient =
   | { type: "party" }
   | { type: "assigned_identity" }
   | { type: "access"; access_id: string; language: string }
-  | { type: "record_phone_field"; field_id: string };
+  | { type: "record_phone_field"; field_id: string }
+  | { type: "record_identity_field"; field_id: string };
 
 export type PushRecipient =
   | { type: "party" }
   | { type: "assigned_identity" }
-  | { type: "access"; access_id: string };
+  | { type: "access"; access_id: string }
+  | { type: "record_identity_field"; field_id: string };
 
 export type WebhookSecretGrace =
   | { type: "none" }
@@ -252,6 +256,7 @@ export type AutomationTriggerName =
   | "identity_verified"
   | "identity_updated"
   | "identity_merged"
+  | "login_refused"
   | "delegate_grant_changed"
   | "messages_unsubscribed"
   | "company_created"
@@ -317,6 +322,7 @@ export type AutomationTriggerName =
   | "refund_failed"
   | "refund_needs_allocation"
   | "refund_returned"
+  | "payment_hold_opened"
   | "payment_dispute_opened"
   | "payment_dispute_lost"
   | "invoice_counter_held"
@@ -339,8 +345,9 @@ export type AutomationTriggerName =
   | "subscription_renewal_upcoming"
   | "subscription_renewed"
   | "subscription_renewal_skipped"
+  | "subscription_renewal_waiting"
   | "subscription_payment_failed"
-  | "subscription_saved_card_changed"
+  | "subscription_payment_method_changed"
   | "subscription_paused"
   | "subscription_blocked"
   | "subscription_resumed"
@@ -350,12 +357,14 @@ export type AutomationTriggerName =
   | "subscription_action_required"
   | "conversation_created"
   | "conversation_updated"
-  | "conversation_message_created"
+  | "conversation_message_received"
+  | "conversation_reply_created"
   | "conversation_message_notice"
   | "conversation_message_alert"
   | "record_created"
   | "record_updated"
   | "record_field_updated"
+  | "record_publication_failed"
   | "action_logged"
   | "daily_overview"
   | "daily_schedule"
@@ -484,6 +493,7 @@ type AutomationTriggerNodeVariants<TargetField extends Record<string, string>> =
   | ({ type: "refund_failed"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "refund_needs_allocation"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "refund_returned"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
+  | ({ type: "payment_hold_opened"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "payment_dispute_opened"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "payment_dispute_lost"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "invoice_counter_held"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
@@ -502,10 +512,12 @@ type AutomationTriggerNodeVariants<TargetField extends Record<string, string>> =
   | ({ type: "fiscal_credit_after_receipt"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "fiscal_device_not_ready"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "fiscal_certificate_expiring"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
+  | ({ type: "login_refused"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "subscription_activated"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "subscription_renewal_upcoming"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "subscription_renewed"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "subscription_renewal_skipped"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
+  | ({ type: "subscription_renewal_waiting"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "subscription_payment_failed"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "subscription_payment_method_changed"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "subscription_paused"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
@@ -517,7 +529,8 @@ type AutomationTriggerNodeVariants<TargetField extends Record<string, string>> =
   | ({ type: "subscription_action_required"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "conversation_created"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "conversation_updated"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
-  | ({ type: "conversation_message_created"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
+  | ({ type: "conversation_message_received"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
+  | ({ type: "conversation_reply_created"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "conversation_message_notice"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "conversation_message_alert"; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({ type: "record_created"; collection_id: string; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
@@ -529,6 +542,7 @@ type AutomationTriggerNodeVariants<TargetField extends Record<string, string>> =
       exit_on: FlowEvent[];
       reentry: FlowReentry;
     } & TargetField)
+  | ({ type: "record_publication_failed"; collection_id: string; exit_on: FlowEvent[]; reentry: FlowReentry } & TargetField)
   | ({
       type: "action_logged";
       action_key: OptionalText;
@@ -628,7 +642,8 @@ type AutomationWaitNodeTypeName =
   | "wait_for_company_grant_created"
   | "wait_for_company_grant_updated"
   | "wait_for_conversation_updated"
-  | "wait_for_conversation_message_created"
+  | "wait_for_conversation_message_received"
+  | "wait_for_conversation_reply_created"
   | "wait_for_record_updated"
   | "wait_for_any_order_created"
   | "wait_for_any_order_confirmed"
@@ -672,8 +687,8 @@ type AutomationSharedStepVariants<Next, File = EmailFile> =
   | { type: "branch_record"; conditions: RecordCondition[]; yes: Next; no: Next }
   | { type: "branch_identity"; conditions: IdentityCondition[]; yes: Next; no: Next }
   | { type: "branch_json"; conditions: JsonCondition[]; yes: Next; no: Next }
-  | { type: "export_invoices"; period: ExportPeriod; timezone: string; next: Next }
-  | { type: "export_payments"; period: ExportPeriod; timezone: string; next: Next }
+  | { type: "export_invoices"; period: ExportPeriod; next: Next }
+  | { type: "export_payments"; period: ExportPeriod; next: Next }
   | {
       type: "send_email";
       recipients: EmailRecipient[];
@@ -689,7 +704,7 @@ type AutomationSharedStepVariants<Next, File = EmailFile> =
       on_unsubscribed: OnUnsubscribed;
       next: Next;
     }
-  | { type: "send_push"; recipients: PushRecipient[]; push: PushTemplate; next: Next }
+  | { type: "send_push"; recipients: PushRecipient[]; push: PushTemplate; on_unsubscribed: OnUnsubscribed; next: Next }
   | {
       type: "call_http";
       requests: Record<string, HttpCall>;
@@ -732,7 +747,7 @@ export type AutomationNodeTypeInput =
       url: string;
       headers: Record<string, SecretInput>;
       secret: SecretInput;
-      residency?: DataResidency;
+      residency: DataResidency;
     };
 
 export interface AutomationNode {
@@ -776,8 +791,8 @@ export type AutomationSubject =
   | { type: "identity_channel_changed"; identity_id: string; address: ProvedChannel }
   | { type: "identity_pin_changed"; identity_id: string }
   | { type: "access_invite"; grant_id: string }
-  | { type: "access_grant"; grant_id: string; identity_id: string }
-  | { type: "identity_delegate_revoked"; grant_id: string; identity_id: string; delegate_identity_id: string }
+  | { type: "company_grant"; grant_id: string; company_id: string; identity_id: string }
+  | { type: "delegate_grant"; grant_id: string; identity_id: string; delegate_identity_id: string }
   | { type: "cart"; cart_id: string; party: Party }
   | { type: "order"; order_id: string; party: Party; notify_party: boolean }
   | {
@@ -791,14 +806,13 @@ export type AutomationSubject =
   | { type: "fulfillment"; fulfillment_id: string; order_id: string; party: Party; notify_party: boolean }
   | { type: "order_return"; return_id: string; order_id: string; party: Party; notify_party: boolean }
   | { type: "rental_return"; return_id: string; grant_id: string; party: Party; notify_party: boolean }
-  | { type: "payment_dispute_lost"; payment_id: string; order_id: string; party: Party; money: Money }
-  | { type: "refund"; refund_id: string; order_id: string; party: Party }
+  | { type: "payment_dispute"; payment_id: string; order_id: string; party: Party; stripe_dispute_id: string }
+  | { type: "refund"; refund_id: string; order_id: string; party: Party; notify_party: boolean }
   | { type: "invoice"; order_invoice_id: string; order_id: string; party: Party }
   | { type: "fiscal_receipt"; fiscal_receipt_id: string; order_id: string; party: Party }
   | { type: "fiscal_device"; fiscal_device_id: string; order_id: string; payment_id: string; party: Party }
   | { type: "provider"; provider_id: string }
   | { type: "subscription"; grant_id: string; party: Party; notify_party: boolean }
-  | { type: "subscription_renewal_upcoming"; grant_id: string; occurrence_index: number; party: Party }
   | { type: "subscription_renewal_order"; grant_id: string; order_id: string; party: Party }
   | { type: "record"; collection_id: string; record_id: string; language: OptionalLanguage }
   | {
@@ -812,7 +826,7 @@ export type AutomationSubject =
       conversation_id: string;
       conversation_message: { type: "none" } | { type: "message"; conversation_message_id: string };
     }
-  | { type: "payment"; payment_id: string; order_id: string; party: Party }
+  | { type: "payment"; payment_id: string; order_id: string; party: Party; notify_party: boolean }
   | { type: "product_line"; order_id: string; order_line_id: string; party: Party; notify_party: boolean }
   | { type: "rental"; rental_id: string; grant_id: string; party: Party }
   | { type: "company"; company_id: string }
@@ -835,7 +849,14 @@ export type AutomationFailure =
   | { type: "order_history_limit" }
   | { type: "file_too_large" }
   | { type: "media_limit_reached" }
-  | { type: "lease_expired" };
+  | { type: "lease_expired" }
+  | { type: "sender_unavailable" }
+  | { type: "login_refused" }
+  | { type: "parent_login_not_in_plan" }
+  | { type: "month_limit_exceeded" }
+  | { type: "message_budget_reached" }
+  | { type: "provider_monthly_quota_used_up" }
+  | { type: "still_sending" };
 
 export type AiFailure =
   | { type: "provider_unavailable" }
@@ -846,11 +867,11 @@ export type AiFailure =
   | { type: "timeout" }
   | { type: "not_started" }
   | { type: "lease_expired" }
-  | { type: "refused"; usage: AiUsage }
-  | { type: "max_tokens"; usage: AiUsage }
-  | { type: "invalid_json"; usage: AiUsage }
-  | { type: "no_answer"; usage: AiUsage }
-  | { type: "output_too_large"; usage: AiUsage };
+  | { type: "refused" }
+  | { type: "max_tokens" }
+  | { type: "invalid_json" }
+  | { type: "no_answer" }
+  | { type: "output_too_large" };
 
 export type HttpFailure =
   | { type: "connection_required" }
@@ -869,17 +890,28 @@ export type HttpFailure =
   | { type: "lease_expired" };
 
 export type AutomationOutput =
-  | { type: "json"; automation_node_id: string; json: string }
-  | { type: "ai_text"; automation_node_id: string; text: string; model: string; usage: AiUsage }
-  | { type: "ai_json"; automation_node_id: string; json: string; model: string; usage: AiUsage }
+  | { type: "json"; automation_node_id: string; json: unknown }
+  | { type: "email"; automation_node_id: string; template: EmailTemplate }
+  | { type: "ai_text"; automation_node_id: string; text: string }
+  | { type: "ai_json"; automation_node_id: string; json: unknown }
   | { type: "ai_failed"; automation_node_id: string; reason: AiFailure }
   | { type: "http_text"; automation_node_id: string; request_key: string; status: number; text: string }
-  | { type: "http_json"; automation_node_id: string; request_key: string; status: number; json: string }
+  | { type: "http_json"; automation_node_id: string; request_key: string; status: number; json: unknown }
   | { type: "http_failed"; automation_node_id: string; request_key: string; reason: HttpFailure }
   | { type: "file"; automation_node_id: string; media_id: string; rows: number };
 
+export type IdentityBatchHeldReason =
+  | { type: "space_unavailable" }
+  | { type: "sender_unavailable" }
+  | { type: "login_refused" }
+  | { type: "parent_login_not_in_plan" }
+  | { type: "month_limit_exceeded" }
+  | { type: "message_budget_reached" }
+  | { type: "provider_monthly_quota_used_up" };
+
 export type AutomationRunStatus =
   | { type: "identity_batch_sending"; cursor: OptionalText }
+  | { type: "identity_batch_held"; cursor: OptionalText; reason: IdentityBatchHeldReason; since: EpochMilliseconds }
   | {
       type: "running_external";
       automation_node_id: string;
@@ -913,7 +945,6 @@ export interface AutomationRun {
   outputs: AutomationOutput[];
   queued_count: number;
   refused_count: number;
-  ai_tokens: AiToken[];
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }

@@ -14,10 +14,18 @@ export type PhoneRecipientCheck =
   | { type: "alert"; access_ids: string[]; assigned: boolean }
   | { type: "customer_number" };
 
+export type OutgoingEmailIdentity =
+  | { type: "none" }
+  | { type: "identity"; identity_id: string }
+  | { type: "delegate"; identity_id: string; delegate_identity_id: string }
+  | { type: "assigned_identity"; identity_id: string }
+  | { type: "access"; identity_id: string; access_id: string };
+
 export type OutgoingPhoneIdentity =
   | { type: "none" }
   | { type: "identity"; identity_id: string }
   | { type: "customer_number"; identity_id: string }
+  | { type: "delegate"; identity_id: string; delegate_identity_id: string }
   | { type: "assigned_identity"; identity_id: string }
   | { type: "access"; identity_id: string; access_id: string };
 
@@ -63,13 +71,16 @@ export type MessageSource =
       automation_node_id: string;
     }
   | { type: "automation_test"; automation_id: string; automation_node_id: string }
-  | { type: "system" };
+  | { type: "space_ownership_transfer"; space_id: string }
+  | { type: "email_login_refused"; provider_id: string };
 
 export type MessageType =
   | {
       type: "email";
+      identity: OutgoingEmailIdentity;
       sender_provider_id: string;
       on_unsubscribed: OnUnsubscribed;
+      language: string;
       media_ids: string[];
     }
   | {
@@ -87,6 +98,7 @@ export type MessageType =
       session_id: string;
       provider_id: string;
       notice: PushNoticeType;
+      on_unsubscribed: OnUnsubscribed;
       language: string;
     }
   | { type: "instagram"; identity_id: string; provider_id: string }
@@ -106,9 +118,21 @@ export type OutgoingPhoneLogin =
   | { type: "whats_app"; provider_id: string; attribution: PhoneAttribution }
   | { type: "sms"; provider_id: string; attribution: PhoneAttribution };
 
+export type PhoneTriedReason =
+  | { type: "provider_rejected"; code: string }
+  | { type: "delivery_failed"; code: string }
+  | { type: "rate_limited" }
+  | { type: "no_answer" }
+  | { type: "claim_expired" }
+  | { type: "sender_unavailable" }
+  | { type: "viber_template_mismatch" }
+  | { type: "parent_login_not_in_plan" }
+  | { type: "month_limit_exceeded" }
+  | { type: "message_budget_reached" };
+
 export interface OutgoingPhoneTried {
   login: OutgoingPhoneLogin;
-  code: string;
+  reason: PhoneTriedReason;
   at: EpochMilliseconds;
 }
 
@@ -144,6 +168,7 @@ export type InstagramNotSentReason =
 export type PushNotSentReason =
   | { type: "no_text" }
   | { type: "render_failed" }
+  | { type: "recipient_suppressed" }
   | { type: "push_stopped" }
   | { type: "sender_unavailable" }
   | { type: "space_closing" }
@@ -159,12 +184,30 @@ export type PushNoticeType =
   | { type: "record"; collection_id: string; record_id: string }
   | { type: "general" };
 
+export type EmailRetryReason =
+  | { type: "rate_limited" }
+  | { type: "provider_daily_quota_used_up" }
+  | { type: "no_answer" }
+  | { type: "login_refused" }
+  | { type: "claim_expired" };
+
+export type WebhookRetryReason =
+  | { type: "status"; code: number }
+  | { type: "no_answer" }
+  | { type: "connection_failed" }
+  | { type: "address_unresolved" }
+  | { type: "not_started" }
+  | { type: "claim_expired" };
+
 export type WebhookUnacknowledgedReason =
   | { type: "webhook_unavailable" }
   | { type: "space_closing" }
   | { type: "space_unavailable" }
-  | { type: "refused"; message: string }
-  | { type: "no_acknowledgement"; last_reason: string };
+  | { type: "address_not_allowed" }
+  | { type: "invalid_header" }
+  | { type: "invalid_secret" }
+  | { type: "send_before_passed" }
+  | { type: "no_acknowledgement"; last: WebhookRetryReason };
 
 export type MessageStatus =
   | { type: "waiting" }
@@ -178,12 +221,12 @@ export type MessageStatus =
       type: "retrying";
       attempt: number;
       next_at: EpochMilliseconds;
-      reason: string;
+      reason: EmailRetryReason;
       retry_until: EpochMilliseconds;
       acceptance_uncertain: boolean;
     }
   | { type: "sent"; provider_message_id: string; at: EpochMilliseconds }
-  | { type: "not_sent"; reason: string; at: EpochMilliseconds }
+  | { type: "not_sent"; reason: EmailNotSentReason; at: EpochMilliseconds }
   | { type: "unknown"; at: EpochMilliseconds }
   | { type: "phone_waiting"; login: OutgoingPhoneLogin }
   | { type: "phone_sending"; login: OutgoingPhoneLogin; deadline_at: EpochMilliseconds }
@@ -192,7 +235,7 @@ export type MessageStatus =
   | { type: "phone_unknown"; login: OutgoingPhoneLogin; at: EpochMilliseconds }
   | { type: "webhook_waiting" }
   | { type: "webhook_sending"; deadline_at: EpochMilliseconds }
-  | { type: "webhook_retrying"; attempt: number; next_at: EpochMilliseconds; reason: string }
+  | { type: "webhook_retrying"; attempt: number; next_at: EpochMilliseconds; reason: WebhookRetryReason }
   | { type: "webhook_acknowledged"; at: EpochMilliseconds }
   | { type: "webhook_unacknowledged"; reason: WebhookUnacknowledgedReason; at: EpochMilliseconds }
   | { type: "push_waiting" }
@@ -227,6 +270,9 @@ export type EmailComplaint = { type: "none" } | { type: "complained"; at: EpochM
 
 export type EmailNotSentReason =
   | { type: "sender_unavailable" }
+  | { type: "login_refused" }
+  | { type: "recipient_unavailable" }
+  | { type: "address_not_confirmed" }
   | { type: "sender_name_too_long" }
   | { type: "recipient_suppressed" }
   | { type: "space_closing" }
@@ -239,12 +285,11 @@ export type EmailNotSentReason =
   | { type: "parent_login_not_in_plan" }
   | { type: "month_limit_exceeded" }
   | { type: "file_too_large" }
-  | { type: "recipient_unavailable" }
-  | { type: "address_not_confirmed" }
+  | { type: "file_missing" }
   | { type: "test_store_recipient_not_allowed" }
   | { type: "render_failed"; detail: string }
-  | { type: "provider_refused"; detail: string }
-  | { type: "provider_call_not_started"; detail: string };
+  | { type: "provider_rejected"; detail: string }
+  | { type: "provider_call_not_started" };
 
 export interface EmailPreviewSummary {
   from_email: string;
@@ -296,15 +341,14 @@ export interface EmailContent {
   text: string;
 }
 
-export interface WhatsAppButton {
-  sub_type: string;
-  index: number;
-  text: string;
-}
+export type WhatsAppButton =
+  | { type: "url"; index: number; text: string }
+  | { type: "copy_code"; index: number; code: string }
+  | { type: "quick_reply"; index: number; payload: string };
 
 export type PhoneChannel =
   | { type: "viber"; text: string }
-  | { type: "whats_app"; name: string; language: string; values: Record<string, string>; buttons?: WhatsAppButton[] }
+  | { type: "whats_app"; name: string; language: string; values: Record<string, string>; buttons: WhatsAppButton[] }
   | { type: "sms"; text: string };
 
 export interface PhoneContent {
@@ -347,7 +391,7 @@ export type EmailReadinessReason =
   | "sending_unverified"
   | "receiving_disabled"
   | "receiving_unverified"
-  | "provider_refused"
+  | "provider_rejected"
   | "daily_quota_used_up"
   | "monthly_quota_used_up"
   | "rate_limited"

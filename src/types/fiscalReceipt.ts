@@ -7,10 +7,14 @@ export interface FiscalPaymentPart {
   amount: number;
 }
 
+export type FiscalReceiptWait =
+  | { type: "none" }
+  | { type: "receipt"; fiscal_receipt_id: string };
+
 export type FiscalReceiptType =
-  | { type: "sale"; payments: FiscalPaymentPart[] }
-  | { type: "advance_goods"; payments: FiscalPaymentPart[] }
-  | { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[] }
+  | { type: "sale"; payments: FiscalPaymentPart[]; waits_for: FiscalReceiptWait }
+  | { type: "advance_goods"; payments: FiscalPaymentPart[]; waits_for: FiscalReceiptWait }
+  | { type: "advance_target"; target: DocumentLineTarget; payments: FiscalPaymentPart[]; waits_for: FiscalReceiptWait }
   | { type: "next_advance"; advance_fiscal_receipt_id: string; payments: FiscalPaymentPart[] }
   | { type: "advance_settle"; advance_fiscal_receipt_id: string }
   | { type: "advance_return"; advance_fiscal_receipt_id: string; refund_id: string }
@@ -104,7 +108,7 @@ export type FbihPrinterReceiptState =
       written_at: EpochMilliseconds;
       error: ProviderEffectError;
     }
-  | { type: "confirmed_issued"; receipt_number: string; issued_at: EpochMilliseconds }
+  | { type: "confirmed_issued"; receipt_number: number; issued_at: EpochMilliseconds }
   | { type: "refused"; error: ProviderEffectError }
   | { type: "unknown"; error: ProviderEffectError }
   | { type: "confirmed_not_issued" };

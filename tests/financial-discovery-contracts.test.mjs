@@ -333,7 +333,8 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     receipt: {
       type: "sent",
       reference: "Bank payout 1",
-      method: { type: "bank_transfer" },
+      method: { type: "bank_transfer", reference: "Bank payout 1", sent_on: "2027-01-01" },
+      place_of_sale: { type: "none" },
       money: request.money,
       allocations: [],
       sent_id: "retired",
@@ -345,7 +346,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
     payment_id: ids.payment,
     refund_id: refundId,
     expected_updated_at: 9,
-    receipt: { type: "returned", reference: "Bank return 1", method: { type: "cash" } },
+    receipt: { type: "returned", reference: "Bank return 1", returned_on: "2027-01-02", method: { type: "cash" } },
   });
   await payment.void({
     space_id: SPACE_ID,
@@ -373,7 +374,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
         `${base}/refunds/${refundId}/receipts`,
         {
           expected_updated_at: 8,
-          receipt: { type: "sent", reference: "Bank payout 1", method: { type: "bank_transfer" } },
+          receipt: { type: "sent", method: { type: "bank_transfer", reference: "Bank payout 1", sent_on: "2027-01-01" }, place_of_sale: { type: "none" } },
         },
       ],
       [
@@ -381,7 +382,7 @@ test("payment voids and whole-refund receipts carry only their existing identiti
         `${base}/refunds/${refundId}/receipts`,
         {
           expected_updated_at: 9,
-          receipt: { type: "returned", reference: "Bank return 1" },
+          receipt: { type: "returned", reference: "Bank return 1", returned_on: "2027-01-02" },
         },
       ],
       [

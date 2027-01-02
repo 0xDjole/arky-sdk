@@ -28,7 +28,7 @@ export interface FindPriceListsParams {
   space_id: string;
   key?: string;
   status?: PriceListStatusName;
-  sort_field?: "key" | "created_at" | "updated_at";
+  sort_field?: "created_at" | "updated_at";
   sort_direction?: SortDirection;
   limit?: number;
   cursor?: string | null;
@@ -190,7 +190,6 @@ export interface Price {
   market_id: string;
   type: PriceType;
   status: PriceStatus;
-  position: number;
   created_at: EpochMilliseconds;
   updated_at: EpochMilliseconds;
 }
@@ -263,8 +262,6 @@ export interface CreatePriceParams {
   price_list_id: string;
   market_id: string;
   type: PriceType;
-  status: PriceStatus;
-  position: number;
 }
 
 export interface UpdatePriceParams {
@@ -273,7 +270,6 @@ export interface UpdatePriceParams {
   expected_updated_at: EpochMilliseconds;
   type: PriceType;
   status: PriceStatus;
-  position: number;
 }
 
 export interface DeletePriceParams {

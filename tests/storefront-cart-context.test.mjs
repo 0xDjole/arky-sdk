@@ -25,9 +25,8 @@ import {
 const userBuyer = { type: "identity" };
 const productLine = {
   id: ids.line,
-  price_id: ids.price,
   record_ids: [],
-  type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 },
+  type: { type: "product", price_id: ids.price, product_id: ids.product, variant_id: ids.variant, quantity: 1 },
 };
 const otherVisitorToken = `arky_access_${"w".repeat(43)}`;
 

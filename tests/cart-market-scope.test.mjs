@@ -149,7 +149,7 @@ test("the current cart of one market is another market's empty slot, and a merge
 });
 
 test("a cart update names the market it moves to and carries each line with its price and its records", async (context) => {
-  const line = { id: ids.line, price_id: ids.price, record_ids: [ids.submission], type: { type: "product", variant_id: ids.variant, quantity: 1 } };
+  const line = { id: ids.line, record_ids: [ids.submission], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 1 } };
   const calls = recordFetch(context, () => cartRecord());
   const client = createArky({ ...idFactories, apiUrl, sessionStorage: visitorStorage() });
   await client.commerce.cart.update({

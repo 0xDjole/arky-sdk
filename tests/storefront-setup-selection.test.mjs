@@ -7,7 +7,7 @@ const spaceBase = `/v1/spaces/${ids.space}`;
 const market = (key, currency = "eur") => marketRecord(key, { currency, tax_mode: "exclusive", payment_option_ids: [`provider-${key}`] });
 const setup = () => ({
   key: "space",
-  payment_options: [{ id: "provider-retail", key: "manual", type: "manual", saved_card_terms: null }],
+  payment_options: [{ id: "provider-retail", key: "manual", type: "manual", payment_method_terms: null }],
   sign_in: [],
 });
 
@@ -117,13 +117,13 @@ test("terms_changed_rereads_the_setup", async (context) => {
   let wording = "Save this card for renewals.";
   const setupWith = () => ({
     key: "space",
-    payment_options: [{ id: ids.paymentOption, key: "card", type: "stripe", saved_card_terms: { en: wording } }],
+    payment_options: [{ id: ids.paymentOption, key: "card", type: "stripe", payment_method_terms: { en: wording } }],
     sign_in: [],
   });
   const calls = recordFetch(context, (call) => {
     if (call.path === `${spaceBase}/setup`) return setupWith();
     if (call.path === `${spaceBase}/markets/by-key/trade`) return market("trade");
-    if (call.path === `${spaceBase}/saved-cards/setup`) {
+    if (call.path === `${spaceBase}/payment-methods/setup`) {
       if (call.body.terms !== wording) {
         return Response.json({ message: "The saved-card wording changed; reload it and ask again", error: "PAYMENT_METHOD.TERMS_CHANGED", status_code: 409, validation_errors: [] }, { status: 409 });
       }
@@ -132,7 +132,7 @@ test("terms_changed_rereads_the_setup", async (context) => {
     throw new Error(`Unexpected request: ${call.path}`);
   }, { answerMarkets: false });
   const space = initialize(storefrontIdentity, { ...fixedIdFactories, apiUrl, market: "trade", sessionStorage: visitorStorage() });
-  const shown = (await space.space.load()).payment_options[0].saved_card_terms.en;
+  const shown = (await space.space.load()).payment_options[0].payment_method_terms.en;
   wording = "Save this card for renewals and owed charges.";
   const request = {
     id: ids.payment,
@@ -142,18 +142,18 @@ test("terms_changed_rereads_the_setup", async (context) => {
     terms: shown,
     accept_storage_and_off_session_use: true,
   };
-  await assert.rejects(space.commerce.savedCard.requestSetup(request), (error) => error.code === "PAYMENT_METHOD.TERMS_CHANGED");
+  await assert.rejects(space.commerce.paymentMethod.requestSetup(request), (error) => error.code === "PAYMENT_METHOD.TERMS_CHANGED");
   const reloaded = await space.space.load();
-  assert.equal(reloaded.payment_options[0].saved_card_terms.en, wording);
-  assert.equal(space.setup.get().payment_options[0].saved_card_terms.en, wording);
-  assert.deepEqual(await space.commerce.savedCard.requestSetup({ ...request, terms: reloaded.payment_options[0].saved_card_terms.en }), { id: ids.payment });
+  assert.equal(reloaded.payment_options[0].payment_method_terms.en, wording);
+  assert.equal(space.setup.get().payment_options[0].payment_method_terms.en, wording);
+  assert.deepEqual(await space.commerce.paymentMethod.requestSetup({ ...request, terms: reloaded.payment_options[0].payment_method_terms.en }), { id: ids.payment });
   assert.deepEqual(await space.getSetup(), reloaded);
   assert.deepEqual(calls.map((call) => call.path), [
     `${spaceBase}/setup`,
     `${spaceBase}/markets/by-key/trade`,
-    `${spaceBase}/saved-cards/setup`,
+    `${spaceBase}/payment-methods/setup`,
     `${spaceBase}/setup`,
-    `${spaceBase}/saved-cards/setup`,
+    `${spaceBase}/payment-methods/setup`,
   ]);
   assert.deepEqual(space.market.get(), market("trade"), "the client's one market cache still answers the unchanged market");
 });

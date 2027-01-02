@@ -1,6 +1,6 @@
 import type { IdentityScope } from "./session";
 import type { Days, EpochMilliseconds } from "./time";
-import type { Currency, EmailContact, OptionalAddress, OptionalText, PostalAddress, PostalAddressInput, SortDirection } from "./common";
+import type { Currency, EmailContact, OptionalAddress, OptionalText, PostalAddress, PostalAddressInput, SortDirection, When } from "./common";
 import type { PermissionAction, AccessRuleType } from "./permission";
 import type { CompanyGrantInvite, CompanyGrantLocations, CompanyGrantStatus } from "./access";
 
@@ -56,9 +56,13 @@ export type CompanyPaymentPolicy =
   | { type: "on_account_due_on_receipt"; billing_address: PostalAddress }
   | { type: "on_account_net"; term: number; billing_address: PostalAddress };
 
+export type PurchaseOrderNumberRequirement = { type: "none" } | { type: "required" };
+
+export type CompanyCreditLimit = { type: "unlimited" } | { type: "max"; amount: number };
+
 export type CompanyOrderRule =
-  | { type: "purchase_order_number" }
-  | { type: "credit_limit"; currency: Currency; limit_minor: number };
+  | { type: "purchase_order_number"; requirement: PurchaseOrderNumberRequirement }
+  | { type: "credit_limit"; currency: Currency; limit: CompanyCreditLimit };
 
 export interface CompanyPurchasingPolicy {
   payment: CompanyPaymentPolicy;
@@ -141,6 +145,7 @@ export interface CompanyGrant {
   company_id: string;
   access_ids: string[];
   locations: CompanyGrantLocations;
+  valid_until: When;
   status: CompanyGrantStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
@@ -153,6 +158,7 @@ export interface StorefrontCompanyGrant {
   company_id: string;
   access_ids: string[];
   locations: CompanyGrantLocations;
+  valid_until: When;
   status: CompanyGrantStatus;
   access: PermissionAction;
   created_at: EpochMilliseconds;
@@ -398,6 +404,7 @@ export interface CreateCompanyGrantParams {
   invite: CompanyGrantInvite;
   access_ids: string[];
   locations: CompanyGrantLocations;
+  valid_until: When;
 }
 
 export interface GetCompanyGrantParams {
@@ -411,6 +418,7 @@ export interface UpdateCompanyGrantParams {
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
   locations: CompanyGrantLocations;
+  valid_until: When;
   status: { type: "active" } | { type: "disabled" } | null;
 }
 
@@ -470,6 +478,7 @@ export interface StorefrontCreateCompanyGrantParams {
   invite: CompanyGrantInvite;
   access_ids: string[];
   locations: CompanyGrantLocations;
+  valid_until: When;
 }
 
 export interface StorefrontUpdateCompanyGrantParams {
@@ -478,6 +487,7 @@ export interface StorefrontUpdateCompanyGrantParams {
   expected_updated_at: EpochMilliseconds;
   access_ids: string[];
   locations: CompanyGrantLocations;
+  valid_until: When;
   status?: { type: "active" } | { type: "disabled" } | null;
 }
 

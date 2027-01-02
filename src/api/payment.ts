@@ -32,8 +32,8 @@ const refundPath = (spaceId: string, paymentId: string, refundId: string) =>
 
 const refundReceiptBody = (receipt: PaymentRefundReceiptInput): PaymentRefundReceiptInput =>
   receipt.type === "sent"
-    ? { type: receipt.type, reference: receipt.reference, method: receipt.method, recorded_at: receipt.recorded_at }
-    : { type: receipt.type, reference: receipt.reference, recorded_at: receipt.recorded_at };
+    ? { type: receipt.type, method: receipt.method, place_of_sale: receipt.place_of_sale }
+    : { type: receipt.type, reference: receipt.reference, returned_on: receipt.returned_on };
 
 export const createPaymentApi = (apiConfig: ApiConfig) => ({
   find(params: PaymentFindParams, options?: RequestOptions): Promise<PaginatedResponse<Payment>> {
@@ -62,6 +62,7 @@ export const createPaymentApi = (apiConfig: ApiConfig) => ({
           money: payment.money,
           method: payment.method,
           reference: payment.reference,
+          place_of_sale: payment.place_of_sale,
         })),
         ...(params.cashier_name !== undefined ? { cashier_name: params.cashier_name } : {}),
         ...(params.cashier_tax_id !== undefined ? { cashier_tax_id: params.cashier_tax_id } : {}),

@@ -18,6 +18,7 @@ const hookStep: WebhookStep = {
   url: "https://hooks.example.test/arky",
   headers: { "x-shop": { type: "replace", value: "one" } },
   secret: { type: "replace", value: "whsec_test" },
+  residency: "any",
 };
 const webhooks: Promise<{ items: Automation[]; cursor: string | null }> = arky.automation.find({
   space_id: "space",
@@ -54,7 +55,7 @@ export type HookDiscoveryContracts = [
   True<"fields" extends keyof Extract<WebhookEvent, { type: "record.created" }> ? false : true>,
   True<Equal<Extract<WebhookEvent, { type: "record.updated" }>["collections"], { type: "all" } | { type: "ids"; collection_ids: string[] }>>,
   True<Equal<Extract<WebhookEvent, { type: "record.deleted" }>["collections"], { type: "all" } | { type: "ids"; collection_ids: string[] }>>,
-  True<Equal<Extract<WebhookEvent["type"], `record.${string}`>, "record.created" | "record.updated" | "record.field_updated" | "record.deleted">>,
+  True<Equal<Extract<WebhookEvent["type"], `record.${string}`>, "record.created" | "record.updated" | "record.field_updated" | "record.deleted" | "record.publication_failed">>,
   True<Equal<Extract<WebhookEvent["type"], `conversation${string}`>, "conversation.created" | "conversation.updated" | "conversation_message.created" | "conversation_message.notice" | "conversation_message.alert">>,
   True<Equal<Extract<WebhookEvent["type"], `access_offering.${string}` | `price.${string}`>, "access_offering.created" | "access_offering.updated" | "access_offering.deleted" | "price.created" | "price.updated" | "price.deleted">>,
   True<Equal<Extract<WebhookEvent["type"], `booking_offering.${string}`>, "booking_offering.created" | "booking_offering.updated" | "booking_offering.deleted">>,
@@ -63,7 +64,7 @@ export type HookDiscoveryContracts = [
     | "subscription.blocked" | "subscription.resumed" | "subscription.cancellation_accepted"
     | "subscription.action_required" | "subscription.ended" | "subscription.renewed"
     | "subscription.payment_failed" | "subscription.switched" | "subscription.renewal_skipped"
-    | "subscription.payment_method_changed">>,
+    | "subscription.renewal_waiting" | "subscription.payment_method_changed">>,
   True<Equal<Extract<WebhookEvent["type"], `package.${string}` | `package_item${string}` | `package_member.${string}`>, never>>,
   True<Equal<Extract<WebhookEvent["type"], `fiscal_receipt.${string}` | `invoice.${string}` | `credit_note.${string}`>,
     | "fiscal_receipt.done" | "fiscal_receipt.refused" | "fiscal_receipt.unknown" | "fiscal_receipt.deadline"

@@ -240,3 +240,7 @@ export type TestDeliveryRecipient =
 export type TestStoreDelivery =
   | { type: "simulated_only" }
   | { type: "live_to_recipients"; recipients: TestDeliveryRecipient[] };
+
+export type SpaceActor =
+  | { type: "identity"; identity_id: string }
+  | { type: "api_token"; identity_id: string; api_token_id: string };

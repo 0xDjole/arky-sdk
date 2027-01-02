@@ -8,7 +8,6 @@ export type TaxCalculation =
   | { type: "fixed_per_unit"; amounts: Money[] };
 
 export interface TaxComponent {
-  id: string;
   title: string;
   code: OptionalText;
   calculation: TaxCalculation;
@@ -22,7 +21,6 @@ export type TaxTreatment =
   | { type: "not_collecting"; reason: string };
 
 export interface TaxRule {
-  id: string;
   areas: ZoneArea[];
   treatment: TaxTreatment;
   schedule: Schedule;

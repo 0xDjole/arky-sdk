@@ -12,11 +12,11 @@ import type {
   PaymentRefundType,
   PaymentType,
   PaymentTypeName,
-  RecordedBy,
   RecordedRefundMethod,
   RecordedRefundReturned,
   RecordedRefundSent,
   RecordedRefundStatus,
+  SpaceActor,
   TaxCoreDocumentType,
   RecordedMethod,
   RecordedPaymentStatus,
@@ -108,6 +108,7 @@ export const recordedPayment: Payment = {
     method: { type: "cash" },
     reference: { type: "text", text: "Wrong cash entry" },
     recorded_by: { type: "identity", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f" },
+    place_of_sale: { type: "none" },
     status: {
       type: "voided",
       reason: "No cash changed hands",
@@ -131,9 +132,15 @@ export const recordedPayment: Payment = {
         },
         status: {
           type: "returned",
-          sent: { reference: { type: "text", text: "Payout 1" }, recorded_at: at, method: { type: "cash" } },
+          sent: {
+            recorded_at: at,
+            method: { type: "cash", reference: { type: "text", text: "Payout 1" } },
+            recorded_by: { type: "identity", identity_id: "ca60db1c-68d1-42d5-8b55-8a1e04f2cb2f" },
+            place_of_sale: { type: "none" },
+          },
           returned: {
             reference: { type: "text", text: "Returned cash" },
+            returned_on: "2027-01-01",
             recorded_at: at,
           },
         },
@@ -186,7 +193,7 @@ export type PaymentRecordContracts = [
   Assert<Equal<RefundOf<"monri">["status"], MonriRefundStatus>>,
   Assert<Equal<Of<"stripe_checkout">["disputes"], StripeDispute[]>>,
   Assert<Equal<Of<"recorded">["reference"], OptionalText | undefined>>,
-  Assert<Equal<Of<"recorded">["recorded_by"], RecordedBy | undefined>>,
+  Assert<Equal<Of<"recorded">["recorded_by"], SpaceActor>>,
   Assert<Equal<Of<"recorded">["method"], RecordedMethod>>,
   Assert<Equal<Of<"recorded">["status"], RecordedPaymentStatus>>,
   Assert<Missing<Of<"recorded">, "collections" | "requested" | "receipt_device">>,
@@ -250,25 +257,25 @@ export type PaymentRecordContracts = [
   Assert<
     Equal<
       keyof RecordedRefundSent,
-      "reference" | "recorded_at" | "method"
+      "recorded_at" | "method" | "recorded_by" | "place_of_sale"
     >
   >,
   Assert<Equal<RecordedRefundSent["method"], RecordedRefundMethod>>,
   Assert<
     Equal<
       RecordedRefundMethod,
-      | { type: "cash" }
-      | { type: "cash_with_identity_document"; document_type: TaxCoreDocumentType; number: string }
-      | { type: "cash_with_identity_document_erased"; document_type: TaxCoreDocumentType }
-      | { type: "card" }
-      | { type: "bank_transfer" }
-      | { type: "other" }
+      | { type: "cash"; reference: OptionalText }
+      | { type: "cash_with_identity_document"; document_type: TaxCoreDocumentType; number: string; reference: OptionalText }
+      | { type: "cash_with_identity_document_erased"; document_type: TaxCoreDocumentType; reference: OptionalText }
+      | { type: "card"; reference: OptionalText }
+      | { type: "bank_transfer"; reference: string; sent_on: string }
+      | { type: "other"; reference: OptionalText }
     >
   >,
   Assert<
     Equal<
       RecordedRefundReturned,
-      { reference?: OptionalText; recorded_at: EpochMilliseconds }
+      { reference?: OptionalText; returned_on: string; recorded_at: EpochMilliseconds }
     >
   >,
   Assert<Missing<RefundOf<"recorded">, "receipts">>,
@@ -298,6 +305,7 @@ export type PaymentRecordContracts = [
       StripeCardPaymentStatus["type"],
       | "pending"
       | "charging"
+      | "unknown_before_id"
       | "unknown"
       | "requires_action"
       | "closing"

@@ -48,11 +48,21 @@ export type AskedField =
   | { type: "question"; field_id: string; label: LocalizedText }
   | { type: "choice"; field_id: string; label: LocalizedText; chosen: SelectOption[] };
 
+export type PublicationFailure =
+  | { type: "values_no_longer_fit" }
+  | { type: "key_taken" }
+  | { type: "link_taken"; field_id: string }
+  | { type: "lookup_value_taken"; field_ids: string[] }
+  | { type: "link_target_gone"; field_id: string }
+  | { type: "live_record_archived" }
+  | { type: "live_record_not_active" }
+  | { type: "held_by_cart" };
+
 export type CollectionRecordStatus =
   | { type: "active"; unpublish: When }
   | { type: "draft" }
   | { type: "scheduled"; publish_at: EpochMilliseconds; unpublish: When }
-  | { type: "scheduled_failed"; publish_at: EpochMilliseconds; unpublish: When }
+  | { type: "scheduled_failed"; publish_at: EpochMilliseconds; unpublish: When; reason: PublicationFailure }
   | { type: "draft_update"; record_id: string }
   | {
       type: "scheduled_update";
@@ -65,6 +75,7 @@ export type CollectionRecordStatus =
       record_id: string;
       publish_at: EpochMilliseconds;
       unpublish: When;
+      reason: PublicationFailure;
     }
   | { type: "archived" }
   | { type: "deleting" }
@@ -74,6 +85,7 @@ export type CollectionRecordStatus =
       finalized_at: EpochMilliseconds;
       withdrawn_at: EpochMilliseconds;
       finalized_by: Actor;
+      withdrawn_by: Actor;
       asked: AskedField[];
     };
 
@@ -312,20 +324,20 @@ export interface CreateCollectionRecordParams {
   collection_id: string;
   key: string;
   fields: CollectionRecordFieldInput[];
-  status?: CollectionRecordCreateStatus;
+  status: CollectionRecordCreateStatus;
   language?: string;
   challenge_token?: string;
 }
 
 export type StorefrontCreateCollectionRecordParams = Omit<CreateCollectionRecordParams, "status"> & {
-  status?: Extract<CollectionRecordCreateStatus, { type: "active" | "draft" }>;
+  status: Extract<CollectionRecordCreateStatus, { type: "active" | "draft" | "final" }>;
 };
 
 export interface ImportCollectionRecordRow {
   id: string;
   key: string;
   fields: CollectionRecordFieldInput[];
-  status?: CollectionRecordCreateStatus;
+  status: CollectionRecordCreateStatus;
 }
 
 export interface ImportCollectionRecordsParams {

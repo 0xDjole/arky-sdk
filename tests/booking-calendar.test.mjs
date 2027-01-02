@@ -271,17 +271,16 @@ test("addToCart creates the cart of the calendar's buyer and price list and take
   const add = calls.find((call) => call.path.endsWith("/lines"));
   assert.deepEqual(add.body.line, {
     id: factoryId(2),
-    price_id: ids.price,
     record_ids: [],
     type: {
       type: "booking",
+      price_id: ids.price,
       booking_offering_id: offeringId,
       location_id: locationId,
       requested_interval: { from: slot.from, to: slot.to },
       guests: 1,
       picks: [],
       pass_session: { type: "none" },
-      allow_overbook: false,
     },
   });
   assert.equal(calendar.state.get().selected_slot, null);
@@ -456,17 +455,16 @@ test("the guests, the offering and the picks of a visit go with every read and i
   const add = calls.find((call) => call.path.endsWith("/lines"));
   assert.deepEqual(add.body.line, {
     id: factoryId(2),
-    price_id: ids.price,
     record_ids: [ids.submission],
     type: {
       type: "booking",
+      price_id: ids.price,
       booking_offering_id: offeringId,
       location_id: locationId,
       requested_interval: { from, to: from + 2 * hour },
       guests: 2,
       picks: selection.picks,
       pass_session: { type: "from_grant", grant_id: ids.accessGrant, grant_item_id: ids.access },
-      allow_overbook: false,
     },
   });
 });

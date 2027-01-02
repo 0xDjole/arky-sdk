@@ -548,15 +548,16 @@ test("a phone app with neither Web Locks nor a document books on its cart and ch
   const cart = storefront().commerce.cart;
   const line = {
     id: ids.otherLine,
-    price_id: ids.price,
     record_ids: [],
     type: {
       type: "booking",
+      price_id: ids.price,
       booking_offering_id: ids.product,
       location_id: ids.companyLocation,
       requested_interval: { from: 1_800_000_000_000, to: 1_800_003_600_000 },
       guests: 1,
       picks: [],
+      pass_session: { type: "none" },
     },
   };
   assert.equal((await cart.addLine({ space_id: ids.space, id: ids.cart, expected_updated_at: 1, line })).id, ids.cart);
@@ -571,10 +572,7 @@ test("a phone app with neither Web Locks nor a document books on its cart and ch
   ]);
   assert.deepEqual(calls[0].body, {
     expected_updated_at: 1,
-    line: {
-      ...line,
-      type: { ...line.type, pass_session: { type: "none" }, allow_overbook: false },
-    },
+    line,
   });
 });
 
@@ -644,10 +642,10 @@ function opened() {
 }
 
 function storedLine(id) {
-  return { id, price_id: ids.price, record_ids: [], type: { type: "product", product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
+  return { id, record_ids: [], type: { type: "product", price_id: ids.price, product_id: ids.product, variant_id: ids.variant, quantity: 1 } };
 }
 
-const lineToAdd = { price_id: ids.price, type: { type: "product", variant_id: ids.variant, quantity: 1 } };
+const lineToAdd = { record_ids: [], type: { type: "product", price_id: ids.price, variant_id: ids.variant, quantity: 1 } };
 
 function cartStoreServer({ write, read }) {
   return capture(async (call) => {

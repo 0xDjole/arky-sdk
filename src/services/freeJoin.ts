@@ -178,10 +178,10 @@ async function place(
         expected_updated_at: cart.updated_at,
         line: {
           id: request.line_id,
-          price_id: request.price_id,
           record_ids: [],
           type: {
             type: "subscription",
+            price_id: request.price_id,
             access_plan_id: request.access_plan_id,
             target: { type: "self_party" },
             quantity: 1,
@@ -198,7 +198,8 @@ async function place(
   const line = cart.lines[0];
   if (
     cart.id !== request.cart_id || cart.lines.length !== 1 ||
-    line?.id !== request.line_id || line.price_id !== request.price_id || line.type.type !== "subscription" ||
+    line?.id !== request.line_id || line.type.type !== "subscription" ||
+    line.type.price_id !== request.price_id ||
     line.type.access_offering_id !== request.access_offering_id || line.type.access_id !== request.access_id ||
     line.type.access_plan_id !== request.access_plan_id ||
     !sameMinimum(line.type.minimum, chosenMinimum(request.minimum_amount)) ||
